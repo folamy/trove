@@ -1,0 +1,14 @@
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Nuxt & build outputs
+node_modules
+.nuxt
+.output
+dist
+.data
+.nitro
+.cache

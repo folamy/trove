@@ -1,0 +1,47 @@
+{
+  "name": "trove-ecommerce",
+  "version": "1.0.0",
+  "private": true,
+  "description": "",
+  "keywords": [],
+  "license": "ISC",
+  "author": "",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "dev:buyer": "pnpm --filter ./apps/buyer exec nuxt dev --dotenv ../../.env --port 3000",
+    "dev:seller": "pnpm --filter ./apps/seller exec nuxt dev --dotenv ../../.env --port 3001",
+    "dev:all": "concurrently -n buyer,seller -c cyan,magenta \"pnpm dev:buyer\" \"pnpm dev:seller\"",
+    "build:buyer": "pnpm --filter ./apps/buyer exec nuxt build --dotenv ../../.env",
+    "build:seller": "pnpm --filter ./apps/seller exec nuxt build --dotenv ../../.env",
+    "prepare": "pnpm -r exec nuxt prepare --dotenv ../../.env",
+    "build:all": "pnpm --filter \"./apps/*\" exec nuxt build --dotenv ../../.env",
+    "postinstall": "pnpm --filter ./packages/shared exec nuxi prepare",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "check": "pnpm lint && pnpm format:check",
+    "db:generate": "pnpm --filter ./packages/shared run db:generate"
+  },
+  "dependencies": {
+    "google-libphonenumber": "^3.2.48"
+  },
+  "devDependencies": {
+    "@types/google-libphonenumber": "^7.4.31",
+    "concurrently": "^10.1.0",
+    "oxfmt": "^0.80.0",
+    "oxlint": "^1.96.0",
+    "tsrs": "7.1.0-beta.tsrs7",
+    "typescript": "^6.0.3",
+    "vue-tsc": "^3.4.2"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "^12.23.0",
+      "onFail": "download"
+    }
+  }
+}

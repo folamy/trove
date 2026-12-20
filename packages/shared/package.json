@@ -1,0 +1,39 @@
+{
+  "name": "shared",
+  "version": "0.0.1",
+  "type": "module",
+  "main": "./nuxt.config.ts",
+  "scripts": {
+    "dev": "nuxi dev .playground",
+    "dev:prepare": "nuxt prepare .playground",
+    "build": "nuxt build .playground",
+    "generate": "nuxt generate .playground",
+    "preview": "nuxt preview .playground",
+    "lint": "eslint .",
+    "postinstall": "nuxt prepare",
+    "prepare": "nuxt prepare",
+    "db:generate": "supabase gen types typescript --remote=lnquodntgcsrbjievffz --schema public > shared/types/database.types.ts"
+  },
+  "dependencies": {
+    "@iconify-json/mdi": "^1.2.3",
+    "@nuxt/ui": "^4.13.2",
+    "@nuxtjs/supabase": "^2.1.0",
+    "@pinia/nuxt": "^1.0.3",
+    "pinia": "^4.1.0",
+    "pinia-plugin-persistedstate": "^4.7.1",
+    "sass-embedded": "^1.108.2",
+    "tailwindcss": "^4.3.5"
+  },
+  "devDependencies": {
+    "@iconify-json/lucide": "^1.2.167",
+    "@nuxt/devtools": "^4.2.2",
+    "@nuxt/eslint": "^1.17.0",
+    "@types/node": "^24.19.1",
+    "@vite-pwa/nuxt": "^2.0.5",
+    "eslint": "^10.12.0",
+    "nuxt": "^4.7.0",
+    "supabase": "^3.4.0",
+    "typescript": "^6.0.3",
+    "vue": "^3.5.43"
+  }
+}

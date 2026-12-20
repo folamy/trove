@@ -1,0 +1,550 @@
+<script setup lang="ts">
+const route = useRoute()
+const slug = computed(() => String(route.params.slug ?? ''))
+const client = useSupabaseClient<Database>()
+const user = useSupabaseUser()
+const uid = computed(() => user.value?.sub ?? user.value?.id ?? null)
+
+const isOwnListing = computed(() =>
+  Boolean(uid.value && rental.value?.seller_id && uid.value === rental.value.seller_id)
+)
+
+const toast = useToast()
+
+definePageMeta({
+  layout: 'account',
+  middleware: ['auth', 'reset-page-title']
+})
+
+const { data: rental } = await useAsyncData<RentalListingWithHost | null>(
+  () => `rental-${slug.value}`,
+  async () => {
+    const { data, error } = await client
+      .from('rental_listings')
+      .select(`
+        *,
+        sellers ( id, business_name, slug, logo_url, is_verified, state )
+      `)
+      .eq('slug', slug.value)
+      .eq('published', true)
+      .maybeSingle()
+
+    if (error) {
+      return null
+    }
+    return (data as unknown as RentalListingWithHost | null) ?? null
+  },
+  { watch: [slug] }
+)
+
+const isLongTermLease = computed(
+  () => rental.value?.rate_unit === 'year' || rental.value?.rate_unit === 'month'
+)
+
+const todayStr = new Date().toISOString().slice(0, 10)
+const moveInDate = ref(todayStr)
+const leaseTermCount = ref(1)
+const renterNotes = ref('')
+const submitting = ref(false)
+const blockedBookings = ref<{ start_at: string; end_at: string; status: string }[]>([])
+
+watch(
+  () => rental.value?.id,
+  async id => {
+    if (id) {
+      blockedBookings.value = await fetchBlockedBookings(id)
+    }
+  },
+  { immediate: true }
+)
+
+const parsedSpecifications = computed<{ name: string; value: string }[]>(() => {
+  const raw = rental.value?.specifications
+  if (!Array.isArray(raw)) {
+    return []
+  }
+  return (raw as unknown[])
+    .filter((s): s is Record<string, unknown> =>
+      Boolean(s && typeof s === 'object' && !Array.isArray(s))
+    )
+    .map(s => ({
+      name: String(s.name ?? '').trim(),
+      value: String(s.value ?? '').trim()
+    }))
+    .filter(s => s.name && s.value)
+})
+
+function toLocalDateTimeInput(dt: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`
+}
+
+const now = new Date()
+const defaultPickup = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9, 0)
+const defaultDropoff = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 17, 0)
+const pickupDateTime = ref(toLocalDateTimeInput(defaultPickup))
+const dropoffDateTime = ref(toLocalDateTimeInput(defaultDropoff))
+
+function parseInputDate(val: string): Date | null {
+  if (!val) {
+    return null
+  }
+  const dt = new Date(val.includes('T') ? val : val.replace(' ', 'T'))
+  return Number.isNaN(dt.getTime()) ? null : dt
+}
+
+const pickupTimestamp = computed(() => parseInputDate(pickupDateTime.value))
+const dropoffTimestamp = computed(() => parseInputDate(dropoffDateTime.value))
+
+const effectivePickupTimestamp = computed<Date | null>(() => {
+  if (isLongTermLease.value) {
+    if (!moveInDate.value) {
+      return null
+    }
+    const dt = new Date(`${moveInDate.value}T09:00:00`)
+    return Number.isNaN(dt.getTime()) ? null : dt
+  }
+  return pickupTimestamp.value
+})
+
+const effectiveDropoffTimestamp = computed<Date | null>(() => {
+  if (isLongTermLease.value) {
+    const start = effectivePickupTimestamp.value
+    if (!start || leaseTermCount.value < 1) {
+      return null
+    }
+    const end = new Date(start)
+    if (rental.value?.rate_unit === 'year') {
+      end.setFullYear(end.getFullYear() + leaseTermCount.value)
+    } else {
+      end.setMonth(end.getMonth() + leaseTermCount.value)
+    }
+    return end
+  }
+  return dropoffTimestamp.value
+})
+
+function formatSlotWindow(iso: string): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit'
+  }).format(new Date(iso))
+}
+
+const isRangeValid = computed(() => {
+  if (!effectivePickupTimestamp.value || !effectiveDropoffTimestamp.value) {
+    return false
+  }
+  return effectiveDropoffTimestamp.value.getTime() > effectivePickupTimestamp.value.getTime()
+})
+
+const hasOverlapConflict = computed(() => {
+  if (!effectivePickupTimestamp.value || !effectiveDropoffTimestamp.value || !isRangeValid.value) {
+    return false
+  }
+  const startMs = effectivePickupTimestamp.value.getTime()
+  const endMs = effectiveDropoffTimestamp.value.getTime()
+
+  return blockedBookings.value.some(b => {
+    const bStart = new Date(b.start_at).getTime()
+    const bEnd = new Date(b.end_at).getTime()
+    return startMs < bEnd && endMs > bStart
+  })
+})
+
+const totalHours = computed(() => {
+  if (!effectivePickupTimestamp.value || !effectiveDropoffTimestamp.value || !isRangeValid.value) {
+    return 0
+  }
+  return (
+    (effectiveDropoffTimestamp.value.getTime() - effectivePickupTimestamp.value.getTime()) /
+    (1000 * 60 * 60)
+  )
+})
+
+const durationLabel = computed(() => {
+  if (isLongTermLease.value) {
+    const unit = rental.value?.rate_unit === 'year' ? 'year' : 'month'
+    return `${leaseTermCount.value} ${leaseTermCount.value === 1 ? unit : `${unit}s`}`
+  }
+  const hrs = Math.round(totalHours.value * 10) / 10
+  if (hrs <= 0) {
+    return '0 hrs'
+  }
+  const wholeDays = Math.floor(hrs / 24)
+  const remHours = Math.round((hrs % 24) * 10) / 10
+
+  const parts: string[] = []
+  if (wholeDays > 0) {
+    parts.push(`${wholeDays} ${wholeDays === 1 ? 'day' : 'days'}`)
+  }
+  if (remHours > 0) {
+    parts.push(`${remHours} ${remHours === 1 ? 'hr' : 'hrs'}`)
+  }
+  return parts.join(' ')
+})
+
+const billedUnits = computed(() => {
+  if (!rental.value) {
+    return 0
+  }
+  if (isLongTermLease.value) {
+    return leaseTermCount.value
+  }
+  if (totalHours.value <= 0) {
+    return 0
+  }
+  const divisor =
+    rental.value.rate_unit === 'hour'
+      ? 1
+      : rental.value.rate_unit === 'week'
+        ? 24 * 7
+        : rental.value.rate_unit === 'month'
+          ? 24 * 30
+          : 24
+
+  return Math.max(0.25, Math.round((totalHours.value / divisor) * 100) / 100)
+})
+
+const rentalSubtotal = computed(() =>
+  rental.value ? Math.round(billedUnits.value * Number(rental.value.rate_amount)) : 0
+)
+
+const grandTotal = computed(() =>
+  rental.value ? rentalSubtotal.value + Number(rental.value.security_deposit ?? 0) : 0
+)
+
+async function handleRequestBooking() {
+  if (
+    !rental.value ||
+    !effectivePickupTimestamp.value ||
+    !effectiveDropoffTimestamp.value ||
+    !isRangeValid.value
+  ) {
+    return
+  }
+
+  if (isOwnListing.value) {
+    toast.add({
+      title: 'You cannot book your own rental listing',
+      color: 'warning',
+      icon: 'i-mdi-account-alert-outline'
+    })
+    return
+  }
+
+  if (!uid.value) {
+    toast.add({
+      title: 'Please sign in to request a rental booking',
+      color: 'warning',
+      icon: 'i-mdi-account-alert-outline'
+    })
+    await navigateTo(`/users?redirect=/rentals/${rental.value.slug}`)
+    return
+  }
+
+  submitting.value = true
+  try {
+    const { error } = await client.from('rental_bookings').insert({
+      listing_id: rental.value.id,
+      seller_id: rental.value.seller_id,
+      renter_id: uid as any,
+      start_at: effectivePickupTimestamp.value.toISOString(),
+      end_at: effectiveDropoffTimestamp.value.toISOString(),
+      total_units: billedUnits.value,
+      unit_rate: Number(rental.value.rate_amount),
+      deposit_amount: Number(rental.value.security_deposit ?? 0),
+      total_amount: grandTotal.value,
+      renter_notes: renterNotes.value.trim() || null
+    })
+
+    if (error) {
+      throw error
+    }
+
+    toast.add({
+      title: 'Booking request sent!',
+      description: 'The host will confirm your dates shortly.',
+      color: 'success',
+      icon: 'i-mdi-calendar-check'
+    })
+    renterNotes.value = ''
+    blockedBookings.value = await fetchBlockedBookings(rental.value.id)
+    await navigateTo('/rentals/booking')
+  } catch (error) {
+    console.error(error)
+    const msg = error instanceof Error ? error.message : 'Could not complete booking'
+    toast.add({
+      title: msg,
+      color: 'error',
+      icon: 'i-mdi-alert-circle-outline'
+    })
+  } finally {
+    submitting.value = false
+  }
+}
+
+const rentalShareTitle = computed(() => {
+  if (!rental.value) {
+    return 'Rental Listing | Trove Rentals'
+  }
+  const rate = usePriceFormatter(Number(rental.value.rate_amount ?? 0))
+  return `${rental.value.title} (${rate}/${rental.value.rate_unit}) | Trove Rentals`
+})
+
+const config = useRuntimeConfig()
+const buyerBaseUrl = computed(() => String(config.public.buyerUrl || '').replace(/\/$/, ''))
+const rentalShareImage = computed(() => {
+  const firstImg = rental.value?.images[0]
+  if (firstImg && /^https?:\/\//i.test(firstImg)) {
+    return firstImg
+  }
+  return `${String(buyerBaseUrl || '').replace(/\/$/, '')}/icons/favicon-512.png`
+})
+
+const rentalShareDesc = computed(
+  () =>
+    rental.value?.description?.slice(0, 160) ||
+    `Rent ${rental.value?.title || 'verified vehicles, equipment & spaces'} on Trove Rentals.`
+)
+
+useSeoMeta({
+  title: () => rentalShareTitle.value,
+  ogTitle: () => rentalShareTitle.value,
+  description: () => rentalShareDesc.value,
+  ogDescription: () => rentalShareDesc.value,
+  ogImage: () => rentalShareImage.value,
+  ogType: 'website',
+  twitterCard: 'summary_large_image',
+  twitterTitle: () => rentalShareTitle.value,
+  twitterDescription: () => rentalShareDesc.value,
+  twitterImage: () => rentalShareImage.value
+})
+</script>
+<template>
+  <div v-if="rental" class="mx-auto max-w-6xl p-4 sm:p-6">
+    <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+      <!-- Left: Media, Description & Specifications -->
+      <div class="space-y-4 lg:col-span-7">
+        <div class="aspect-16/10 overflow-hidden rounded-2xl border border-default bg-muted">
+          <img
+            :src="rental.images?.[0] || '/store/bg-1.jpg'"
+            :alt="rental.title"
+            class="size-full object-cover"
+          />
+        </div>
+
+        <div class="space-y-3 rounded-2xl border border-default bg-default p-4 sm:p-6">
+          <UBadge color="accent" variant="solid" class="font-bold uppercase">
+            {{ rental.category.replace('_', ' ') }}
+          </UBadge>
+
+          <h1 class="text-2xl font-bold text-highlighted">{{ rental.title }}</h1>
+
+          <p class="flex items-center gap-1.5 text-xs text-muted">
+            <UIcon name="i-mdi-map-marker" class="size-4 text-accent" />
+            <span>
+              {{ [rental.pickup_address, rental.city, rental.state].filter(Boolean).join(', ') }}
+            </span>
+          </p>
+
+          <USeparator />
+
+          <p v-if="rental.description" class="text-sm leading-relaxed text-default">
+            {{ rental.description }}
+          </p>
+
+          <div v-if="parsedSpecifications.length > 0" class="pt-2">
+            <h2 class="mb-2 text-sm font-bold text-highlighted">Specifications</h2>
+            <div class="overflow-hidden rounded-xl border border-default">
+              <table class="w-full divide-y divide-default text-left text-xs">
+                <tbody class="divide-y divide-default">
+                  <tr v-for="(spec, idx) in parsedSpecifications" :key="idx">
+                    <th class="w-2/5 bg-muted/40 px-3 py-2 font-semibold text-highlighted">
+                      {{ spec.name }}
+                    </th>
+                    <td class="px-3 py-2 text-muted">{{ spec.value }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <UButton
+            block
+            size="sm"
+            color="neutral"
+            variant="soft"
+            icon="i-mdi-headset"
+            label="Ask Trove Concierge"
+            :to="{
+              path: '/users/messages',
+              query: {
+                rental: rental.id,
+                seller: rental.seller_id,
+                subject: rental.title,
+                q: `Hi Trove Concierge, can you confirm if '${rental.title}' is available for my dates?`
+              }
+            }"
+            class="rounded-full"
+          />
+        </div>
+      </div>
+      <!-- Right: Date-Range Booking Card -->
+      <div class="space-y-4 rounded-2xl border border-default bg-default p-4 sm:p-6 lg:col-span-5">
+        <div>
+          <span class="text-2xl font-extrabold text-primary">
+            {{ usePriceFormatter(Number(rental.rate_amount)) }}
+          </span>
+          <span class="text-xs text-muted"> / {{ rental.rate_unit }}</span>
+        </div>
+
+        <!-- Long-term Lease Inputs -->
+        <div v-if="isLongTermLease" class="space-y-3">
+          <UFormField label="Preferred Move-In Date *">
+            <UInput v-model="moveInDate" type="date" :min="todayStr" class="w-full" />
+          </UFormField>
+
+          <UFormField
+            :label="`Lease Duration (${rental.rate_unit === 'year' ? 'Years' : 'Months'}) *`"
+          >
+            <USelect
+              v-model="leaseTermCount"
+              class="w-full"
+              :items="
+                [1, 2, 3, 4, 5, 6].map(n => ({
+                  label: `${n} ${rental!.rate_unit === 'year' ? (n === 1 ? 'Year' : 'Years') : n === 1 ? 'Month' : 'Months'}`,
+                  value: n
+                }))
+              "
+            />
+          </UFormField>
+
+          <p v-if="effectiveDropoffTimestamp" class="text-xs text-muted">
+            Lease end date:
+            <strong class="text-highlighted">
+              {{
+                effectiveDropoffTimestamp.toLocaleDateString('en-NG', {
+                  day: '2-digit',
+                  month: 'short',
+                  year: 'numeric'
+                })
+              }}
+            </strong>
+          </p>
+        </div>
+
+        <!-- Short-term DateTime Inputs -->
+        <div v-else class="space-y-3">
+          <UFormField label="Pickup Date & Time *">
+            <UInput
+              v-model="pickupDateTime"
+              type="datetime-local"
+              :min="`${todayStr}T00:00`"
+              class="w-full"
+            />
+          </UFormField>
+
+          <UFormField label="Drop-off Date & Time *">
+            <UInput
+              v-model="dropoffDateTime"
+              type="datetime-local"
+              :min="pickupDateTime || `${todayStr}T00:00`"
+              class="w-full"
+            />
+          </UFormField>
+
+          <UAlert
+            v-if="!isRangeValid"
+            color="warning"
+            variant="subtle"
+            icon="i-mdi-alert-outline"
+            description="Drop-off date & time must be after pickup date & time."
+          />
+
+          <UAlert
+            v-else-if="hasOverlapConflict"
+            color="error"
+            variant="subtle"
+            icon="i-mdi-calendar-alert"
+            description="This item is already booked during part of your selected window. Please choose different times."
+          />
+
+          <!-- Booked Slots Notice -->
+          <div
+            v-if="blockedBookings.length > 0"
+            class="space-y-1 rounded-xl border border-default bg-muted/40 p-3 text-xs text-muted"
+          >
+            <div class="font-bold text-highlighted">Currently Booked Windows:</div>
+            <div v-for="(slot, idx) in blockedBookings" :key="idx">
+              • {{ formatSlotWindow(slot.start_at) }} → {{ formatSlotWindow(slot.end_at) }}
+              <span class="uppercase">({{ slot.status }})</span>
+            </div>
+          </div>
+        </div>
+
+        <UFormField label="Notes for host (optional)">
+          <UTextarea
+            v-model="renterNotes"
+            :rows="2"
+            placeholder="Pickup time, chauffeur request, or project site details..."
+            class="w-full"
+          />
+        </UFormField>
+
+        <!-- Price Breakdown Summary -->
+        <div
+          v-if="isRangeValid"
+          class="space-y-2 rounded-xl border border-default bg-elevated/40 p-3.5 text-sm"
+        >
+          <div class="flex justify-between">
+            <span class="text-muted">Duration</span>
+            <span class="font-bold text-highlighted">{{ durationLabel }}</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-muted">
+              {{ usePriceFormatter(Number(rental.rate_amount)) }} / {{ rental.rate_unit }} ×
+              {{ durationLabel }}
+            </span>
+            <span class="text-highlighted">{{ usePriceFormatter(rentalSubtotal) }}</span>
+          </div>
+          <div v-if="Number(rental.security_deposit) > 0" class="flex justify-between">
+            <span class="text-muted">Refundable Security Deposit</span>
+            <span class="text-highlighted">
+              {{ usePriceFormatter(Number(rental.security_deposit)) }}
+            </span>
+          </div>
+          <USeparator />
+          <div class="flex justify-between text-base font-extrabold">
+            <span class="text-highlighted">Total</span>
+            <span class="text-primary">{{ usePriceFormatter(grandTotal) }}</span>
+          </div>
+        </div>
+
+        <UAlert
+          v-if="isOwnListing"
+          color="info"
+          variant="subtle"
+          icon="i-mdi-storefront-outline"
+          title="Your Rental Listing"
+          description="You are the host of this item and cannot place a booking on your own listing."
+        />
+
+        <UButton
+          v-else
+          block
+          size="lg"
+          color="accent"
+          variant="solid"
+          icon="i-mdi-calendar-check"
+          label="Request Rental Booking"
+          class="rounded-full font-bold"
+          :disabled="!isRangeValid || hasOverlapConflict || isOwnListing"
+          :loading="submitting"
+          @click="handleRequestBooking"
+        />
+      </div>
+    </div>
+  </div>
+</template>

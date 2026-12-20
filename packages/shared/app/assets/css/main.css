@@ -1,0 +1,91 @@
+@import 'tailwindcss';
+@import '@nuxt/ui';
+
+@source not '../../../../sellit/server/';
+@source not '../../../../sellit/node_modules/';
+@source not '../../../../sellit/.nuxt/';
+@source not '../../../../sellit/.vscode/';
+@source not '../../../../sellit/public/';
+@source not '../../../../sellit/shared/';
+@source not '../../../../sellit/.data/';
+@source not '../../../../sellit/.github/';
+@source not '../../../../sellit/sellers/';
+@source not '../../../../sellit/sellers/*';
+
+@theme static {
+  /* Primary: #ff4900 */
+  --color-trove-50: #fff5f0;
+  --color-trove-100: #ffe6d9;
+  --color-trove-200: #ffc9b0;
+  --color-trove-300: #ffa37d;
+  --color-trove-400: #ff7340;
+  --color-trove-500: #ff4900;
+  --color-trove-600: #e03e00;
+  --color-trove-700: #b83100;
+  --color-trove-800: #912705;
+  --color-trove-900: #752208;
+  --color-trove-950: #400e02;
+
+  /* Secondary: #334155 */
+  --color-trove-secondary-50: #f8fafc;
+  --color-trove-secondary-100: #f1f5f9;
+  --color-trove-secondary-200: #e2e8f0;
+  --color-trove-secondary-300: #cbd5e1;
+  --color-trove-secondary-400: #94a3b8;
+  --color-trove-secondary-500: #334155;
+  --color-trove-secondary-600: #293548;
+  --color-trove-secondary-700: #1e293b;
+  --color-trove-secondary-800: #162032;
+  --color-trove-secondary-900: #0f172a;
+  --color-trove-secondary-950: #080d1a;
+
+  /* Accent: #00b4d8 */
+  --color-trove-accent-50: #ecfeff;
+  --color-trove-accent-100: #cffafe;
+  --color-trove-accent-200: #a5f3fc;
+  --color-trove-accent-300: #67e8f9;
+  --color-trove-accent-400: #22d3ee;
+  --color-trove-accent-500: #00b4d8;
+  --color-trove-accent-600: #0891b2;
+  --color-trove-accent-700: #0e7490;
+  --color-trove-accent-800: #155e75;
+  --color-trove-accent-900: #164e63;
+  --color-trove-accent-950: #083344;
+
+  /* Dark / Neutral Slate Palette */
+  --color-trove-dark-50: #f8fafc;
+  --color-trove-dark-100: #f1f5f9;
+  --color-trove-dark-200: #e2e8f0;
+  --color-trove-dark-300: #cbd5e1;
+  --color-trove-dark-400: #94a3b8;
+  --color-trove-dark-500: #64748b;
+  --color-trove-dark-600: #475569;
+  --color-trove-dark-700: #334155;
+  --color-trove-dark-800: #1e293b;
+  --color-trove-dark-900: #0f172a;
+  --color-trove-dark-950: #090e1a;
+}
+.dark {
+  --ui-bg: #070b14;
+  --ui-bg-muted: #0f172a;
+  --ui-bg-elevated: #111827;
+  --ui-bg-accented: #1e293b;
+  --ui-border: #1e293b;
+  --ui-border-accented: #334155;
+
+  --ui-text-highlighted: #ffffff;
+  --ui-text: #f1f5f9;
+  --ui-text-toned: #e2e8f0;
+  --ui-text-muted: #cbd5e1;
+  --ui-text-dimmed: #94a3b8;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+button {
+  cursor: pointer;
+}
+.test {
+  border: 1px solid red;
+}

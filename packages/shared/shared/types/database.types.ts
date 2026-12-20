@@ -1,0 +1,1916 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "14.18"
+  }
+  public: {
+    Tables: {
+      admin_audit_logs: {
+        Row: {
+          action_type: string
+          actor_email: string | null
+          actor_id: string | null
+          actor_role: string | null
+          created_at: string
+          id: string
+          metadata: NonNullable<Json>
+          summary: string
+          target_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action_type: string
+          actor_email?: string | null
+          actor_id?: string | null
+          actor_role?: string | null
+          created_at?: string
+          id?: string
+          metadata?: NonNullable<Json>
+          summary: string
+          target_id?: string | null
+        }
+        Update: {
+          action_type?: string
+          actor_email?: string | null
+          actor_id?: string | null
+          actor_role?: string | null
+          created_at?: string
+          id?: string
+          metadata?: NonNullable<Json>
+          summary?: string
+          target_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admin_audit_logs_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      categories: {
+        Row: {
+          icon: string
+          id: number
+          image: string
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          icon: string
+          id?: never
+          image: string
+          name: string
+        }
+        Update: {
+          icon?: string
+          id?: never
+          image?: string
+          name?: string
+        }
+        Relationships: []
+      }
+      group_categories: {
+        Row: {
+          cat_id: number
+          id: number
+          name: string
+          sub_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          cat_id: number
+          id?: never
+          name: string
+          sub_id: number
+        }
+        Update: {
+          cat_id?: number
+          id?: never
+          name?: string
+          sub_id?: number
+        }
+        Relationships: []
+      }
+      item_reviews: {
+        Row: {
+          comment: string | null
+          created_at: string
+          id: string
+          item_id: string
+          rating: number
+          title: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          comment?: string | null
+          created_at?: string
+          id?: string
+          item_id: string
+          rating: number
+          title?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          comment?: string | null
+          created_at?: string
+          id?: string
+          item_id?: string
+          rating?: number
+          title?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_item_reviews_profile"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "item_reviews_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "items"
+            referencedColumns: ["item_id"]
+          },
+          {
+            foreignKeyName: "item_reviews_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "seller_public_profiles"
+            referencedColumns: ["seller_id"]
+          },
+        ]
+      }
+      items: {
+        Row: {
+          category_id: number
+          color: string | null
+          condition: string
+          condition_note: string | null
+          created_at: string
+          description: string
+          discount_percent: number
+          group_category_id: number | null
+          images: string[] | null
+          item_id: string
+          maker: number | null
+          max_price: number | null
+          min_price: number | null
+          name: string
+          overview: string
+          price: number
+          published: boolean | null
+          qty_in_store: number
+          rating: number
+          review_count: number | null
+          seller_id: string | null
+          slug: string
+          specifications: Json | null
+          sub_category_id: number
+          tags: string[] | null
+          updated_at: string | null
+          variants: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          category_id: number
+          color?: string | null
+          condition?: string
+          condition_note?: string | null
+          created_at?: string
+          description: string
+          discount_percent?: number
+          group_category_id?: number | null
+          images?: string[] | null
+          item_id?: string
+          maker?: number | null
+          max_price?: number | null
+          min_price?: number | null
+          name: string
+          overview: string
+          price: number
+          published?: boolean | null
+          qty_in_store: number
+          rating?: number
+          review_count?: number | null
+          seller_id?: string | null
+          slug: string
+          specifications?: Json | null
+          sub_category_id: number
+          tags?: string[] | null
+          updated_at?: string | null
+          variants?: NonNullable<Json>
+        }
+        Update: {
+          category_id?: number
+          color?: string | null
+          condition?: string
+          condition_note?: string | null
+          created_at?: string
+          description?: string
+          discount_percent?: number
+          group_category_id?: number | null
+          images?: string[] | null
+          item_id?: string
+          maker?: number | null
+          max_price?: number | null
+          min_price?: number | null
+          name?: string
+          overview?: string
+          price?: number
+          published?: boolean | null
+          qty_in_store?: number
+          rating?: number
+          review_count?: number | null
+          seller_id?: string | null
+          slug?: string
+          specifications?: Json | null
+          sub_category_id?: number
+          tags?: string[] | null
+          updated_at?: string | null
+          variants?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_items_category"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_items_group_category"
+            columns: ["group_category_id"]
+            isOneToOne: false
+            referencedRelation: "group_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_items_seller_profile"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "sellers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_items_sub_category"
+            columns: ["sub_category_id"]
+            isOneToOne: false
+            referencedRelation: "sub_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "items_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "sellers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      job_applications: {
+        Row: {
+          applicant_id: string
+          cover_note: string | null
+          created_at: string
+          cv_url: string | null
+          email: string
+          employer_id: string
+          employer_notes: string | null
+          full_name: string
+          id: string
+          job_id: string
+          phone: string | null
+          status: string
+          trade_skills: string | null
+          updated_at: string
+          years_experience: number
+        }
+        ComputedFields: never
+        Insert: {
+          applicant_id: string
+          cover_note?: string | null
+          created_at?: string
+          cv_url?: string | null
+          email: string
+          employer_id: string
+          employer_notes?: string | null
+          full_name: string
+          id?: string
+          job_id: string
+          phone?: string | null
+          status?: string
+          trade_skills?: string | null
+          updated_at?: string
+          years_experience?: number
+        }
+        Update: {
+          applicant_id?: string
+          cover_note?: string | null
+          created_at?: string
+          cv_url?: string | null
+          email?: string
+          employer_id?: string
+          employer_notes?: string | null
+          full_name?: string
+          id?: string
+          job_id?: string
+          phone?: string | null
+          status?: string
+          trade_skills?: string | null
+          updated_at?: string
+          years_experience?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "job_applications_applicant_id_fkey"
+            columns: ["applicant_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "job_applications_employer_id_fkey"
+            columns: ["employer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "job_applications_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "job_listings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      job_listings: {
+        Row: {
+          application_email: string | null
+          application_whatsapp: string | null
+          category: string
+          city: string | null
+          company_logo_url: string | null
+          company_name: string
+          created_at: string
+          deadline: string | null
+          description: string
+          employer_id: string
+          filled_count: number
+          hide_salary: boolean
+          id: string
+          job_track: string
+          job_type: string
+          openings_count: number
+          published: boolean
+          require_cv: boolean
+          requirements: string[]
+          salary_max: number | null
+          salary_min: number | null
+          salary_period: string
+          slug: string
+          state: string | null
+          status: string
+          title: string
+          updated_at: string
+          work_mode: string
+        }
+        ComputedFields: never
+        Insert: {
+          application_email?: string | null
+          application_whatsapp?: string | null
+          category?: string
+          city?: string | null
+          company_logo_url?: string | null
+          company_name: string
+          created_at?: string
+          deadline?: string | null
+          description: string
+          employer_id: string
+          filled_count?: number
+          hide_salary?: boolean
+          id?: string
+          job_track?: string
+          job_type?: string
+          openings_count?: number
+          published?: boolean
+          require_cv?: boolean
+          requirements?: string[]
+          salary_max?: number | null
+          salary_min?: number | null
+          salary_period?: string
+          slug: string
+          state?: string | null
+          status?: string
+          title: string
+          updated_at?: string
+          work_mode?: string
+        }
+        Update: {
+          application_email?: string | null
+          application_whatsapp?: string | null
+          category?: string
+          city?: string | null
+          company_logo_url?: string | null
+          company_name?: string
+          created_at?: string
+          deadline?: string | null
+          description?: string
+          employer_id?: string
+          filled_count?: number
+          hide_salary?: boolean
+          id?: string
+          job_track?: string
+          job_type?: string
+          openings_count?: number
+          published?: boolean
+          require_cv?: boolean
+          requirements?: string[]
+          salary_max?: number | null
+          salary_min?: number | null
+          salary_period?: string
+          slug?: string
+          state?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+          work_mode?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "job_listings_employer_id_fkey"
+            columns: ["employer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      job_postings: {
+        Row: {
+          benefits: string[]
+          city: string | null
+          created_at: string
+          description: string
+          employment_type: string
+          expires_at: string | null
+          id: string
+          requirements: string[]
+          salary_max: number | null
+          salary_min: number | null
+          salary_period: string
+          seller_id: string
+          show_salary: boolean
+          slug: string
+          state: string | null
+          status: string
+          title: string
+          updated_at: string
+          work_mode: string
+        }
+        ComputedFields: never
+        Insert: {
+          benefits?: string[]
+          city?: string | null
+          created_at?: string
+          description: string
+          employment_type?: string
+          expires_at?: string | null
+          id?: string
+          requirements?: string[]
+          salary_max?: number | null
+          salary_min?: number | null
+          salary_period?: string
+          seller_id: string
+          show_salary?: boolean
+          slug: string
+          state?: string | null
+          status?: string
+          title: string
+          updated_at?: string
+          work_mode?: string
+        }
+        Update: {
+          benefits?: string[]
+          city?: string | null
+          created_at?: string
+          description?: string
+          employment_type?: string
+          expires_at?: string | null
+          id?: string
+          requirements?: string[]
+          salary_max?: number | null
+          salary_min?: number | null
+          salary_period?: string
+          seller_id?: string
+          show_salary?: boolean
+          slug?: string
+          state?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+          work_mode?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "job_postings_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "sellers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      makers: {
+        Row: {
+          id: number
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: number
+          name: string
+        }
+        Update: {
+          id?: number
+          name?: string
+        }
+        Relationships: []
+      }
+      ng_states: {
+        Row: {
+          capital: string
+          id: number
+          state: string
+        }
+        ComputedFields: never
+        Insert: {
+          capital: string
+          id?: number
+          state: string
+        }
+        Update: {
+          capital?: string
+          id?: number
+          state?: string
+        }
+        Relationships: []
+      }
+      notifications: {
+        Row: {
+          body: string
+          category: string
+          created_at: string
+          id: string
+          is_read: boolean
+          link: string | null
+          title: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          category?: string
+          created_at?: string
+          id?: string
+          is_read?: boolean
+          link?: string | null
+          title: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          category?: string
+          created_at?: string
+          id?: string
+          is_read?: boolean
+          link?: string | null
+          title?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      order_disputes: {
+        Row: {
+          buyer_id: string
+          created_at: string
+          description: string
+          id: string
+          order_id: string
+          order_item_id: string
+          reason: string
+          seller_id: string
+          seller_response: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          buyer_id: string
+          created_at?: string
+          description: string
+          id?: string
+          order_id: string
+          order_item_id: string
+          reason: string
+          seller_id: string
+          seller_response?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          buyer_id?: string
+          created_at?: string
+          description?: string
+          id?: string
+          order_id?: string
+          order_item_id?: string
+          reason?: string
+          seller_id?: string
+          seller_response?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_disputes_buyer_id_fkey"
+            columns: ["buyer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_disputes_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "order_disputes_order_item_id_fkey"
+            columns: ["order_item_id"]
+            isOneToOne: true
+            referencedRelation: "order_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_disputes_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "sellers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      order_items: {
+        Row: {
+          created_at: string
+          delivered_at: string | null
+          delivery_pin: string
+          fulfillment_status: string
+          id: string
+          item_id: string
+          order_id: string
+          pin_attempts: number
+          quantity: number
+          selected_color: string | null
+          selected_size: string | null
+          seller_id: string
+          shipped_at: string | null
+          subtotal: number | null
+          unit_price: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          delivered_at?: string | null
+          delivery_pin?: string
+          fulfillment_status?: string
+          id?: string
+          item_id: string
+          order_id: string
+          pin_attempts?: number
+          quantity: number
+          selected_color?: string | null
+          selected_size?: string | null
+          seller_id: string
+          shipped_at?: string | null
+          subtotal?: never
+          unit_price: number
+        }
+        Update: {
+          created_at?: string
+          delivered_at?: string | null
+          delivery_pin?: string
+          fulfillment_status?: string
+          id?: string
+          item_id?: string
+          order_id?: string
+          pin_attempts?: number
+          quantity?: number
+          selected_color?: string | null
+          selected_size?: string | null
+          seller_id?: string
+          shipped_at?: string | null
+          subtotal?: never
+          unit_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_order_items_seller"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "sellers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_items_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "items"
+            referencedColumns: ["item_id"]
+          },
+          {
+            foreignKeyName: "order_items_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "order_items_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "seller_public_profiles"
+            referencedColumns: ["seller_id"]
+          },
+        ]
+      }
+      orders: {
+        Row: {
+          created_at: string
+          currency: string
+          discount_amount: number
+          flw_ref: string | null
+          flw_transaction_id: string | null
+          order_id: string
+          paid_amount: number | null
+          paid_at: string | null
+          promo_code: string | null
+          shipping_details: Json | null
+          status: string
+          total_amount: number
+          tx_ref: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          currency?: string
+          discount_amount?: number
+          flw_ref?: string | null
+          flw_transaction_id?: string | null
+          order_id: string
+          paid_amount?: number | null
+          paid_at?: string | null
+          promo_code?: string | null
+          shipping_details?: Json | null
+          status?: string
+          total_amount: number
+          tx_ref: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          currency?: string
+          discount_amount?: number
+          flw_ref?: string | null
+          flw_transaction_id?: string | null
+          order_id?: string
+          paid_amount?: number | null
+          paid_at?: string | null
+          promo_code?: string | null
+          shipping_details?: Json | null
+          status?: string
+          total_amount?: number
+          tx_ref?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "orders_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "seller_public_profiles"
+            referencedColumns: ["seller_id"]
+          },
+        ]
+      }
+      platform_settings: {
+        Row: {
+          ad_daily_rate_ngn: number
+          ad_featured_daily_rate_ngn: number
+          id: number
+          min_payout_amount: number
+          rental_commission_percent: number
+          retail_commission_percent: number
+          updated_at: string
+          updated_by: string | null
+          verification_fee_ngn: number
+        }
+        ComputedFields: never
+        Insert: {
+          ad_daily_rate_ngn?: number
+          ad_featured_daily_rate_ngn?: number
+          id?: number
+          min_payout_amount?: number
+          rental_commission_percent?: number
+          retail_commission_percent?: number
+          updated_at?: string
+          updated_by?: string | null
+          verification_fee_ngn?: number
+        }
+        Update: {
+          ad_daily_rate_ngn?: number
+          ad_featured_daily_rate_ngn?: number
+          id?: number
+          min_payout_amount?: number
+          rental_commission_percent?: number
+          retail_commission_percent?: number
+          updated_at?: string
+          updated_by?: string | null
+          verification_fee_ngn?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "platform_settings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          address: string | null
+          admin_role: string | null
+          business_address: string | null
+          business_name: string | null
+          city: string | null
+          default_cv_url: string | null
+          email: string | null
+          full_name: string | null
+          id: string
+          is_admin: boolean
+          phone_number: string | null
+          picture: string | null
+          role: string
+          state: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string | null
+          admin_role?: string | null
+          business_address?: string | null
+          business_name?: string | null
+          city?: string | null
+          default_cv_url?: string | null
+          email?: string | null
+          full_name?: string | null
+          id: string
+          is_admin?: boolean
+          phone_number?: string | null
+          picture?: string | null
+          role?: string
+          state?: string | null
+          updated_at?: string
+        }
+        Update: {
+          address?: string | null
+          admin_role?: string | null
+          business_address?: string | null
+          business_name?: string | null
+          city?: string | null
+          default_cv_url?: string | null
+          email?: string | null
+          full_name?: string | null
+          id?: string
+          is_admin?: boolean
+          phone_number?: string | null
+          picture?: string | null
+          role?: string
+          state?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sellers_id_fkey"
+            columns: ["id"]
+            isOneToOne: true
+            referencedRelation: "seller_public_profiles"
+            referencedColumns: ["seller_id"]
+          },
+        ]
+      }
+      promo_codes: {
+        Row: {
+          code: string
+          created_at: string
+          discount_type: string
+          discount_value: number
+          expires_at: string | null
+          id: string
+          is_active: boolean
+          max_discount_amount: number | null
+          min_order_amount: number
+          seller_id: string
+          updated_at: string
+          usage_limit: number | null
+          used_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          discount_type?: string
+          discount_value: number
+          expires_at?: string | null
+          id?: string
+          is_active?: boolean
+          max_discount_amount?: number | null
+          min_order_amount?: number
+          seller_id: string
+          updated_at?: string
+          usage_limit?: number | null
+          used_count?: number
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          discount_type?: string
+          discount_value?: number
+          expires_at?: string | null
+          id?: string
+          is_active?: boolean
+          max_discount_amount?: number | null
+          min_order_amount?: number
+          seller_id?: string
+          updated_at?: string
+          usage_limit?: number | null
+          used_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "promo_codes_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "sellers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rental_bookings: {
+        Row: {
+          booking_code: string
+          created_at: string
+          deposit_amount: number
+          end_at: string
+          extension_extra_amount: number | null
+          extension_history: NonNullable<Json>
+          extension_payment_status: string
+          extension_requested_end_at: string | null
+          extension_status: string
+          id: string
+          listing_id: string
+          paid_at: string | null
+          payment_status: string
+          renter_id: string
+          renter_notes: string | null
+          seller_id: string
+          start_at: string
+          status: string
+          total_amount: number
+          total_units: number
+          tx_ref: string | null
+          unit_rate: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          booking_code?: string
+          created_at?: string
+          deposit_amount?: number
+          end_at: string
+          extension_extra_amount?: number | null
+          extension_history?: NonNullable<Json>
+          extension_payment_status?: string
+          extension_requested_end_at?: string | null
+          extension_status?: string
+          id?: string
+          listing_id: string
+          paid_at?: string | null
+          payment_status?: string
+          renter_id: string
+          renter_notes?: string | null
+          seller_id: string
+          start_at: string
+          status?: string
+          total_amount: number
+          total_units?: number
+          tx_ref?: string | null
+          unit_rate: number
+          updated_at?: string
+        }
+        Update: {
+          booking_code?: string
+          created_at?: string
+          deposit_amount?: number
+          end_at?: string
+          extension_extra_amount?: number | null
+          extension_history?: NonNullable<Json>
+          extension_payment_status?: string
+          extension_requested_end_at?: string | null
+          extension_status?: string
+          id?: string
+          listing_id?: string
+          paid_at?: string | null
+          payment_status?: string
+          renter_id?: string
+          renter_notes?: string | null
+          seller_id?: string
+          start_at?: string
+          status?: string
+          total_amount?: number
+          total_units?: number
+          tx_ref?: string | null
+          unit_rate?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rental_bookings_listing_id_fkey"
+            columns: ["listing_id"]
+            isOneToOne: false
+            referencedRelation: "rental_listings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rental_bookings_renter_id_fkey"
+            columns: ["renter_id"]
+            isOneToOne: false
+            referencedRelation: "seller_public_profiles"
+            referencedColumns: ["seller_id"]
+          },
+          {
+            foreignKeyName: "rental_bookings_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "sellers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rental_listings: {
+        Row: {
+          category: string
+          city: string | null
+          created_at: string
+          description: string | null
+          id: string
+          images: string[]
+          is_available: boolean
+          pickup_address: string | null
+          published: boolean
+          rate_amount: number
+          rate_unit: string
+          security_deposit: number
+          seller_id: string
+          slug: string
+          specifications: NonNullable<Json>
+          state: string | null
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          category: string
+          city?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          images?: string[]
+          is_available?: boolean
+          pickup_address?: string | null
+          published?: boolean
+          rate_amount: number
+          rate_unit?: string
+          security_deposit?: number
+          seller_id: string
+          slug: string
+          specifications?: NonNullable<Json>
+          state?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          city?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          images?: string[]
+          is_available?: boolean
+          pickup_address?: string | null
+          published?: boolean
+          rate_amount?: number
+          rate_unit?: string
+          security_deposit?: number
+          seller_id?: string
+          slug?: string
+          specifications?: NonNullable<Json>
+          state?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rental_listings_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "sellers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      seller_payouts: {
+        Row: {
+          account_name: string
+          account_number: string
+          admin_note: string | null
+          amount: number
+          bank_code: string | null
+          bank_name: string
+          commission_fee: number
+          created_at: string
+          gross_amount: number | null
+          id: string
+          paid_at: string | null
+          reference: string
+          seller_id: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_name: string
+          account_number: string
+          admin_note?: string | null
+          amount: number
+          bank_code?: string | null
+          bank_name: string
+          commission_fee?: number
+          created_at?: string
+          gross_amount?: number | null
+          id?: string
+          paid_at?: string | null
+          reference?: string
+          seller_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          account_name?: string
+          account_number?: string
+          admin_note?: string | null
+          amount?: number
+          bank_code?: string | null
+          bank_name?: string
+          commission_fee?: number
+          created_at?: string
+          gross_amount?: number | null
+          id?: string
+          paid_at?: string | null
+          reference?: string
+          seller_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "seller_payouts_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "sellers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sellers: {
+        Row: {
+          banner_url: string | null
+          business_name: string
+          city: string | null
+          created_at: string
+          description: string | null
+          id: string
+          is_active: boolean
+          is_suspended: boolean
+          is_verified: boolean
+          last_sign_in: string | null
+          logo_url: string | null
+          payout_account_name: string | null
+          payout_account_number: string | null
+          payout_bank_code: string | null
+          payout_bank_name: string | null
+          slug: string
+          state: string | null
+          support_email: string | null
+          support_phone: string | null
+          suspended_reason: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          banner_url?: string | null
+          business_name: string
+          city?: string | null
+          created_at?: string
+          description?: string | null
+          id: string
+          is_active?: boolean
+          is_suspended?: boolean
+          is_verified?: boolean
+          last_sign_in?: string | null
+          logo_url?: string | null
+          payout_account_name?: string | null
+          payout_account_number?: string | null
+          payout_bank_code?: string | null
+          payout_bank_name?: string | null
+          slug: string
+          state?: string | null
+          support_email?: string | null
+          support_phone?: string | null
+          suspended_reason?: string | null
+          updated_at?: string
+        }
+        Update: {
+          banner_url?: string | null
+          business_name?: string
+          city?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          is_suspended?: boolean
+          is_verified?: boolean
+          last_sign_in?: string | null
+          logo_url?: string | null
+          payout_account_name?: string | null
+          payout_account_number?: string | null
+          payout_bank_code?: string | null
+          payout_bank_name?: string | null
+          slug?: string
+          state?: string | null
+          support_email?: string | null
+          support_phone?: string | null
+          suspended_reason?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sellers_id_fkey1"
+            columns: ["id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sponsored_ads: {
+        Row: {
+          clicks_count: number
+          created_at: string
+          daily_rate: number
+          duration_days: number
+          ends_at: string
+          flw_transaction_id: string | null
+          id: string
+          impressions_count: number
+          item_id: string | null
+          rental_id: string | null
+          seller_id: string
+          starts_at: string
+          status: string
+          target_type: string
+          tier: string
+          total_paid: number
+          tx_ref: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          clicks_count?: number
+          created_at?: string
+          daily_rate: number
+          duration_days: number
+          ends_at: string
+          flw_transaction_id?: string | null
+          id?: string
+          impressions_count?: number
+          item_id?: string | null
+          rental_id?: string | null
+          seller_id: string
+          starts_at?: string
+          status?: string
+          target_type: string
+          tier?: string
+          total_paid: number
+          tx_ref: string
+          updated_at?: string
+        }
+        Update: {
+          clicks_count?: number
+          created_at?: string
+          daily_rate?: number
+          duration_days?: number
+          ends_at?: string
+          flw_transaction_id?: string | null
+          id?: string
+          impressions_count?: number
+          item_id?: string | null
+          rental_id?: string | null
+          seller_id?: string
+          starts_at?: string
+          status?: string
+          target_type?: string
+          tier?: string
+          total_paid?: number
+          tx_ref?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sponsored_ads_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "items"
+            referencedColumns: ["item_id"]
+          },
+          {
+            foreignKeyName: "sponsored_ads_rental_id_fkey"
+            columns: ["rental_id"]
+            isOneToOne: false
+            referencedRelation: "rental_listings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sponsored_ads_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "sellers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sub_categories: {
+        Row: {
+          cat_id: number
+          id: number
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          cat_id: number
+          id?: never
+          name: string
+        }
+        Update: {
+          cat_id?: number
+          id?: never
+          name?: string
+        }
+        Relationships: []
+      }
+      support_messages: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          sender_id: string
+          sender_role: string
+          thread_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          id?: string
+          sender_id: string
+          sender_role: string
+          thread_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          sender_id?: string
+          sender_role?: string
+          thread_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "support_messages_sender_id_fkey"
+            columns: ["sender_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "support_messages_thread_id_fkey"
+            columns: ["thread_id"]
+            isOneToOne: false
+            referencedRelation: "support_threads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      support_threads: {
+        Row: {
+          admin_unread_count: number
+          context_item_id: string | null
+          context_rental_id: string | null
+          context_seller_id: string | null
+          created_at: string
+          id: string
+          last_message_at: string
+          last_message_text: string | null
+          portal: string
+          status: string
+          subject: string | null
+          user_id: string
+          user_unread_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          admin_unread_count?: number
+          context_item_id?: string | null
+          context_rental_id?: string | null
+          context_seller_id?: string | null
+          created_at?: string
+          id?: string
+          last_message_at?: string
+          last_message_text?: string | null
+          portal: string
+          status?: string
+          subject?: string | null
+          user_id: string
+          user_unread_count?: number
+        }
+        Update: {
+          admin_unread_count?: number
+          context_item_id?: string | null
+          context_rental_id?: string | null
+          context_seller_id?: string | null
+          created_at?: string
+          id?: string
+          last_message_at?: string
+          last_message_text?: string | null
+          portal?: string
+          status?: string
+          subject?: string | null
+          user_id?: string
+          user_unread_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "support_threads_context_item_id_fkey"
+            columns: ["context_item_id"]
+            isOneToOne: false
+            referencedRelation: "items"
+            referencedColumns: ["item_id"]
+          },
+          {
+            foreignKeyName: "support_threads_context_rental_id_fkey"
+            columns: ["context_rental_id"]
+            isOneToOne: false
+            referencedRelation: "rental_listings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "support_threads_context_seller_id_fkey"
+            columns: ["context_seller_id"]
+            isOneToOne: false
+            referencedRelation: "sellers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "support_threads_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      verification_requests: {
+        Row: {
+          admin_note: string | null
+          amount_paid: number
+          business_address: string
+          cac_number: string | null
+          created_at: string
+          flw_transaction_id: string | null
+          government_id_number: string
+          government_id_type: string
+          id: string
+          notes: string | null
+          payment_status: string
+          review_status: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          seller_id: string
+          tx_ref: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_note?: string | null
+          amount_paid: number
+          business_address: string
+          cac_number?: string | null
+          created_at?: string
+          flw_transaction_id?: string | null
+          government_id_number: string
+          government_id_type?: string
+          id?: string
+          notes?: string | null
+          payment_status?: string
+          review_status?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          seller_id: string
+          tx_ref: string
+          updated_at?: string
+        }
+        Update: {
+          admin_note?: string | null
+          amount_paid?: number
+          business_address?: string
+          cac_number?: string | null
+          created_at?: string
+          flw_transaction_id?: string | null
+          government_id_number?: string
+          government_id_type?: string
+          id?: string
+          notes?: string | null
+          payment_status?: string
+          review_status?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          seller_id?: string
+          tx_ref?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "verification_requests_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "verification_requests_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "sellers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      wishlists: {
+        Row: {
+          created_at: string
+          item_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          item_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          item_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wishlists_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "items"
+            referencedColumns: ["item_id"]
+          },
+          {
+            foreignKeyName: "wishlists_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "seller_public_profiles"
+            referencedColumns: ["seller_id"]
+          },
+        ]
+      }
+    }
+    Views: {
+      seller_public_profiles: {
+        Row: {
+          business_name: string | null
+          last_sign_in_at: string | null
+          picture: string | null
+          seller_id: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+    }
+    Functions: {
+      buyer_owns_order: {
+        Args: { p_order_id: string; p_user_id: string }
+        Returns: boolean
+      }
+      cancel_stale_pending_orders: {
+        Args: { p_expiry_minutes?: number }
+        Returns: number
+      }
+      create_pending_order: {
+        Args: {
+          p_items: Json
+          p_shipping?: Json
+          p_total_paid: number
+          p_tx_ref: string
+        }
+        Returns: Json
+      }
+      get_items_with_stats_by_seller: {
+        Args: { page_limit: number; page_offset: number; search_term?: string }
+        Returns: Json
+      }
+      get_my_order_pins:
+        | {
+            Args: { p_order_id: string }
+            Returns: {
+              delivery_pin: string
+              order_item_id: string
+            }[]
+          }
+        | {
+            Args: { p_order_ids: string[] }
+            Returns: {
+              delivery_pin: string
+              order_item_id: string
+            }[]
+          }
+      get_rental_booked_slots: {
+        Args: { p_listing_id: string }
+        Returns: {
+          end_at: string
+          start_at: string
+          status: string
+        }[]
+      }
+      get_seller_analytics: {
+        Args: { p_days?: number; p_seller_id?: string }
+        Returns: Json
+      }
+      get_viewing_item: { Args: { item_slug: string }; Returns: Json }
+      has_purchased_item: {
+        Args: { p_item_id: string; p_user_id: string }
+        Returns: boolean
+      }
+      record_sponsored_ad_click: {
+        Args: { p_ad_id: string }
+        Returns: undefined
+      }
+      request_rental_extension: {
+        Args: {
+          p_booking_id: string
+          p_extra_amount: number
+          p_new_end_at: string
+        }
+        Returns: undefined
+      }
+      request_seller_payout:
+        | { Args: { p_amount: number }; Returns: string }
+        | {
+            Args: {
+              p_account_name: string
+              p_account_number: string
+              p_amount: number
+              p_bank_code: string
+              p_bank_name: string
+            }
+            Returns: Json
+          }
+      search_seller_order_items: {
+        Args: {
+          p_descending?: boolean
+          p_limit?: number
+          p_offset?: number
+          p_search?: string
+          p_seller_id: string
+          p_sort_by?: string
+          p_status?: string
+        }
+        Returns: {
+          created_at: string
+          fulfillment_status: string
+          id: string
+          item_id: string
+          item_images: string[]
+          item_name: string
+          order_created_at: string
+          order_id: string
+          order_status: string
+          quantity: number
+          selected_color: string
+          selected_size: string
+          seller_id: string
+          shipping_details: Json
+          total_count: number
+          unit_price: number
+        }[]
+      }
+      seller_has_order: {
+        Args: { p_order_id: string; p_seller_id: string }
+        Returns: boolean
+      }
+      verify_order_item_delivery: {
+        Args: { p_order_item_id: string; p_pin: string }
+        Returns: boolean
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {},
+  },
+} as const

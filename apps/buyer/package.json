@@ -1,0 +1,22 @@
+{
+  "name": "buyer",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "nuxt build",
+    "dev": "nuxt dev --port 3000 --dotenv ../../.env --host",
+    "generate": "nuxt generate",
+    "preview": "nuxt preview",
+    "postinstall": "nuxt prepare"
+  },
+  "dependencies": {
+    "nuxt": "^4.7.0",
+    "shared": "workspace:*",
+    "vue": "^3.5.45",
+    "vue-router": "^5.4.0"
+  },
+  "devDependencies": {
+    "@nuxtjs/robots": "^7.3.1",
+    "@nuxtjs/sitemap": "^9.4.1"
+  }
+}

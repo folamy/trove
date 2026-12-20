@@ -1,0 +1,20 @@
+{
+  "name": "seller",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "nuxt build",
+    "dev": "nuxt dev --port 3001 --dotenv ../../.env --host",
+    "generate": "nuxt generate",
+    "preview": "nuxt preview",
+    "postinstall": "nuxt prepare"
+  },
+  "dependencies": {
+    "chart.js": "^4.6.3",
+    "nuxt": "^4.7.0",
+    "shared": "workspace:*",
+    "vue": "^3.5.45",
+    "vue-chartjs": "^5.3.7",
+    "vue-router": "^5.4.0"
+  }
+}

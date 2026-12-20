@@ -1,0 +1,374 @@
+<script setup lang="ts">
+definePageMeta({
+  middleware: ['seller-auth', 'reset-page-title'],
+  layout: 'auth'
+})
+
+const { pageTitle, setPageTitle } = usePageTitle()
+const supabase = useSupabaseClient<Database>()
+const [{ data: states }, sellerComposable] = [await useGetNgState(), useSellerProfile()]
+
+const {
+  sellerProfile,
+  refresh: refreshSeller,
+  isMutating,
+  isUploadingAsset,
+  updateSellerProfile,
+  uploadStoreAsset,
+  removeStoreAsset
+} = sellerComposable
+
+if (!sellerProfile.value) {
+  await refreshSeller()
+}
+
+const form = reactive({
+  businessName: sellerProfile.value?.business_name ?? '',
+  slug: sellerProfile.value?.slug ?? '',
+  description: sellerProfile.value?.description ?? '',
+  supportPhone: sellerProfile.value?.support_phone ?? '',
+  supportEmail: sellerProfile.value?.support_email ?? '',
+  state: sellerProfile.value?.state ?? '',
+  city: sellerProfile.value?.city ?? '',
+  isActive: sellerProfile.value?.is_active ?? true
+})
+
+const logoUrl = ref<string | null>(sellerProfile.value?.logo_url ?? null)
+const bannerUrl = ref<string | null>(sellerProfile.value?.banner_url ?? null)
+
+const pendingLogoFile = ref<File | null>(null)
+const pendingBannerFile = ref<File | null>(null)
+const bannerInputRef = ref<HTMLInputElement | null>(null)
+const logoInputRef = ref<HTMLInputElement | null>(null)
+
+const logoPreview = computed(() =>
+  pendingLogoFile.value ? URL.createObjectURL(pendingLogoFile.value) : logoUrl.value
+)
+const bannerPreview = computed(() =>
+  pendingBannerFile.value ? URL.createObjectURL(pendingBannerFile.value) : bannerUrl.value
+)
+
+const stateItems = computed(() =>
+  (states.value ?? []).map((s: { id: string | number; state: string }) => ({
+    label: s.state,
+    value: s.id
+  }))
+)
+
+const slugStatus = ref<'idle' | 'checking' | 'available' | 'taken'>('idle')
+let slugTimer: ReturnType<typeof setTimeout> | null = null
+
+watch(
+  () => form.slug,
+  raw => {
+    const clean = raw
+      .toLowerCase()
+      .replace(/[^a-z0-9-]/g, '')
+      .replace(/-+/g, '-')
+
+    if (clean !== raw) {
+      form.slug = clean
+      return
+    }
+
+    if (slugTimer) {
+      clearTimeout(slugTimer)
+    }
+
+    const trimmed = clean.replace(/^-+|-+$/g, '')
+    if (!trimmed || trimmed.length < 3 || trimmed === sellerProfile.value?.slug) {
+      slugStatus.value = 'idle'
+      return
+    }
+
+    slugStatus.value = 'checking'
+    slugTimer = setTimeout(async () => {
+      const { data } = await supabase
+        .from('sellers')
+        .select('id')
+        .eq('slug', trimmed)
+        .neq('id', sellerProfile.value?.id ?? '')
+        .maybeSingle()
+
+      slugStatus.value = data ? 'taken' : 'available'
+    }, 350)
+  }
+)
+
+function handleBannerChange(e: Event) {
+  const file = (e.target as HTMLInputElement).files?.[0]
+  if (file) {
+    pendingBannerFile.value = file
+  }
+}
+
+function handleLogoChange(e: Event) {
+  const file = (e.target as HTMLInputElement).files?.[0]
+  if (file) {
+    pendingLogoFile.value = file
+  }
+}
+
+async function handleSaveSettings() {
+  const cleanSlug = slugify(form.slug)
+  if (!form.businessName.trim() || !cleanSlug || slugStatus.value === 'taken') {
+    return
+  }
+
+  const previousLogo = sellerProfile.value?.logo_url
+  const previousBanner = sellerProfile.value?.banner_url
+
+  let nextLogoUrl = logoUrl.value
+  let nextBannerUrl = bannerUrl.value
+
+  if (pendingLogoFile.value) {
+    const uploaded = await uploadStoreAsset(pendingLogoFile.value, 'logo')
+    if (uploaded) {
+      nextLogoUrl = uploaded
+    }
+  }
+
+  if (pendingBannerFile.value) {
+    const uploaded = await uploadStoreAsset(pendingBannerFile.value, 'banner')
+    if (uploaded) {
+      nextBannerUrl = uploaded
+    }
+  }
+
+  const ok = await updateSellerProfile({
+    business_name: form.businessName.trim(),
+    slug: cleanSlug,
+    description: form.description.trim() || null,
+    support_phone: form.supportPhone.trim() || null,
+    support_email: form.supportEmail.trim() || null,
+    state: form.state || null,
+    city: form.city.trim() || null,
+    logo_url: nextLogoUrl,
+    banner_url: nextBannerUrl,
+    is_active: form.isActive
+  })
+
+  if (!ok) {
+    return
+  }
+
+  if (previousLogo && previousLogo !== nextLogoUrl) {
+    await removeStoreAsset(previousLogo)
+  }
+  if (previousBanner && previousBanner !== nextBannerUrl) {
+    await removeStoreAsset(previousBanner)
+  }
+
+  logoUrl.value = nextLogoUrl
+  bannerUrl.value = nextBannerUrl
+  pendingLogoFile.value = null
+  pendingBannerFile.value = null
+  form.slug = cleanSlug
+  slugStatus.value = 'idle'
+}
+
+useSeoMeta({
+  title: () => pageTitle.value.title,
+  ogTitle: () => pageTitle.value.caption
+})
+
+watchEffect(() => {
+  setPageTitle({
+    title: 'Store Settings & Profile',
+    caption: 'Customize your public storefront branding, URL handle, and contact info'
+  })
+})
+</script>
+<template>
+  <div class="mx-auto max-w-5xl p-4 sm:p-6">
+    <form class="space-y-5" @submit.prevent="handleSaveSettings">
+      <!-- Storefront Branding (Banner + Logo) -->
+      <div class="overflow-hidden rounded-2xl border border-default bg-default">
+        <div class="relative h-40 w-full bg-muted">
+          <img
+            :src="bannerPreview || '/store/bg-1.jpg'"
+            alt="Store banner"
+            class="size-full object-cover"
+          />
+          <input
+            ref="bannerInputRef"
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/avif"
+            class="hidden"
+            @change="handleBannerChange"
+          />
+          <UButton
+            size="xs"
+            color="neutral"
+            variant="solid"
+            icon="i-mdi-camera-outline"
+            label="Change Banner"
+            class="absolute top-3 right-3 rounded-full bg-slate-900/85 text-white shadow-sm hover:bg-slate-900"
+            @click="bannerInputRef?.click()"
+          />
+        </div>
+
+        <div class="flex flex-col justify-between gap-4 p-4 sm:flex-row sm:items-center sm:p-5">
+          <div class="flex items-center gap-4">
+            <img
+              :src="logoPreview || '/icons/logo-light1.png'"
+              alt="Store logo"
+              class="size-19 shrink-0 rounded-full border border-default bg-default object-cover"
+            />
+
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-base font-bold text-highlighted">
+                  {{ form.businessName || 'Your Store' }}
+                </span>
+                <UBadge
+                  v-if="sellerProfile?.is_verified"
+                  color="primary"
+                  variant="solid"
+                  size="xs"
+                  icon="i-mdi-check-decagram"
+                  label="Verified"
+                />
+              </div>
+              <p class="text-xs text-muted">
+                Recommended: Square PNG/WebP logo (400×400px, max 5MB)
+              </p>
+              <input
+                ref="logoInputRef"
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/avif"
+                class="hidden"
+                @change="handleLogoChange"
+              />
+              <UButton
+                size="xs"
+                color="primary"
+                variant="outline"
+                icon="i-mdi-image-edit-outline"
+                :label="pendingLogoFile ? pendingLogoFile.name : 'Upload New Logo'"
+                class="rounded-full"
+                @click="logoInputRef?.click()"
+              />
+            </div>
+          </div>
+
+          <UButton
+            type="submit"
+            color="primary"
+            variant="solid"
+            icon="i-mdi-content-save-outline"
+            label="Save Settings"
+            class="rounded-full px-6 font-bold"
+            :loading="isMutating || isUploadingAsset"
+            :disabled="
+              isMutating || isUploadingAsset || slugStatus === 'taken' || slugStatus === 'checking'
+            "
+          />
+        </div>
+      </div>
+
+      <div class="space-y-4 rounded-2xl border border-default bg-default p-4 sm:p-5">
+        <h2 class="text-base font-bold text-highlighted">Store Identity</h2>
+
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <UFormField label="Store / Business Name *">
+            <UInput v-model="form.businessName" placeholder="Your Store Name" class="w-full" />
+          </UFormField>
+
+          <UFormField
+            label="Store URL Handle *"
+            :error="slugStatus === 'taken' ? 'This store handle is already taken' : undefined"
+          >
+            <UInput v-model="form.slug" placeholder="your-store" class="w-full">
+              <template #leading>
+                <span class="text-xs text-muted">stores/</span>
+              </template>
+              <template #trailing>
+                <UIcon
+                  v-if="slugStatus === 'checking'"
+                  name="i-mdi-loading"
+                  class="size-4 animate-spin text-primary"
+                />
+                <UIcon
+                  v-else-if="slugStatus === 'available'"
+                  name="i-mdi-check-circle"
+                  class="size-4 text-success"
+                />
+                <UIcon
+                  v-else-if="slugStatus === 'taken'"
+                  name="i-mdi-close-circle"
+                  class="size-4 text-error"
+                />
+              </template>
+            </UInput>
+          </UFormField>
+        </div>
+
+        <UFormField label="Store Description">
+          <UTextarea
+            v-model="form.description"
+            :rows="3"
+            placeholder="Tell shoppers about your store, specialties, and delivery policies..."
+            class="w-full"
+          />
+        </UFormField>
+      </div>
+
+      <!-- Contact, Location & Storefront Status -->
+      <div class="space-y-4 rounded-2xl border border-default bg-default p-4 sm:p-5">
+        <h2 class="text-base font-bold text-highlighted">Contact & Location</h2>
+
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <UFormField label="Support Phone *">
+            <UInput
+              v-model="form.supportPhone"
+              type="tel"
+              icon="i-mdi-phone-outline"
+              class="w-full"
+            />
+          </UFormField>
+
+          <UFormField label="Support Email *">
+            <UInput
+              v-model="form.supportEmail"
+              type="email"
+              icon="i-mdi-email-outline"
+              class="w-full"
+            />
+          </UFormField>
+
+          <UFormField label="State *">
+            <USelect
+              v-model="form.state"
+              :items="stateItems"
+              value-key="value"
+              icon="i-mdi-island"
+              placeholder="Select state"
+              class="w-full"
+            />
+          </UFormField>
+
+          <UFormField label="City / Town *">
+            <UInput v-model="form.city" icon="i-mdi-map-marker-outline" class="w-full" />
+          </UFormField>
+        </div>
+
+        <USeparator />
+
+        <div class="flex items-center justify-between gap-4">
+          <div>
+            <div class="text-sm font-semibold text-highlighted">Storefront Active</div>
+            <p class="text-xs text-muted">
+              {{
+                form.isActive
+                  ? 'Your store and published products are visible to buyers'
+                  : 'Vacation mode — temporarily hides your store from public browsing'
+              }}
+            </p>
+          </div>
+          <USwitch v-model="form.isActive" color="success" />
+        </div>
+      </div>
+    </form>
+  </div>
+</template>

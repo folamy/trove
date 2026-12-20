@@ -1,0 +1,56 @@
+<script setup lang="ts">
+// const { setPageTitle } = usePageTitle()
+const userStore = useUserStore()
+const { isLoading, isLoggedIn } = storeToRefs(userStore)
+const { signInWithGoogle } = useUserStore()
+const route = useRoute()
+
+const redirectTarget = computed(() =>
+  typeof route.query.redirect === 'string' ? route.query.redirect : '/'
+)
+
+// Redirect immediately if already logged in
+watchEffect(async () => {
+  if (isLoggedIn.value) {
+    await navigateTo(redirectTarget.value, { replace: true })
+  }
+})
+useSeoMeta({
+  title: () => `Log in`,
+  ogTitle: () => 'Log in to your dashboard'
+})
+</script>
+
+<template>
+  <q-page padding class="flex flex-center">
+    <q-card flat bordered class="q-pa-lg bg-default rounded-md auth-card">
+      <q-card-section class="text-center q-gutter-y-sm">
+        <div class="text-h5 text-weight-bold text-primary my-font">Welcome to Trove</div>
+        <div class="text-body2 text-grey-7">
+          Sign in with your Google account to manage orders, cart, and profile
+        </div>
+      </q-card-section>
+
+      <q-card-section class="q-pt-md">
+        <q-btn
+          color="primary"
+          icon="mdi-google"
+          label="Continue with Google"
+          no-caps
+          unelevated
+          rounded
+          size="lg"
+          class="full-width"
+          :loading="isLoading"
+          @click="signInWithGoogle(redirectTarget)"
+        />
+      </q-card-section>
+    </q-card>
+  </q-page>
+</template>
+
+<style scoped lang="sass">
+.auth-card
+  width: 100%
+  max-width: 420px
+</style>
