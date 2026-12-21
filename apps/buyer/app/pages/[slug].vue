@@ -62,6 +62,14 @@ const { data: item } = await useAsyncData<ItemDetailWithSeller | null>(
   { watch: [slug] }
 )
 
+if (!item.value) {
+  throw createError({
+    statusCode: 404,
+    statusMessage: 'Product or page not found',
+    fatal: true
+  })
+}
+
 const { data: makers } = await useItemMakers()
 
 const makerName = computed(() => {

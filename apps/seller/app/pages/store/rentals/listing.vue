@@ -38,6 +38,7 @@ const form = reactive({
   title: '',
   category: 'car' as ListingCategoryValue,
   description: '',
+  images: [] as File[],
   rate_amount: 25_000,
   rate_unit: 'day' as PaymentPlans,
   security_deposit: 10_000,
@@ -49,10 +50,9 @@ const form = reactive({
   published: true
 })
 
-const selectedFiles = ref<File[]>([])
 const imagePreviews = ref<string[]>([])
 
-function handleFilesChange(e: Event) {
+async function handleFilesChange(e: Event) {
   const input = e.target as HTMLInputElement
   const incoming = [...(input.files ?? [])]
   input.value = ''
@@ -60,10 +60,28 @@ function handleFilesChange(e: Event) {
     return
   }
 
-  const remaining = Math.max(0, 5 - selectedFiles.value.length)
-  const accepted = incoming.slice(0, remaining)
-  selectedFiles.value = [...selectedFiles.value, ...accepted]
-  imagePreviews.value = [...imagePreviews.value, ...accepted.map(f => URL.createObjectURL(f))]
+  const { validFiles, errors } = await useValidateUploadedImages(incoming, {
+    minDimensions: { width: 300, height: 200 },
+    maxDimensions: { width: 8000, height: 8000 },
+    maxFileSize: 5 * 1024 * 1024,
+    acceptedTypes: ['image/jpeg', 'image/png', 'image/webp'],
+    existFilesLength: form.images.length,
+    maxFilesCount: 5
+  })
+
+  if (errors.length > 0) {
+    const [firstErr] = errors
+    toast.add({
+      title: firstErr || 'Some photos could not be added',
+      color: 'warning',
+      icon: 'i-mdi-alert-outline'
+    })
+  }
+
+  if (validFiles.length > 0) {
+    form.images = [...form.images, ...validFiles]
+    imagePreviews.value = [...imagePreviews.value, ...validFiles.map(f => URL.createObjectURL(f))]
+  }
 }
 
 function removeSelectedImage(index: number) {
@@ -72,7 +90,7 @@ function removeSelectedImage(index: number) {
     URL.revokeObjectURL(removed)
   }
   imagePreviews.value.splice(index, 1)
-  selectedFiles.value.splice(index, 1)
+  form.images.splice(index, 1)
 }
 
 function addSpec() {
@@ -89,7 +107,7 @@ async function handleSubmit() {
     const { data } = await supabase.auth.getUser()
     uid = data.user?.id ?? null
   }
-  if (!uid || !form.title.trim()) {
+  if (!uid) {
     return
   }
 
@@ -102,8 +120,8 @@ async function handleSubmit() {
     .replace(/^-|-$/g, '')}-${Date.now().toString(36)}`
 
   try {
-    if (selectedFiles.value.length > 0) {
-      uploadedUrls = await uploadItemImages(selectedFiles.value, slug)
+    if (form.images.length > 0) {
+      uploadedUrls = await uploadItemImages(form.images, slug)
     }
 
     const cleanSpecs = form.specifications
@@ -161,9 +179,10 @@ watchEffect(() => {
   })
 })
 </script>
+
 <template>
   <div class="mx-auto max-w-6xl p-4 sm:p-6">
-    <form class="space-y-5" @submit.prevent="handleSubmit">
+    <UForm :schema="rentalListingSchema" :state="form" class="space-y-5" @submit="handleSubmit">
       <!-- Page Header -->
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-2.5">
@@ -193,7 +212,7 @@ watchEffect(() => {
             label="Publish Listing"
             class="rounded-full px-5 font-bold"
             :loading="saving"
-            :disabled="saving || !form.title.trim() || Number(form.rate_amount) <= 0"
+            :disabled="saving"
           />
         </div>
       </div>
@@ -205,56 +224,61 @@ watchEffect(() => {
           <!-- Media Upload Card -->
           <div class="space-y-3 rounded-2xl border border-default bg-default p-4 sm:p-5">
             <div>
-              <h2 class="text-base font-bold text-highlighted">Photos</h2>
+              <h2 class="text-base font-bold text-highlighted">Photos *</h2>
               <p class="text-xs text-muted">
-                Upload up to 5 clear photos showing the item's condition and features.
+                Upload up to 5 clear photos showing the item's condition and features (JPG, PNG, or
+                WebP, max 5MB each).
               </p>
             </div>
 
-            <input
-              ref="fileInputRef"
-              type="file"
-              accept="image/*"
-              multiple
-              class="hidden"
-              @change="handleFilesChange"
-            />
+            <UFormField name="images">
+              <input
+                ref="fileInputRef"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+                class="hidden"
+                @change="handleFilesChange"
+              />
 
-            <UButton
-              v-if="selectedFiles.length < 5"
-              color="primary"
-              variant="outline"
-              icon="i-mdi-camera-plus-outline"
-              :label="`Select Photos (${selectedFiles.length}/5)`"
-              class="rounded-full"
-              @click="fileInputRef?.click()"
-            />
+              <UButton
+                v-if="form.images.length < 5"
+                type="button"
+                color="primary"
+                variant="outline"
+                icon="i-mdi-camera-plus-outline"
+                :label="`Select Photos (${form.images.length}/5)`"
+                class="rounded-full"
+                @click="fileInputRef?.click()"
+              />
 
-            <div v-if="imagePreviews.length > 0" class="flex flex-wrap gap-2.5 pt-1">
-              <div
-                v-for="(src, idx) in imagePreviews"
-                :key="src"
-                class="relative size-22 overflow-hidden rounded-xl border border-default bg-muted/40"
-              >
-                <img :src="src" alt="Preview" class="size-full object-contain" />
-                <UButton
-                  round
-                  size="xs"
-                  color="error"
-                  variant="solid"
-                  icon="i-mdi-close"
-                  class="absolute top-1 right-1"
-                  @click="removeSelectedImage(idx)"
-                />
+              <div v-if="imagePreviews.length > 0" class="mt-3 flex flex-wrap gap-2.5">
+                <div
+                  v-for="(src, idx) in imagePreviews"
+                  :key="src"
+                  class="relative size-22 overflow-hidden rounded-xl border border-default bg-muted/40"
+                >
+                  <img :src="src" alt="Preview" class="size-full object-contain" />
+                  <UButton
+                    type="button"
+                    round
+                    size="xs"
+                    color="error"
+                    variant="solid"
+                    icon="i-mdi-close"
+                    class="absolute top-1 right-1"
+                    @click="removeSelectedImage(idx)"
+                  />
+                </div>
               </div>
-            </div>
+            </UFormField>
           </div>
 
           <!-- Basic Details Card -->
           <div class="space-y-4 rounded-2xl border border-default bg-default p-4 sm:p-5">
             <h2 class="text-base font-bold text-highlighted">Listing Details</h2>
 
-            <UFormField label="Title *">
+            <UFormField label="Title *" name="title">
               <UInput
                 v-model="form.title"
                 placeholder="e.g., 2023 Toyota Corolla LE or 5kVA Soundproof Generator"
@@ -262,7 +286,7 @@ watchEffect(() => {
               />
             </UFormField>
 
-            <UFormField label="Category *">
+            <UFormField label="Category *" name="category">
               <USelect
                 v-model="form.category"
                 :items="listCategories"
@@ -271,7 +295,7 @@ watchEffect(() => {
               />
             </UFormField>
 
-            <UFormField label="Description">
+            <UFormField label="Description" name="description">
               <UTextarea
                 v-model="form.description"
                 :rows="4"
@@ -292,6 +316,7 @@ watchEffect(() => {
               </div>
 
               <UButton
+                type="button"
                 size="xs"
                 color="primary"
                 variant="outline"
@@ -314,6 +339,7 @@ watchEffect(() => {
               <UInput v-model="spec.name" placeholder="Feature (e.g., Fuel)" class="w-2/5" />
               <UInput v-model="spec.value" placeholder="Value (e.g., Petrol)" class="flex-1" />
               <UButton
+                type="button"
                 round
                 size="xs"
                 color="error"
@@ -324,6 +350,7 @@ watchEffect(() => {
             </div>
           </div>
         </div>
+
         <!-- Right Column (4 cols) -->
         <div class="space-y-5 lg:col-span-4">
           <!-- Pricing Card -->
@@ -331,17 +358,18 @@ watchEffect(() => {
             <h2 class="text-base font-bold text-highlighted">Pricing & Deposit</h2>
 
             <div class="grid grid-cols-12 gap-2">
-              <UFormField label="Rate Amount *" class="col-span-7">
+              <UFormField label="Rate Amount *" name="rate_amount" class="col-span-7">
                 <UInput v-model.number="form.rate_amount" type="number" min="1" class="w-full" />
               </UFormField>
 
-              <UFormField label="Per *" class="col-span-5">
+              <UFormField label="Per *" name="rate_unit" class="col-span-5">
                 <USelect v-model="form.rate_unit" :items="paymentPlanOpts" class="w-full" />
               </UFormField>
             </div>
 
             <UFormField
               label="Refundable Security Deposit"
+              name="security_deposit"
               hint="Set to 0 if no deposit is required"
             >
               <UInput v-model.number="form.security_deposit" type="number" min="0" class="w-full" />
@@ -352,15 +380,15 @@ watchEffect(() => {
           <div class="space-y-4 rounded-2xl border border-default bg-default p-4 sm:p-5">
             <h2 class="text-base font-bold text-highlighted">Pickup Location</h2>
 
-            <UFormField label="Island / State">
+            <UFormField label="Island / State *" name="state">
               <UInput v-model="form.state" placeholder="e.g., Santiago" class="w-full" />
             </UFormField>
 
-            <UFormField label="City / Area">
+            <UFormField label="City / Area *" name="city">
               <UInput v-model="form.city" placeholder="e.g., Praia" class="w-full" />
             </UFormField>
 
-            <UFormField label="Pickup Address / Landmark">
+            <UFormField label="Pickup Address / Landmark *" name="pickup_address">
               <UInput
                 v-model="form.pickup_address"
                 placeholder="e.g., Achada Santo António"
@@ -385,6 +413,6 @@ watchEffect(() => {
           </div>
         </div>
       </div>
-    </form>
+    </UForm>
   </div>
 </template>

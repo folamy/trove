@@ -69,7 +69,6 @@ export function useFlutterwave() {
   }
 
   const pay = async (options: PayOptions): Promise<void> => {
-    console.log(config.public.flwPublicKey)
     if (import.meta.server) {
       return
     }

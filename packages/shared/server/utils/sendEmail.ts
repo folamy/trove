@@ -1,3 +1,5 @@
+import { Resend } from 'resend'
+
 export interface SendTroveEmailParams {
   to: string | string[]
   subject: string
@@ -41,18 +43,12 @@ export async function sendTroveEmail(params: SendTroveEmailParams): Promise<bool
   `
 
   try {
-    await $fetch('https://resend.com', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json'
-      },
-      body: {
-        from,
-        to: Array.isArray(params.to) ? params.to : [params.to],
-        subject: params.subject,
-        html
-      }
+    const resend = new Resend(apiKey)
+    await resend.emails.send({
+      from,
+      to: Array.isArray(params.to) ? params.to : [params.to],
+      subject: params.subject,
+      html
     })
     return true
   } catch (error) {

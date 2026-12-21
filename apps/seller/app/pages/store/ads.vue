@@ -101,13 +101,15 @@ const listingOptions = computed(() => {
 watch(
   () => form.targetType,
   () => {
-    form.targetId = listingOptions.value[0]?.value ?? ''
+    const [firstOption] = listingOptions.value
+    form.targetId = firstOption?.value ?? ''
   }
 )
 
 function openCreateModal() {
   form.targetType = adsData.value.items.length > 0 ? 'item' : 'rental'
-  form.targetId = listingOptions.value[0]?.value ?? ''
+  const [firstOption] = listingOptions.value
+  form.targetId = firstOption?.value ?? ''
   form.tier = 'standard'
   form.durationDays = 3
   showCreateModal.value = true
@@ -130,7 +132,6 @@ function resolveCampaignTitle(ad: (typeof adsData.value.campaigns)[number]) {
 
 async function handleLaunchCampaign() {
   if (!uid.value || !form.targetId) {
-    notify({ message: 'Please select a published product or rental to promote', type: 'warning' })
     return
   }
 
@@ -141,6 +142,7 @@ async function handleLaunchCampaign() {
   }
 
   launching.value = true
+  showCreateModal.value = false
   const txRef = `AD-${uid.value.slice(0, 8)}-${Date.now()}`
 
   try {
@@ -175,8 +177,10 @@ async function handleLaunchCampaign() {
           notify({ message: 'Sponsored ad campaign is now LIVE!', type: 'positive' })
           await refresh()
         } catch (error) {
+          launching.value = false
+          showCreateModal.value = true
           notify({
-            message: error instanceof Error ? error.message : 'Could not activate campaign',
+            message: error instanceof Error ? error.message : 'Payment initialization failed',
             type: 'negative'
           })
         } finally {
@@ -185,6 +189,7 @@ async function handleLaunchCampaign() {
       },
       onClose: () => {
         launching.value = false
+        showCreateModal.value = true
       }
     })
   } catch (error) {
@@ -226,7 +231,6 @@ watchEffect(() => {
   })
 })
 </script>
-
 <template>
   <div class="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
     <!-- Top Banner & CTA -->
@@ -234,9 +238,9 @@ watchEffect(() => {
       class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-default bg-default p-4 sm:p-5"
     >
       <div>
-        <h2 class="text-base font-bold text-highlighted"
-          >Sponsored Campaigns ({{ adsData.campaigns.length }})</h2
-        >
+        <h2 class="text-base font-bold text-highlighted">
+          Sponsored Campaigns ({{ adsData.campaigns.length }})
+        </h2>
         <p class="text-xs text-muted">
           Standard: <strong>{{ formatPrice(adsData.standardRate) }}/day</strong> • Homepage
           Featured:
@@ -344,26 +348,36 @@ watchEffect(() => {
         </div>
 
         <div
-          class="flex items-center justify-between border-t border-default pt-2.5 text-xs text-muted"
+          class="flex flex-wrap items-center justify-between gap-2 border-t border-default pt-2.5 text-xs text-muted"
         >
-          <span>Ends {{ new Date(ad.ends_at).toLocaleDateString() }}</span>
+          <div>
+            <div>Ends {{ new Date(ad.ends_at).toLocaleDateString() }}</div>
+            <div v-if="new Date(ad.ends_at).getTime() > Date.now()" class="text-[11px] text-dimmed">
+              Expiry timer continues running while paused
+            </div>
+          </div>
 
           <USwitch
             v-if="new Date(ad.ends_at).getTime() > Date.now()"
             :model-value="ad.status === 'active'"
-            label="Active"
+            :label="ad.status === 'active' ? 'Active' : 'Paused'"
             size="sm"
+            :color="ad.status === 'active' ? 'success' : undefined"
             :disabled="togglingId === ad.id"
             @update:model-value="toggleCampaignStatus(ad)"
           />
         </div>
       </article>
     </div>
-
     <!-- Create Sponsored Ad Modal -->
     <UModal v-model:open="showCreateModal" title="Launch Sponsored Ad Campaign">
       <template #body>
-        <form class="space-y-4" @submit.prevent="handleLaunchCampaign">
+        <UForm
+          :schema="sponsoredAdSchema"
+          :state="form"
+          class="space-y-4"
+          @submit="handleLaunchCampaign"
+        >
           <div class="grid grid-cols-2 gap-2">
             <UButton
               type="button"
@@ -385,7 +399,7 @@ watchEffect(() => {
             />
           </div>
 
-          <UFormField label="Select Listing to Promote *">
+          <UFormField label="Select Listing to Promote *" name="targetId">
             <USelect
               v-model="form.targetId"
               :items="listingOptions"
@@ -395,7 +409,7 @@ watchEffect(() => {
           </UFormField>
 
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <UFormField label="Ad Placement Tier *">
+            <UFormField label="Ad Placement Tier *" name="tier">
               <USelect
                 v-model="form.tier"
                 :items="[
@@ -413,7 +427,7 @@ watchEffect(() => {
               />
             </UFormField>
 
-            <UFormField label="Duration (Days) *">
+            <UFormField label="Duration (Days) *" name="durationDays">
               <UInput
                 v-model.number="form.durationDays"
                 type="number"
@@ -450,7 +464,7 @@ watchEffect(() => {
               :loading="launching"
             />
           </div>
-        </form>
+        </UForm>
       </template>
     </UModal>
   </div>

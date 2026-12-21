@@ -1,35 +1,26 @@
-type RouteLocationNormalizedLoaded = ReturnType<typeof useRoute>
-type RouteLocationNormalized = RouteLocationNormalizedLoaded
-
-export interface PageHeader {
+export interface PageTitleState {
   title: string
-  caption?: string
+  caption: string
 }
 
-type AnyRoute = RouteLocationNormalized
+export function usePageTitle() {
+  const pageTitle = useState<PageTitleState>('page-title', () => ({
+    title: '',
+    caption: ''
+  }))
 
-export const usePageTitle = (initialRoute?: AnyRoute) => {
-  const resolveRoute = (override?: AnyRoute): AnyRoute => override ?? initialRoute ?? useRoute()
-
-  const getFallbackHeader = (targetRoute?: AnyRoute): PageHeader => {
-    const r = resolveRoute(targetRoute)
-    return {
-      title: (r.meta.title as string) ?? '',
-      caption: (r.meta.caption as string) ?? ''
-    }
-  }
-
-  const pageTitle = useState<PageHeader>('page-title', () => getFallbackHeader())
-
-  const setPageTitle = (data: PageHeader) => {
+  function setPageTitle(next: Partial<PageTitleState>) {
     pageTitle.value = {
-      title: data.title,
-      caption: data.caption ?? ''
+      title: next.title ?? '',
+      caption: next.caption ?? ''
     }
   }
 
-  const resetPageTitle = (targetRoute?: AnyRoute) => {
-    pageTitle.value = getFallbackHeader(targetRoute)
+  function resetPageTitle() {
+    pageTitle.value = {
+      title: '',
+      caption: ''
+    }
   }
 
   return {

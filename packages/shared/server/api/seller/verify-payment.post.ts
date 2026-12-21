@@ -5,6 +5,7 @@ interface VerifySellerPaymentBody {
   txRef?: string
   cacNumber?: string
   governmentIdType?: string
+  idDocumentUrl?: string
   governmentIdNumber?: string
   businessAddress?: string
   notes?: string
@@ -88,6 +89,7 @@ export default defineEventHandler(async event => {
       cac_number: body?.cacNumber?.trim() || null,
       government_id_type: String(body?.governmentIdType || 'NIN').trim(),
       government_id_number: govIdNumber,
+      id_document_url: String(body.idDocumentUrl),
       business_address: businessAddress,
       notes: body?.notes?.trim() || null,
       review_status: 'pending'

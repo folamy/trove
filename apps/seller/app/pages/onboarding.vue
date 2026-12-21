@@ -114,40 +114,61 @@ watch(
 
 const stateItems = computed(() => (ngStates.value ?? []).map((s: { state: string }) => s.state))
 
-const isStep1Valid = computed(() =>
-  Boolean(
-    form.businessName.trim().length >= 2 &&
-    slugify(form.slug).length >= 3 &&
-    slugStatus.value !== 'taken' &&
-    slugStatus.value !== 'checking'
-  )
-)
-
-const isStep2Valid = computed(() =>
-  Boolean(
-    form.supportPhone.trim() &&
-    /.+@.+\..+/.test(form.supportEmail.trim()) &&
-    form.state &&
-    form.city.trim()
-  )
-)
-
-function handleLogoChange(e: Event) {
-  const file = (e.target as HTMLInputElement).files?.[0]
-  if (file) {
-    pendingLogoFile.value = file
+async function handleLogoChange(e: Event) {
+  const input = e.target as HTMLInputElement
+  const [file] = [...(input.files ?? [])]
+  input.value = ''
+  if (!file) {
+    return
   }
+
+  const { validFiles, errors } = await useValidateUploadedImages([file], {
+    minDimensions: { width: 150, height: 150 },
+    maxDimensions: { width: 6000, height: 6000 },
+    maxFileSize: 5 * 1024 * 1024,
+    acceptedTypes: ['image/jpeg', 'image/png', 'image/webp'],
+    maxFilesCount: 1
+  })
+
+  const [compressed] = validFiles
+  if (errors.length > 0 || !compressed) {
+    const [firstErr] = errors
+    notify({ message: firstErr || 'Invalid logo image', type: 'warning' })
+    return
+  }
+
+  pendingLogoFile.value = compressed
 }
 
-function handleBannerChange(e: Event) {
-  const file = (e.target as HTMLInputElement).files?.[0]
-  if (file) {
-    pendingBannerFile.value = file
+async function handleBannerChange(e: Event) {
+  const input = e.target as HTMLInputElement
+  const [file] = [...(input.files ?? [])]
+  input.value = ''
+  if (!file) {
+    return
   }
+
+  const { validFiles, errors } = await useValidateUploadedImages([file], {
+    minDimensions: { width: 400, height: 150 },
+    maxDimensions: { width: 8000, height: 8000 },
+    maxFileSize: 5 * 1024 * 1024,
+    acceptedTypes: ['image/jpeg', 'image/png', 'image/webp'],
+    maxFilesCount: 1
+  })
+
+  const [compressed] = validFiles
+  if (errors.length > 0 || !compressed) {
+    const [firstErr] = errors
+    notify({ message: firstErr || 'Invalid cover banner image', type: 'warning' })
+    return
+  }
+
+  pendingBannerFile.value = compressed
 }
 
 async function handleCreateStore() {
-  if (!isStep1Valid.value || !isStep2Valid.value) {
+  if (slugStatus.value === 'taken' || slugStatus.value === 'checking') {
+    currentStep.value = 0
     return
   }
 
@@ -178,6 +199,7 @@ async function handleCreateStore() {
   }
 }
 </script>
+
 <template>
   <UApp>
     <!-- <PwaInstallBanner app-name="Trove e-Seller" /> -->
@@ -229,7 +251,17 @@ async function handleCreateStore() {
             class="rounded-3xl border border-default bg-default p-6 shadow-sm sm:p-8 lg:col-span-7"
           >
             <!-- STEP 1: BRAND IDENTITY -->
-            <div v-if="currentStep === 0" class="space-y-5">
+            <UForm
+              v-if="currentStep === 0"
+              :schema="sellerOnboardingStep1Schema"
+              :state="form"
+              class="space-y-5"
+              @submit="
+                () => {
+                  if (slugStatus !== 'taken' && slugStatus !== 'checking') currentStep = 1
+                }
+              "
+            >
               <div>
                 <h1 class="text-xl font-extrabold text-highlighted sm:text-2xl">
                   Give your store an identity
@@ -240,7 +272,7 @@ async function handleCreateStore() {
               </div>
 
               <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <UFormField label="Store / Business Name *">
+                <UFormField label="Store / Business Name *" name="businessName">
                   <UInput
                     v-model="form.businessName"
                     icon="i-mdi-storefront-outline"
@@ -251,6 +283,7 @@ async function handleCreateStore() {
 
                 <UFormField
                   label="Storefront URL Handle *"
+                  name="slug"
                   :error="slugStatus === 'taken' ? 'Handle already taken' : undefined"
                   :help="slugStatus === 'available' ? 'Handle is available!' : undefined"
                 >
@@ -303,6 +336,7 @@ async function handleCreateStore() {
                     @change="handleLogoChange"
                   />
                   <UButton
+                    type="button"
                     size="xs"
                     color="primary"
                     variant="outline"
@@ -332,6 +366,7 @@ async function handleCreateStore() {
                     @change="handleBannerChange"
                   />
                   <UButton
+                    type="button"
                     size="xs"
                     color="primary"
                     variant="outline"
@@ -343,7 +378,7 @@ async function handleCreateStore() {
                 </div>
               </div>
 
-              <UFormField label="About Your Store">
+              <UFormField label="About Your Store" name="description">
                 <UTextarea
                   v-model="form.description"
                   :rows="3"
@@ -354,18 +389,26 @@ async function handleCreateStore() {
 
               <div class="flex justify-end pt-2">
                 <UButton
+                  type="submit"
                   color="primary"
                   variant="solid"
                   label="Continue to Location"
                   trailing-icon="i-mdi-arrow-right"
                   class="rounded-full px-6 font-bold"
-                  :disabled="!isStep1Valid"
-                  @click="currentStep = 1"
+                  :disabled="slugStatus === 'taken' || slugStatus === 'checking'"
                 />
               </div>
-            </div>
+            </UForm>
+
             <!-- STEP 2: CONTACT & LOCATION -->
-            <div v-else-if="currentStep === 1" class="space-y-5">
+            <!-- STEP 2: CONTACT & LOCATION -->
+            <UForm
+              v-else-if="currentStep === 1"
+              :schema="sellerOnboardingStep2Schema"
+              :state="form"
+              class="space-y-5"
+              @submit="currentStep = 2"
+            >
               <div>
                 <h2 class="text-xl font-extrabold text-highlighted sm:text-2xl">
                   Location & customer support
@@ -376,7 +419,7 @@ async function handleCreateStore() {
               </div>
 
               <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <UFormField label="Island / State *">
+                <UFormField label="Island / State *" name="state">
                   <USelect
                     v-model="form.state"
                     :items="stateItems"
@@ -387,7 +430,7 @@ async function handleCreateStore() {
                   />
                 </UFormField>
 
-                <UFormField label="City / Town *">
+                <UFormField label="City / Town *" name="city">
                   <UInput
                     v-model="form.city"
                     icon="i-mdi-map-marker-outline"
@@ -396,7 +439,7 @@ async function handleCreateStore() {
                   />
                 </UFormField>
 
-                <UFormField label="Customer Support Phone *">
+                <UFormField label="Customer Support Phone *" name="supportPhone">
                   <UInput
                     v-model="form.supportPhone"
                     type="tel"
@@ -406,7 +449,7 @@ async function handleCreateStore() {
                   />
                 </UFormField>
 
-                <UFormField label="Customer Support Email *">
+                <UFormField label="Customer Support Email *" name="supportEmail">
                   <UInput
                     v-model="form.supportEmail"
                     type="email"
@@ -418,6 +461,7 @@ async function handleCreateStore() {
 
               <div class="flex items-center justify-between pt-2">
                 <UButton
+                  type="button"
                   color="neutral"
                   variant="ghost"
                   icon="i-mdi-arrow-left"
@@ -425,16 +469,16 @@ async function handleCreateStore() {
                   @click="currentStep = 0"
                 />
                 <UButton
+                  type="submit"
                   color="primary"
                   variant="solid"
                   label="Review & Launch"
                   trailing-icon="i-mdi-arrow-right"
                   class="rounded-full px-6 font-bold"
-                  :disabled="!isStep2Valid"
-                  @click="currentStep = 2"
                 />
               </div>
-            </div>
+            </UForm>
+
             <!-- STEP 3: REVIEW & LAUNCH -->
             <div v-else class="space-y-5">
               <div>

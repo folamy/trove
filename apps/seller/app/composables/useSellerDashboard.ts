@@ -182,8 +182,13 @@ export function useSellerDashboard() {
           created_at: row.created_at,
           item_name: itemObj?.name || 'Product',
           item_image: Array.isArray(itemObj?.images) ? (itemObj.images[0] ?? null) : null,
-          customer_name: String(ship.full_name || ship.fullName || 'Customer'),
-          customer_state: String(ship.state || 'Lagos')
+          customer_name:
+            typeof ship.full_name === 'string' && ship.full_name.trim()
+              ? ship.full_name
+              : typeof ship.fullName === 'string' && ship.fullName.trim()
+                ? ship.fullName
+                : 'Customer',
+          customer_state: typeof ship.state === 'string' && ship.state.trim() ? ship.state : 'Lagos'
         }
       })
 

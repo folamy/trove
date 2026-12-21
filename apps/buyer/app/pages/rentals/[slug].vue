@@ -37,14 +37,36 @@ const { data: rental } = await useAsyncData<RentalListingWithHost | null>(
   { watch: [slug] }
 )
 
+if (!rental.value) {
+  throw createError({
+    statusCode: 404,
+    statusMessage: 'Rental listing not found',
+    fatal: true
+  })
+}
+
 const isLongTermLease = computed(
   () => rental.value?.rate_unit === 'year' || rental.value?.rate_unit === 'month'
 )
 
+function toLocalDateTimeInput(dt: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`
+}
+
 const todayStr = new Date().toISOString().slice(0, 10)
-const moveInDate = ref(todayStr)
-const leaseTermCount = ref(1)
-const renterNotes = ref('')
+const now = new Date()
+const defaultPickup = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9, 0)
+const defaultDropoff = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 17, 0)
+
+const bookingForm = reactive({
+  moveInDate: todayStr,
+  leaseTermCount: 1,
+  pickupDateTime: toLocalDateTimeInput(defaultPickup),
+  dropoffDateTime: toLocalDateTimeInput(defaultDropoff),
+  renterNotes: ''
+})
+
 const submitting = ref(false)
 const blockedBookings = ref<{ start_at: string; end_at: string; status: string }[]>([])
 
@@ -74,17 +96,6 @@ const parsedSpecifications = computed<{ name: string; value: string }[]>(() => {
     .filter(s => s.name && s.value)
 })
 
-function toLocalDateTimeInput(dt: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`
-}
-
-const now = new Date()
-const defaultPickup = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9, 0)
-const defaultDropoff = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 17, 0)
-const pickupDateTime = ref(toLocalDateTimeInput(defaultPickup))
-const dropoffDateTime = ref(toLocalDateTimeInput(defaultDropoff))
-
 function parseInputDate(val: string): Date | null {
   if (!val) {
     return null
@@ -93,15 +104,15 @@ function parseInputDate(val: string): Date | null {
   return Number.isNaN(dt.getTime()) ? null : dt
 }
 
-const pickupTimestamp = computed(() => parseInputDate(pickupDateTime.value))
-const dropoffTimestamp = computed(() => parseInputDate(dropoffDateTime.value))
+const pickupTimestamp = computed(() => parseInputDate(bookingForm.pickupDateTime))
+const dropoffTimestamp = computed(() => parseInputDate(bookingForm.dropoffDateTime))
 
 const effectivePickupTimestamp = computed<Date | null>(() => {
   if (isLongTermLease.value) {
-    if (!moveInDate.value) {
+    if (!bookingForm.moveInDate) {
       return null
     }
-    const dt = new Date(`${moveInDate.value}T09:00:00`)
+    const dt = new Date(`${bookingForm.moveInDate}T09:00:00`)
     return Number.isNaN(dt.getTime()) ? null : dt
   }
   return pickupTimestamp.value
@@ -110,14 +121,14 @@ const effectivePickupTimestamp = computed<Date | null>(() => {
 const effectiveDropoffTimestamp = computed<Date | null>(() => {
   if (isLongTermLease.value) {
     const start = effectivePickupTimestamp.value
-    if (!start || leaseTermCount.value < 1) {
+    if (!start || bookingForm.leaseTermCount < 1) {
       return null
     }
     const end = new Date(start)
     if (rental.value?.rate_unit === 'year') {
-      end.setFullYear(end.getFullYear() + leaseTermCount.value)
+      end.setFullYear(end.getFullYear() + bookingForm.leaseTermCount)
     } else {
-      end.setMonth(end.getMonth() + leaseTermCount.value)
+      end.setMonth(end.getMonth() + bookingForm.leaseTermCount)
     }
     return end
   }
@@ -154,6 +165,11 @@ const hasOverlapConflict = computed(() => {
   })
 })
 
+const rentalBookingSchema = createRentalBookingSchema({
+  isLongTermLease: () => isLongTermLease.value,
+  hasOverlapConflict: () => hasOverlapConflict.value
+})
+
 const totalHours = computed(() => {
   if (!effectivePickupTimestamp.value || !effectiveDropoffTimestamp.value || !isRangeValid.value) {
     return 0
@@ -167,7 +183,7 @@ const totalHours = computed(() => {
 const durationLabel = computed(() => {
   if (isLongTermLease.value) {
     const unit = rental.value?.rate_unit === 'year' ? 'year' : 'month'
-    return `${leaseTermCount.value} ${leaseTermCount.value === 1 ? unit : `${unit}s`}`
+    return `${bookingForm.leaseTermCount} ${bookingForm.leaseTermCount === 1 ? unit : `${unit}s`}`
   }
   const hrs = Math.round(totalHours.value * 10) / 10
   if (hrs <= 0) {
@@ -191,7 +207,7 @@ const billedUnits = computed(() => {
     return 0
   }
   if (isLongTermLease.value) {
-    return leaseTermCount.value
+    return bookingForm.leaseTermCount
   }
   if (totalHours.value <= 0) {
     return 0
@@ -250,14 +266,14 @@ async function handleRequestBooking() {
     const { error } = await client.from('rental_bookings').insert({
       listing_id: rental.value.id,
       seller_id: rental.value.seller_id,
-      renter_id: uid as any,
+      renter_id: uid.value,
       start_at: effectivePickupTimestamp.value.toISOString(),
       end_at: effectiveDropoffTimestamp.value.toISOString(),
       total_units: billedUnits.value,
       unit_rate: Number(rental.value.rate_amount),
       deposit_amount: Number(rental.value.security_deposit ?? 0),
       total_amount: grandTotal.value,
-      renter_notes: renterNotes.value.trim() || null
+      renter_notes: bookingForm.renterNotes.trim() || null
     })
 
     if (error) {
@@ -270,7 +286,7 @@ async function handleRequestBooking() {
       color: 'success',
       icon: 'i-mdi-calendar-check'
     })
-    renterNotes.value = ''
+    bookingForm.renterNotes = ''
     blockedBookings.value = await fetchBlockedBookings(rental.value.id)
     await navigateTo('/rentals/booking')
   } catch (error) {
@@ -297,11 +313,11 @@ const rentalShareTitle = computed(() => {
 const config = useRuntimeConfig()
 const buyerBaseUrl = computed(() => String(config.public.buyerUrl || '').replace(/\/$/, ''))
 const rentalShareImage = computed(() => {
-  const firstImg = rental.value?.images[0]
+  const [firstImg] = rental.value?.images ?? []
   if (firstImg && /^https?:\/\//i.test(firstImg)) {
     return firstImg
   }
-  return `${String(buyerBaseUrl || '').replace(/\/$/, '')}/icons/favicon-512.png`
+  return `${buyerBaseUrl.value}/icons/favicon-512.png`
 })
 
 const rentalShareDesc = computed(
@@ -323,6 +339,7 @@ useSeoMeta({
   twitterImage: () => rentalShareImage.value
 })
 </script>
+
 <template>
   <div v-if="rental" class="mx-auto max-w-6xl p-4 sm:p-6">
     <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
@@ -392,7 +409,12 @@ useSeoMeta({
         </div>
       </div>
       <!-- Right: Date-Range Booking Card -->
-      <div class="space-y-4 rounded-2xl border border-default bg-default p-4 sm:p-6 lg:col-span-5">
+      <UForm
+        :schema="rentalBookingSchema"
+        :state="bookingForm"
+        class="space-y-4 rounded-2xl border border-default bg-default p-4 sm:p-6 lg:col-span-5"
+        @submit="handleRequestBooking"
+      >
         <div>
           <span class="text-2xl font-extrabold text-primary">
             {{ usePriceFormatter(Number(rental.rate_amount)) }}
@@ -402,15 +424,16 @@ useSeoMeta({
 
         <!-- Long-term Lease Inputs -->
         <div v-if="isLongTermLease" class="space-y-3">
-          <UFormField label="Preferred Move-In Date *">
-            <UInput v-model="moveInDate" type="date" :min="todayStr" class="w-full" />
+          <UFormField label="Preferred Move-In Date *" name="moveInDate">
+            <UInput v-model="bookingForm.moveInDate" type="date" :min="todayStr" class="w-full" />
           </UFormField>
 
           <UFormField
             :label="`Lease Duration (${rental.rate_unit === 'year' ? 'Years' : 'Months'}) *`"
+            name="leaseTermCount"
           >
             <USelect
-              v-model="leaseTermCount"
+              v-model="bookingForm.leaseTermCount"
               class="w-full"
               :items="
                 [1, 2, 3, 4, 5, 6].map(n => ({
@@ -437,34 +460,26 @@ useSeoMeta({
 
         <!-- Short-term DateTime Inputs -->
         <div v-else class="space-y-3">
-          <UFormField label="Pickup Date & Time *">
+          <UFormField label="Pickup Date & Time *" name="pickupDateTime">
             <UInput
-              v-model="pickupDateTime"
+              v-model="bookingForm.pickupDateTime"
               type="datetime-local"
               :min="`${todayStr}T00:00`"
               class="w-full"
             />
           </UFormField>
 
-          <UFormField label="Drop-off Date & Time *">
+          <UFormField label="Drop-off Date & Time *" name="dropoffDateTime">
             <UInput
-              v-model="dropoffDateTime"
+              v-model="bookingForm.dropoffDateTime"
               type="datetime-local"
-              :min="pickupDateTime || `${todayStr}T00:00`"
+              :min="bookingForm.pickupDateTime || `${todayStr}T00:00`"
               class="w-full"
             />
           </UFormField>
 
           <UAlert
-            v-if="!isRangeValid"
-            color="warning"
-            variant="subtle"
-            icon="i-mdi-alert-outline"
-            description="Drop-off date & time must be after pickup date & time."
-          />
-
-          <UAlert
-            v-else-if="hasOverlapConflict"
+            v-if="hasOverlapConflict"
             color="error"
             variant="subtle"
             icon="i-mdi-calendar-alert"
@@ -484,9 +499,9 @@ useSeoMeta({
           </div>
         </div>
 
-        <UFormField label="Notes for host (optional)">
+        <UFormField label="Notes for host (optional)" name="renterNotes">
           <UTextarea
-            v-model="renterNotes"
+            v-model="bookingForm.renterNotes"
             :rows="2"
             placeholder="Pickup time, chauffeur request, or project site details..."
             class="w-full"
@@ -533,6 +548,7 @@ useSeoMeta({
 
         <UButton
           v-else
+          type="submit"
           block
           size="lg"
           color="accent"
@@ -540,11 +556,10 @@ useSeoMeta({
           icon="i-mdi-calendar-check"
           label="Request Rental Booking"
           class="rounded-full font-bold"
-          :disabled="!isRangeValid || hasOverlapConflict || isOwnListing"
+          :disabled="hasOverlapConflict || isOwnListing"
           :loading="submitting"
-          @click="handleRequestBooking"
         />
-      </div>
+      </UForm>
     </div>
   </div>
 </template>

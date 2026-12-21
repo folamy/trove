@@ -89,7 +89,7 @@ function isLinkActive(linkPath: string): boolean {
           v-for="item in buyerAuthenticatedNavs"
           :key="item.to"
           :to="item.to"
-          class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition"
+          class="flex items-center gap-3 rounded-xl px-3 py-1.5 transition"
           :class="
             isLinkActive(item.to)
               ? 'bg-primary text-white shadow-xs'

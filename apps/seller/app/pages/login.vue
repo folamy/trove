@@ -28,8 +28,12 @@ const form = reactive({
   password: ''
 })
 
+const sellerAuthSchema = createSellerAuthSchema(() => mode.value)
+
 const redirectTarget = computed(() =>
-  typeof route.query.redirect === 'string' ? route.query.redirect : '/store'
+  typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/')
+    ? route.query.redirect
+    : '/store'
 )
 
 const benefits = [
@@ -38,24 +42,11 @@ const benefits = [
   { icon: 'i-mdi-shield-check-outline', label: 'Secure seller management' }
 ]
 
-const isFormValid = computed(() => {
-  const emailOk = /.+@.+\..+/.test(form.email.trim())
-  const passwordOk = form.password.length >= 6
-  if (mode.value === 'signup') {
-    return Boolean(form.fullName.trim() && emailOk && passwordOk)
-  }
-  return Boolean(emailOk && passwordOk)
-})
-
 async function handleGoogleAuth() {
   await signInWithGoogle(redirectTarget.value)
 }
 
 async function handleEmailSubmit() {
-  if (!isFormValid.value) {
-    return
-  }
-
   if (mode.value === 'signin') {
     await signInWithEmail(form.email.trim(), form.password)
     if (isLoggedIn.value) {
@@ -242,8 +233,13 @@ async function handleEmailSubmit() {
             </div>
 
             <!-- Email & Password Form -->
-            <form class="space-y-3.5" @submit.prevent="handleEmailSubmit">
-              <UFormField v-if="mode === 'signup'" label="Full Name *">
+            <UForm
+              :schema="sellerAuthSchema"
+              :state="form"
+              class="space-y-3.5"
+              @submit="handleEmailSubmit"
+            >
+              <UFormField v-if="mode === 'signup'" label="Full Name *" name="fullName">
                 <UInput
                   v-model="form.fullName"
                   icon="i-mdi-account-outline"
@@ -253,7 +249,7 @@ async function handleEmailSubmit() {
                 />
               </UFormField>
 
-              <UFormField label="Email Address *">
+              <UFormField label="Email Address *" name="email">
                 <UInput
                   v-model="form.email"
                   type="email"
@@ -264,7 +260,7 @@ async function handleEmailSubmit() {
                 />
               </UFormField>
 
-              <UFormField label="Password *" hint="Minimum 6 characters">
+              <UFormField label="Password *" name="password" hint="Minimum 6 characters">
                 <UInput
                   v-model="form.password"
                   :type="showPassword ? 'text' : 'password'"
@@ -275,6 +271,7 @@ async function handleEmailSubmit() {
                 >
                   <template #trailing>
                     <UButton
+                      type="button"
                       round
                       size="xs"
                       color="neutral"
@@ -303,9 +300,9 @@ async function handleEmailSubmit() {
                 :label="mode === 'signin' ? 'Sign In' : 'Create Seller Account'"
                 class="rounded-full font-bold"
                 :loading="isLoading"
-                :disabled="isLoading || !isFormValid"
+                :disabled="isLoading"
               />
-            </form>
+            </UForm>
 
             <div class="flex items-center justify-center gap-1.5 text-xs text-muted">
               <UIcon name="i-mdi-shield-check-outline" class="size-4 text-primary" />

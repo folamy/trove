@@ -45,7 +45,6 @@ export function useOrders() {
         .order('created_at', { ascending: false })
 
       if (error) {
-        console.log(error)
         throw createError({
           statusCode: 500,
           statusMessage: error.message

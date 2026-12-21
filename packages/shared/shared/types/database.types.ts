@@ -14,6 +14,36 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_allowlist: {
+        Row: {
+          admin_role: string
+          created_at: string
+          email: string
+          invited_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          admin_role?: string
+          created_at?: string
+          email: string
+          invited_by?: string | null
+        }
+        Update: {
+          admin_role?: string
+          created_at?: string
+          email?: string
+          invited_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admin_allowlist_invited_by_fkey"
+            columns: ["invited_by"]
+            isOneToOne: false
+            referencedRelation: "seller_public_profiles"
+            referencedColumns: ["seller_id"]
+          },
+        ]
+      }
       admin_audit_logs: {
         Row: {
           action_type: string
@@ -56,6 +86,42 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      admin_password_resets: {
+        Row: {
+          created_at: string
+          expires_at: string
+          id: string
+          token_hash: string
+          used_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          expires_at: string
+          id?: string
+          token_hash: string
+          used_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          token_hash?: string
+          used_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admin_password_resets_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "seller_public_profiles"
+            referencedColumns: ["seller_id"]
           },
         ]
       }
@@ -883,7 +949,9 @@ export type Database = {
       }
       profiles: {
         Row: {
+          active_admin_session_id: string | null
           address: string | null
+          admin_password_set: boolean
           admin_role: string | null
           business_address: string | null
           business_name: string | null
@@ -901,7 +969,9 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          active_admin_session_id?: string | null
           address?: string | null
+          admin_password_set?: boolean
           admin_role?: string | null
           business_address?: string | null
           business_name?: string | null
@@ -918,7 +988,9 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          active_admin_session_id?: string | null
           address?: string | null
+          admin_password_set?: boolean
           admin_role?: string | null
           business_address?: string | null
           business_name?: string | null
@@ -1184,6 +1256,9 @@ export type Database = {
           bank_name: string
           commission_fee: number
           created_at: string
+          failure_reason: string | null
+          flw_transfer_id: string | null
+          flw_transfer_status: string | null
           gross_amount: number | null
           id: string
           paid_at: string | null
@@ -1202,6 +1277,9 @@ export type Database = {
           bank_name: string
           commission_fee?: number
           created_at?: string
+          failure_reason?: string | null
+          flw_transfer_id?: string | null
+          flw_transfer_status?: string | null
           gross_amount?: number | null
           id?: string
           paid_at?: string | null
@@ -1219,6 +1297,9 @@ export type Database = {
           bank_name?: string
           commission_fee?: number
           created_at?: string
+          failure_reason?: string | null
+          flw_transfer_id?: string | null
+          flw_transfer_status?: string | null
           gross_amount?: number | null
           id?: string
           paid_at?: string | null
@@ -1555,6 +1636,7 @@ export type Database = {
           government_id_number: string
           government_id_type: string
           id: string
+          id_document_url: string | null
           notes: string | null
           payment_status: string
           review_status: string
@@ -1575,6 +1657,7 @@ export type Database = {
           government_id_number: string
           government_id_type?: string
           id?: string
+          id_document_url?: string | null
           notes?: string | null
           payment_status?: string
           review_status?: string
@@ -1594,6 +1677,7 @@ export type Database = {
           government_id_number?: string
           government_id_type?: string
           id?: string
+          id_document_url?: string | null
           notes?: string | null
           payment_status?: string
           review_status?: string

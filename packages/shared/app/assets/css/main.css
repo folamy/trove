@@ -83,9 +83,95 @@
 html {
   scroll-behavior: smooth;
 }
+/* Use * instead of html if you want inner scrollable divs styled too */
+html::-webkit-scrollbar {
+  @apply w-2! h-2!; /* h-2 covers horizontal scrollbars too */
+}
+
+html::-webkit-scrollbar-track {
+  @apply rounded-full bg-gray-100 dark:bg-neutral-800;
+}
+
+html::-webkit-scrollbar-thumb {
+  @apply rounded-full bg-gray-300 dark:bg-neutral-600;
+}
+
+html::-webkit-scrollbar-thumb:hover {
+  @apply bg-gray-400 dark:bg-neutral-500;
+}
+
 button {
   cursor: pointer;
 }
 .test {
   border: 1px solid red;
+}
+
+.font-display {
+  font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+}
+
+@keyframes heroRevealUp {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.98);
+    filter: blur(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes heroGradientShift {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+.animate-hero-line-1 {
+  animation: heroRevealUp 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-hero-line-2 {
+  animation: heroRevealUp 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.14s both;
+}
+
+.animate-hero-sub {
+  animation: heroRevealUp 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.28s both;
+}
+
+.hero-gradient-text {
+  background: linear-gradient(120deg, #ea580c, #f59e0b, #fb7185, #ea580c);
+  background-size: 220% 220%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: heroGradientShift 6s ease infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-hero-line-1,
+  .animate-hero-line-2,
+  .animate-hero-sub,
+  .hero-gradient-text {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none; /* IE and Edge */
+  scrollbar-width: none; /* Firefox */
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none; /* Chrome, Safari and Opera */
 }

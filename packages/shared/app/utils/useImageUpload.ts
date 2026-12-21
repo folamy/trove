@@ -107,7 +107,6 @@ export async function compressImageForUpload(
     if (!finalBlob) {
       return file
     }
-    console.log({ old: defaultFormatBytes(file.size), new: defaultFormatBytes(finalBlob.size) })
     return new File([finalBlob], `${baseName}.jpg`, {
       type: 'image/jpeg',
       lastModified: Date.now()

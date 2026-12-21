@@ -14,12 +14,13 @@ const formatPrice = (price: number) => usePriceFormatter(price)
 const uid = computed(() => user.value?.sub ?? user.value?.id ?? null)
 const paying = ref(false)
 
-const form = reactive({
-  cacNumber: '',
-  governmentIdType: 'NIN',
+const form = reactive<Partial<SchemaKycVerify>>({
+  governmentIdType: 'NIN' as 'NIN' | 'PASSPORT' | 'DRIVERS_LICENSE' | 'VOTERS_CARD',
   governmentIdNumber: '',
+  cacNumber: '',
   businessAddress: '',
-  notes: ''
+  notes: '',
+  idDocument: undefined as File | undefined
 })
 
 const idTypeOptions = [
@@ -60,15 +61,8 @@ const hasPendingReview = computed(() =>
   verifyData.value.requests.some(r => r.review_status === 'pending')
 )
 
-async function handlePayAndSubmit() {
-  if (!uid.value || !sellerProfile.value) {
-    return
-  }
-  if (!form.governmentIdNumber.trim() || !form.businessAddress.trim()) {
-    notify({
-      message: 'Please enter your Government ID number and physical business address',
-      type: 'warning'
-    })
+async function handlePayAndSubmit(event: FormSubmitEvent<SchemaKycVerify>) {
+  if (!uid.value || !sellerProfile.value || !form.idDocument) {
     return
   }
 
@@ -82,6 +76,23 @@ async function handlePayAndSubmit() {
   const txRef = `VERIFY-${uid.value.slice(0, 8)}-${Date.now()}`
 
   try {
+    const formData = event.data
+    // 1. Compress & validate image before payment so upload is guaranteed ready
+    const { validFiles, errors } = await useValidateUploadedImages([formData.idDocument as File], {
+      minDimensions: { width: 200, height: 200 },
+      maxDimensions: { width: 8000, height: 8000 },
+      maxFileSize: 5 * 1024 * 1024,
+      acceptedTypes: ['image/jpeg', 'image/png', 'image/webp'],
+      maxFilesCount: 1
+    })
+
+    const [compressedDoc] = validFiles
+    if (errors.length > 0 || !compressedDoc) {
+      paying.value = false
+      notify({ message: errors[0] || 'Invalid ID document image', type: 'warning' })
+      return
+    }
+
     await pay({
       tx_ref: txRef,
       amount: verifyData.value.fee,
@@ -97,6 +108,17 @@ async function handlePayAndSubmit() {
       },
       onSuccess: async response => {
         try {
+          // 2. Upload compressed ID document to private Supabase Storage bucket
+          const filePath = `${uid.value}/${txRef}.jpg`
+          const { error: uploadErr } = await supabase.storage
+            .from('kyc-documents')
+            .upload(filePath, compressedDoc, { upsert: true, contentType: 'image/jpeg' })
+
+          if (uploadErr) {
+            throw uploadErr
+          }
+
+          // 3. Submit verification record with private storage path
           await $fetch('/api/seller/verify-payment', {
             method: 'POST',
             body: {
@@ -106,9 +128,11 @@ async function handlePayAndSubmit() {
               governmentIdType: form.governmentIdType,
               governmentIdNumber: form.governmentIdNumber,
               businessAddress: form.businessAddress,
-              notes: form.notes
+              notes: form.notes,
+              idDocumentUrl: filePath
             }
           })
+
           closeModal()
           notify({
             message: 'Payment confirmed! Your verification request is now under review.',
@@ -121,10 +145,10 @@ async function handlePayAndSubmit() {
             type: 'negative'
           })
         } finally {
-          paying.value = null as unknown as boolean
           paying.value = false
         }
       },
+
       onClose: () => {
         paying.value = false
       }
@@ -198,9 +222,14 @@ watchEffect(() => {
         </div>
       </div>
 
-      <form class="space-y-4" @submit.prevent="handlePayAndSubmit">
+      <UForm
+        :schema="kycVerificationSchema"
+        :state="form"
+        class="space-y-4"
+        @submit="handlePayAndSubmit"
+      >
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <UFormField label="Government ID Type *">
+          <UFormField label="Government ID Type *" name="governmentIdType">
             <USelect
               v-model="form.governmentIdType"
               :items="idTypeOptions"
@@ -209,36 +238,41 @@ watchEffect(() => {
             />
           </UFormField>
 
-          <UFormField label="ID Number *">
+          <UFormField label="ID Number *" name="governmentIdNumber">
             <UInput
               v-model="form.governmentIdNumber"
               placeholder="Enter NIN / Passport / License number"
               class="w-full font-mono"
             />
           </UFormField>
+          <UFormField
+            name="idDocument"
+            label="Government ID"
+            description="JPG, GIF or PNG. 2MB Max."
+            class="col-span-full"
+          >
+            <UFileUpload
+              v-model="form.idDocument as File"
+              accept="image/jpeg,image/png,image/webp"
+              label="Drop your ID or CAC document image here, or click to browse"
+              description="JPG, PNG, or WebP • Max 5MB"
+            />
+          </UFormField>
         </div>
 
-        <UFormField label="CAC Registration Number (Optional for individuals)">
+        <UFormField label="CAC Registration Number (Optional)" name="cacNumber">
           <UInput
             v-model="form.cacNumber"
-            placeholder="e.g., RC 1234567 or BN 2345678"
+            placeholder="e.g., RC 1234567"
             class="w-full font-mono"
           />
         </UFormField>
 
-        <UFormField label="Physical Store / Office Address *">
+        <UFormField label="Physical Store / Office Address *" name="businessAddress">
           <UTextarea
             v-model="form.businessAddress"
             :rows="2"
-            placeholder="Full street address, city, and state where your business operates..."
-            class="w-full"
-          />
-        </UFormField>
-
-        <UFormField label="Additional Verification Notes (Optional)">
-          <UInput
-            v-model="form.notes"
-            placeholder="Instagram handle, website, or landmark near your store..."
+            placeholder="Full street address, city, and state..."
             class="w-full"
           />
         </UFormField>
@@ -254,7 +288,7 @@ watchEffect(() => {
           class="rounded-full font-bold"
           :loading="paying"
         />
-      </form>
+      </UForm>
     </div>
 
     <!-- Submission History -->

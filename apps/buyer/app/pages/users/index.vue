@@ -1,15 +1,32 @@
 <script setup lang="ts">
-definePageMeta({ layout: false, middleware: 'reset-page-title' })
+definePageMeta({
+  layout: false,
+  middleware: [
+    to => {
+      const user = useSupabaseUser()
+      if (user.value) {
+        const target =
+          typeof to.query.redirect === 'string' && to.query.redirect.startsWith('/')
+            ? to.query.redirect
+            : '/users/profile'
+        return navigateTo(target, { replace: true })
+      }
+    },
+    'reset-page-title'
+  ]
+})
 
 const { pageTitle, setPageTitle } = usePageTitle()
-const { logoSrc } = useDarkMode()
+const user = useSupabaseUser()
 const userStore = useUserStore()
-const { isLoading, isLoggedIn } = storeToRefs(userStore)
+const { isLoading } = storeToRefs(userStore)
 const { signInWithGoogle } = userStore
 const route = useRoute()
 
 const redirectTarget = computed(() =>
-  typeof route.query.redirect === 'string' ? route.query.redirect : '/users/profile'
+  typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/')
+    ? route.query.redirect
+    : '/users/profile'
 )
 
 const serviceLinks = [
@@ -33,14 +50,19 @@ const serviceLinks = [
   }
 ]
 
-watchEffect(async () => {
-  setPageTitle({
-    title: 'Log in',
-    caption: 'Log in to your dashboard'
-  })
-  if (isLoggedIn.value) {
-    await navigateTo(redirectTarget.value, { replace: true })
-  }
+watch(
+  user,
+  async currentUser => {
+    if (currentUser) {
+      await navigateTo(redirectTarget.value, { replace: true })
+    }
+  },
+  { immediate: true }
+)
+
+setPageTitle({
+  title: 'Log in',
+  caption: 'Log in to your dashboard'
 })
 
 useSeoMeta({

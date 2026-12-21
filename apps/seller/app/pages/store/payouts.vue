@@ -32,13 +32,16 @@ const uid = computed(() => user.value?.sub ?? user.value?.id ?? null)
 
 const savingBank = ref(false)
 const showWithdrawModal = ref(false)
-const withdrawAmount = ref<number | null>(null)
 const requestingPayout = ref(false)
 
-const bankForm = reactive({
+const bankForm = reactive<Partial<SchemaBankAccount>>({
   bankCode: '',
   accountNumber: '',
   accountName: ''
+})
+
+const withdrawForm = reactive({
+  amount: 0
 })
 
 watch(
@@ -107,24 +110,19 @@ const {
   }
 )
 
-async function handleSaveBankDetails() {
+const withdrawSchema = createWithdrawAmountSchema(
+  () => ledger.value.minPayout,
+  () => ledger.value.availableBalance
+)
+
+async function handleSaveBankDetails(event: FormSubmitEvent<SchemaBankAccount>) {
   if (!uid.value) {
     return
   }
-  const selectedBank = NIGERIAN_BANKS.find(b => b.code === bankForm.bankCode)
-  const cleanAcct = bankForm.accountNumber.replace(/\D/g, '')
-  const cleanName = bankForm.accountName.trim()
-
+  const formData = event.data
+  const selectedBank = NIGERIAN_BANKS.find(b => b.code === formData.bankCode)
   if (!selectedBank) {
     notify({ message: 'Please select your bank', type: 'warning' })
-    return
-  }
-  if (cleanAcct.length !== 10) {
-    notify({ message: 'Please enter a valid 10-digit NUBAN account number', type: 'warning' })
-    return
-  }
-  if (cleanName.length < 3) {
-    notify({ message: 'Please enter the account holder name', type: 'warning' })
     return
   }
 
@@ -135,8 +133,8 @@ async function handleSaveBankDetails() {
       .update({
         payout_bank_name: selectedBank.label,
         payout_bank_code: selectedBank.code,
-        payout_account_number: cleanAcct,
-        payout_account_name: cleanName
+        payout_account_number: formData.accountNumber.trim(),
+        payout_account_name: formData.accountName.trim()
       })
       .eq('id', uid.value)
 
@@ -159,28 +157,17 @@ function openWithdrawModal() {
     notify({ message: 'Save your bank account details first before withdrawing', type: 'warning' })
     return
   }
-  withdrawAmount.value = ledger.value.availableBalance
+  withdrawForm.amount = ledger.value.availableBalance
   showWithdrawModal.value = true
 }
 
 async function handleRequestPayout() {
-  const amt = Number(withdrawAmount.value ?? 0)
-  if (amt < ledger.value.minPayout) {
-    notify({
-      message: `Minimum withdrawal amount is ${formatPrice(ledger.value.minPayout)}`,
-      type: 'warning'
-    })
-    return
-  }
-  if (amt > ledger.value.availableBalance) {
-    notify({ message: 'Amount exceeds your available balance', type: 'warning' })
-    return
-  }
   if (!sellerProfile.value?.payout_bank_name || !sellerProfile.value?.payout_account_number) {
     notify({ message: 'Please save your bank account details first', type: 'warning' })
     return
   }
 
+  const amt = Number(withdrawForm.amount)
   requestingPayout.value = true
   try {
     const { error } = await supabase.rpc('request_seller_payout', {
@@ -308,8 +295,13 @@ watchEffect(() => {
           />
         </div>
 
-        <form class="space-y-3.5" @submit.prevent="handleSaveBankDetails">
-          <UFormField label="Select Nigerian Bank *">
+        <UForm
+          :schema="bankAccountSchema"
+          :state="bankForm"
+          class="space-y-3.5"
+          @submit="handleSaveBankDetails"
+        >
+          <UFormField label="Select Nigerian Bank *" name="bankCode">
             <USelect
               v-model="bankForm.bankCode"
               :items="bankSelectItems"
@@ -319,7 +311,7 @@ watchEffect(() => {
             />
           </UFormField>
 
-          <UFormField label="10-Digit Account Number (NUBAN) *">
+          <UFormField label="10-Digit Account Number (NUBAN) *" name="accountNumber">
             <UInput
               v-model="bankForm.accountNumber"
               maxlength="10"
@@ -329,7 +321,7 @@ watchEffect(() => {
             />
           </UFormField>
 
-          <UFormField label="Account Holder Name *">
+          <UFormField label="Account Holder Name *" name="accountName">
             <UInput
               v-model="bankForm.accountName"
               placeholder="e.g., Folweb IT Solutions Ltd"
@@ -347,7 +339,7 @@ watchEffect(() => {
             class="rounded-full font-bold"
             :loading="savingBank"
           />
-        </form>
+        </UForm>
 
         <USeparator />
 
@@ -363,10 +355,10 @@ watchEffect(() => {
           @click="openWithdrawModal"
         />
         <p class="text-center text-[11px] text-muted">
-          Minimum withdrawal: {{ formatPrice(ledger.minPayout) }} • Processed within 24 business
-          hours
+          Minimum withdrawal: {{ formatPrice(ledger.minPayout) }} • Automated bank transfer
         </p>
       </div>
+
       <!-- Right: Withdrawal History -->
       <div class="space-y-4 rounded-2xl border border-default bg-default p-5 lg:col-span-7">
         <div class="flex items-center justify-between">
@@ -409,11 +401,20 @@ watchEffect(() => {
             class="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
           >
             <div class="space-y-0.5">
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
                 <span class="text-sm font-extrabold text-highlighted">
                   {{ formatPrice(Number(payout.amount)) }}
                 </span>
                 <span class="font-mono text-[11px] text-muted">{{ payout.reference }}</span>
+                <UBadge
+                  v-if="payout.flw_transfer_id"
+                  color="primary"
+                  variant="soft"
+                  size="xs"
+                  class="font-mono"
+                >
+                  FLW #{{ payout.flw_transfer_id }}
+                </UBadge>
               </div>
               <div v-if="Number(payout.commission_fee ?? 0) > 0" class="text-[11px] text-muted">
                 Gross Sales: {{ formatPrice(Number(payout.gross_amount ?? payout.amount)) }} •
@@ -423,6 +424,12 @@ watchEffect(() => {
                 {{ payout.bank_name }} • ••••{{ payout.account_number.slice(-4) }} ({{
                   payout.account_name
                 }})
+              </div>
+              <div v-if="payout.admin_note" class="text-[11px] text-info">
+                Note: {{ payout.admin_note }}
+              </div>
+              <div v-if="payout.failure_reason" class="text-[11px] font-medium text-error">
+                Transfer Issue: {{ payout.failure_reason }}
               </div>
               <div class="text-[11px] text-dimmed">
                 Requested
@@ -451,7 +458,12 @@ watchEffect(() => {
     <!-- Withdraw Confirmation Modal -->
     <UModal v-model:open="showWithdrawModal" title="Request Bank Payout">
       <template #body>
-        <form class="space-y-4" @submit.prevent="handleRequestPayout">
+        <UForm
+          :schema="withdrawSchema"
+          :state="withdrawForm"
+          class="space-y-4"
+          @submit="handleRequestPayout"
+        >
           <div class="rounded-xl border border-default bg-muted/20 p-3.5 text-xs">
             <div class="text-muted">Destination Account</div>
             <div class="mt-0.5 text-sm font-bold text-highlighted">
@@ -460,9 +472,12 @@ watchEffect(() => {
             <div class="text-muted">{{ sellerProfile?.payout_account_name }}</div>
           </div>
 
-          <UFormField :label="`Withdrawal Amount (Max: ${formatPrice(ledger.availableBalance)}) *`">
+          <UFormField
+            name="amount"
+            :label="`Withdrawal Amount (Min: ${formatPrice(ledger.minPayout)} • Max: ${formatPrice(ledger.availableBalance)}) *`"
+          >
             <UInput
-              v-model.number="withdrawAmount"
+              v-model.number="withdrawForm.amount"
               type="number"
               :min="ledger.minPayout"
               :max="ledger.availableBalance"
@@ -488,7 +503,7 @@ watchEffect(() => {
               :loading="requestingPayout"
             />
           </div>
-        </form>
+        </UForm>
       </template>
     </UModal>
   </div>

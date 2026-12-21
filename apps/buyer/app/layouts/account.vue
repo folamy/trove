@@ -28,7 +28,7 @@ const isLinkActive = (linkPath?: string) => {
 <template>
   <UApp>
     <PwaInstallBanner app-name="Trove e-Market" />
-    <div class="flex min-h-dvh bg-default text-default">
+    <div class="mx-auto flex min-h-dvh w-full max-w-7xl bg-muted/20 text-default">
       <!-- Desktop Fixed Sidebar (>= 1024px) -->
       <aside class="hidden w-72 shrink-0 border-r border-default bg-default lg:flex lg:flex-col">
         <div class="sticky top-0 h-dvh overflow-y-auto">
@@ -96,7 +96,7 @@ const isLinkActive = (linkPath?: string) => {
               v-for="item in buyerAuthenticatedNavs"
               :key="item.to"
               :to="item.to"
-              class="flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-xs font-semibold transition"
+              class="flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-.5 text-xs font-semibold transition"
               :class="
                 isLinkActive(item.to)
                   ? 'border-primary text-primary'

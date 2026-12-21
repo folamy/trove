@@ -14,7 +14,6 @@ useSeoMeta({
   ogTitle: () => 'My Cart'
 })
 
-console.log(cartLength.value)
 const { sellerGroups } = useGroupedCart()
 </script>
 

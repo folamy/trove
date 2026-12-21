@@ -217,6 +217,57 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', handleScroll)
 })
+
+const heroWords = ['Shop.', 'Rent.', 'Hire.', 'Thrive.']
+const activeWordIndex = ref(0)
+const showDots = ref(false)
+const dotCount = ref(1)
+
+const currentHeroSlot = computed(() =>
+  showDots.value ? '.'.repeat(dotCount.value) : (heroWords[activeWordIndex.value] ?? 'Shop.')
+)
+
+let cycleTimer: ReturnType<typeof setInterval> | null = null
+let dotStep1: ReturnType<typeof setTimeout> | null = null
+let dotStep2: ReturnType<typeof setTimeout> | null = null
+let swapWordTimer: ReturnType<typeof setTimeout> | null = null
+
+function triggerNextHeroWord() {
+  showDots.value = true
+  dotCount.value = 1
+
+  dotStep1 = setTimeout(() => {
+    dotCount.value = 2
+  }, 1000)
+
+  dotStep2 = setTimeout(() => {
+    dotCount.value = 3
+  }, 1850)
+
+  swapWordTimer = setTimeout(() => {
+    activeWordIndex.value = (activeWordIndex.value + 1) % heroWords.length
+    showDots.value = false
+  }, 2700)
+}
+
+onMounted(() => {
+  cycleTimer = setInterval(triggerNextHeroWord, 4500)
+})
+
+onBeforeUnmount(() => {
+  if (cycleTimer) {
+    clearInterval(cycleTimer)
+  }
+  if (dotStep1) {
+    clearTimeout(dotStep1)
+  }
+  if (dotStep2) {
+    clearTimeout(dotStep2)
+  }
+  if (swapWordTimer) {
+    clearTimeout(swapWordTimer)
+  }
+})
 </script>
 
 <template>
@@ -336,14 +387,15 @@ onBeforeUnmount(() => {
         >
           <!-- Theme-Aware Gradient Overlay -->
           <!-- Theme-Aware Gradient Overlay (much lighter so the background photo shines through) -->
+          <!-- Theme-Aware Gradient Overlay -->
           <div
-            class="pointer-events-none absolute inset-0 bg-linear-to-b from-default/20 via-default/15 to-default"
+            class="pointer-events-none absolute inset-0 bg-linear-to-b from-slate-950/35 via-default/25 to-default dark:from-slate-950/60 dark:via-slate-950/40 dark:to-default"
           />
 
           <div class="relative z-10 mx-auto w-full max-w-6xl text-center">
             <!-- Frosted Glass Hero Copy Card -->
             <div
-              class="mx-auto mb-7 max-w-3xl rounded-3xl border border-default/40 bg-default/60 p-6 shadow-sm backdrop-blur-[2px] sm:p-9"
+              class="mx-auto mb-7 max-w-3xl rounded-3xl border border-default/80 bg-default/40 p-6 shadow-xl backdrop-blur-[2px] sm:p-9"
             >
               <UBadge
                 color="secondary"
@@ -354,17 +406,41 @@ onBeforeUnmount(() => {
               </UBadge>
 
               <h1
-                class="mt-4 text-3xl font-extrabold tracking-tight text-highlighted sm:text-5xl sm:leading-tight"
+                class="font-display mt-3 text-4xl font-extrabold tracking-tight text-highlighted sm:text-6xl"
               >
-                Shop products, rent vehicles, and
-                <span class="block text-primary">land your next job.</span>
+                <span class="animate-hero-line-1 block">One Marketplace.</span>
+                <span
+                  class="animate-hero-line-2 mt-2 inline-flex flex-wrap items-center justify-center gap-x-2.5"
+                >
+                  <span>Built to</span>
+                  <span class="inline-flex min-h-[1.15em] min-w-[3.4ch] items-center justify-start">
+                    <span
+                      v-if="showDots"
+                      class="inline-flex translate-y-[0.16em] items-center gap-1.5 text-primary"
+                      aria-label="Loading next word"
+                    >
+                      <span
+                        v-for="n in dotCount"
+                        :key="n"
+                        class="size-2.5 rounded-full bg-current transition-all duration-200 sm:size-3"
+                      />
+                    </span>
+                    <span
+                      v-else
+                      :key="currentHeroSlot"
+                      class="hero-gradient-text animate-hero-line-1 inline-block"
+                    >
+                      {{ currentHeroSlot }}
+                    </span>
+                  </span>
+                </span>
               </h1>
 
               <p
-                class="mx-auto mt-3 max-w-2xl text-sm leading-relaxed font-semibold text-highlighted/90 sm:text-base"
+                class="animate-hero-sub mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-default sm:text-base"
               >
-                Trove brings verified local stores, on-demand vehicle & equipment rentals, and
-                career opportunities together in one seamless platform.
+                Buy verified products with 6-digit PIN escrow, rent cars and equipment on demand, or
+                land your next role across Nigeria.
               </p>
             </div>
 

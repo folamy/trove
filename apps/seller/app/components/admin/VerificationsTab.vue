@@ -9,6 +9,7 @@ interface VerificationRequestItem {
   government_id_number: string
   business_address: string
   notes?: string | null
+  id_document_url?: string | null
   review_status: 'pending' | 'approved' | 'rejected'
   admin_note?: string | null
   created_at: string
@@ -20,6 +21,7 @@ const emit = defineEmits<{
   mutated: []
 }>()
 
+const supabase = useSupabaseClient<Database>()
 const { openSellerInspector } = useSellerInspector()
 const formatPrice = (price: number) => usePriceFormatter(price)
 const requestHeaders = useRequestHeaders(['cookie'])
@@ -27,6 +29,7 @@ const requestHeaders = useRequestHeaders(['cookie'])
 const statusFilter = ref<'all' | 'pending' | 'approved' | 'rejected'>('pending')
 const search = ref('')
 const busyId = ref<string | null>(null)
+const openingDocId = ref<string | null>(null)
 const reviewNotes = reactive<Record<string, string>>({})
 
 const {
@@ -60,6 +63,38 @@ const filteredRequests = computed(() => {
     )
   })
 })
+
+async function openIdDocument(req: VerificationRequestItem) {
+  if (!req.id_document_url) {
+    return
+  }
+
+  openingDocId.value = req.id_document_url
+  try {
+    // Support full URLs if legacy rows exist, otherwise sign the private storage path for 10 mins
+    if (req.id_document_url.startsWith('http')) {
+      window.open(req.id_document_url, '_blank', 'noopener,noreferrer')
+      return
+    }
+
+    const { data, error } = await supabase.storage
+      .from('kyc-documents')
+      .createSignedUrl(req.id_document_url, 600)
+
+    if (error || !data?.signedUrl) {
+      throw error || new Error('Could not generate signed URL')
+    }
+
+    window.open(data.signedUrl, '_blank', 'noopener,noreferrer')
+  } catch (error) {
+    notify({
+      message: error instanceof Error ? error.message : 'Unable to open ID document',
+      type: 'negative'
+    })
+  } finally {
+    openingDocId.value = null
+  }
+}
 
 async function reviewRequest(id: string, decision: 'approved' | 'rejected') {
   busyId.value = id
@@ -104,14 +139,14 @@ async function reviewRequest(id: string, decision: 'approved' | 'rejected') {
       <div class="flex items-center gap-2">
         <UInput
           v-model="search"
-          size="md"
+          size="xs"
           icon="i-mdi-magnify"
           placeholder="Search business name, owner or email..."
           class="w-56 sm:w-64"
         />
         <UButton
           round
-          size="md"
+          size="sm"
           color="neutral"
           variant="outline"
           icon="i-mdi-refresh"
@@ -171,6 +206,17 @@ async function reviewRequest(id: string, decision: 'approved' | 'rejected') {
         </div>
 
         <div class="flex flex-wrap gap-2">
+          <UButton
+            v-if="req.id_document_url"
+            size="xs"
+            color="info"
+            variant="soft"
+            icon="i-mdi-file-document-outline"
+            label="View ID Document"
+            class="rounded-full font-semibold"
+            :loading="openingDocId === req.id_document_url"
+            @click="openIdDocument(req)"
+          />
           <UButton
             size="xs"
             color="neutral"

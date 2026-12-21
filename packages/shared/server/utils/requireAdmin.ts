@@ -19,7 +19,7 @@ export async function requireAdmin(event: H3Event, minRole: AdminRole = 'support
   const admin = serverSupabaseServiceRole<Database>(event)
   const { data: profile, error } = await admin
     .from('profiles')
-    .select('id, is_admin, admin_role, full_name, email')
+    .select('id, is_admin, admin_role, full_name, email, active_admin_session_id')
     .eq('id', userId)
     .single()
 
@@ -36,6 +36,13 @@ export async function requireAdmin(event: H3Event, minRole: AdminRole = 'support
       statusMessage: `Requires ${minRole.replace('_', ' ')} privileges`
     })
   }
-
+  const currentSid = getCookie(event, 'trove_admin_sid')
+  if (!currentSid || profile?.active_admin_session_id !== currentSid) {
+    throw createError({
+      statusCode: 401,
+      statusMessage:
+        'Session expired: your admin account was signed in on another device or browser.'
+    })
+  }
   return { admin, adminUser: { ...profile, admin_role: resolvedRole } }
 }

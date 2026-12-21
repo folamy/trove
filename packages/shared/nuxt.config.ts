@@ -145,7 +145,7 @@ export default defineNuxtConfig({
     flwWebhookHash: '',
     flwWebhookTestSecret: '',
     resendApiKey: process.env.RESEND_API_KEY || '',
-    emailFrom: process.env.EMAIL_FROM || 'Trove <noreply@trove.ng>',
+    emailFrom: process.env.EMAIL_FROM || 'Trove <onboarding@resend.dev>',
     public: {
       flwPublicKey: '',
       buyerUrl: 'http://localhost:3000',

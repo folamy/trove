@@ -6,7 +6,6 @@ watch(
   () => route.fullPath,
   () => {
     model.value = false
-    console.log(route.meta)
   }
 )
 </script>

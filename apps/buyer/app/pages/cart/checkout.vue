@@ -77,8 +77,18 @@ const deliveryOpts: DeliveryOption[] = [
 ]
 
 const paymentOpts = [
-  { value: 'flutterwave', label: 'Online Payment', caption: 'Instant payment via Flutterwave' },
-  { value: 'ondelivery', label: 'Pay on Delivery', caption: 'Make payment upon delivery' }
+  {
+    value: 'flutterwave',
+    label: 'Online Payment',
+    caption: 'Instant payment via Flutterwave',
+    disable: false
+  },
+  {
+    value: 'ondelivery',
+    label: 'Pay on Delivery',
+    caption: 'Make payment upon delivery',
+    disable: true
+  }
 ]
 
 const troveDiscount = ref(15)
@@ -104,28 +114,9 @@ const breadcrumbs = [
   { label: 'Checkout', to: '/cart/checkout' }
 ]
 
-const isShippingValid = computed(() =>
-  Boolean(
-    deliveryDetails.fullName.trim() &&
-    deliveryDetails.phoneNumber.trim() &&
-    deliveryDetails.state &&
-    deliveryDetails.city.trim() &&
-    deliveryDetails.address.trim()
-  )
-)
-
 async function handleCheckoutSubmit() {
   if (cartItems.value.length === 0) {
     toast.add({ title: 'Your cart is empty', color: 'warning', icon: 'i-mdi-cart-outline' })
-    return
-  }
-
-  if (!isShippingValid.value) {
-    toast.add({
-      title: 'Please complete all required shipping fields',
-      color: 'warning',
-      icon: 'i-mdi-map-marker-alert-outline'
-    })
     return
   }
 
@@ -144,12 +135,13 @@ async function handleCheckoutSubmit() {
 
   try {
     const shippingPayload = {
-      fullName: deliveryDetails.fullName,
-      phone: deliveryDetails.phoneNumber,
+      fullName: deliveryDetails.fullName.trim(),
+      email: deliveryDetails.email || userEmail.value,
+      phone: deliveryDetails.phoneNumber.trim(),
       islandId: deliveryDetails.state,
-      city: deliveryDetails.city,
-      streetAddress: deliveryDetails.address,
-      notes: deliveryDetails.notes
+      city: deliveryDetails.city.trim(),
+      streetAddress: deliveryDetails.address.trim(),
+      notes: deliveryDetails.notes.trim()
     }
     const pItems = cartItems.value.map(cartItem => {
       const parsed = cartItem.cart_key
@@ -188,14 +180,14 @@ async function handleCheckoutSubmit() {
     await pay({
       amount: totalAmountToPay.value,
       customerEmail: deliveryDetails.email || userEmail.value,
-      customerPhone: deliveryDetails.phoneNumber,
-      customerName: deliveryDetails.fullName,
+      customerPhone: deliveryDetails.phoneNumber.trim(),
+      customerName: deliveryDetails.fullName.trim(),
       tx_ref: txRef,
       meta: {
         order_id: orderId,
         user_id: userId.value ?? '',
         state: deliveryDetails.state ?? '',
-        city: deliveryDetails.city
+        city: deliveryDetails.city.trim()
       },
       onSuccess: async response => {
         try {
@@ -207,12 +199,13 @@ async function handleCheckoutSubmit() {
               txRef: response.tx_ref,
               expectedAmount: totalAmountToPay.value,
               shipping: {
-                fullName: deliveryDetails.fullName,
-                phone: deliveryDetails.phoneNumber,
+                fullName: deliveryDetails.fullName.trim(),
+                email: deliveryDetails.email || userEmail.value,
+                phone: deliveryDetails.phoneNumber.trim(),
                 state: deliveryDetails.state,
-                city: deliveryDetails.city,
-                streetAddress: deliveryDetails.address,
-                notes: deliveryDetails.notes
+                city: deliveryDetails.city.trim(),
+                streetAddress: deliveryDetails.address.trim(),
+                notes: deliveryDetails.notes.trim()
               },
               items: pItems
             }
@@ -270,6 +263,7 @@ async function handleCheckoutSubmit() {
   }
 }
 </script>
+
 <template>
   <div class="mx-auto max-w-7xl p-4 sm:p-6">
     <!-- Loading State -->
@@ -283,13 +277,19 @@ async function handleCheckoutSubmit() {
         <UBreadcrumb :items="breadcrumbs" />
       </div>
 
-      <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
+      <UForm
+        :schema="checkoutFormSchema"
+        :state="deliveryDetails"
+        class="grid grid-cols-1 items-start gap-4 lg:grid-cols-12"
+        @submit="handleCheckoutSubmit"
+      >
         <!-- Left Column: Shipping + Methods (8 cols) -->
         <div class="space-y-4 lg:col-span-8">
           <div class="space-y-4 rounded-2xl border border-default bg-default p-4 sm:p-6">
             <div class="flex items-center justify-between border-b border-default pb-3">
               <h2 class="text-base font-bold text-highlighted">Shipping Address</h2>
               <UButton
+                type="button"
                 size="sm"
                 color="secondary"
                 variant="solid"
@@ -301,7 +301,7 @@ async function handleCheckoutSubmit() {
             </div>
 
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <UFormField label="Full Name *">
+              <UFormField label="Full Name *" name="fullName">
                 <UInput
                   v-model="deliveryDetails.fullName"
                   placeholder="Enter full name"
@@ -309,7 +309,7 @@ async function handleCheckoutSubmit() {
                 />
               </UFormField>
 
-              <UFormField label="Phone Number *">
+              <UFormField label="Phone Number *" name="phoneNumber">
                 <UInput
                   v-model="deliveryDetails.phoneNumber"
                   type="tel"
@@ -318,7 +318,7 @@ async function handleCheckoutSubmit() {
                 />
               </UFormField>
 
-              <UFormField label="State *">
+              <UFormField label="State *" name="state">
                 <USelect
                   v-model="deliveryDetails.state"
                   :items="stateItems"
@@ -328,7 +328,7 @@ async function handleCheckoutSubmit() {
                 />
               </UFormField>
 
-              <UFormField label="City / Town *">
+              <UFormField label="City / Town *" name="city">
                 <UInput
                   v-model="deliveryDetails.city"
                   placeholder="Enter city or town"
@@ -337,7 +337,7 @@ async function handleCheckoutSubmit() {
               </UFormField>
             </div>
 
-            <UFormField label="Street Address / Landmark *">
+            <UFormField label="Street Address / Landmark *" name="address">
               <UInput
                 v-model="deliveryDetails.address"
                 placeholder="House number, street name, or landmark"
@@ -345,7 +345,7 @@ async function handleCheckoutSubmit() {
               />
             </UFormField>
 
-            <UFormField label="Delivery Notes (Optional)">
+            <UFormField label="Delivery Notes (Optional)" name="notes">
               <UTextarea
                 v-model="deliveryDetails.notes"
                 :rows="2"
@@ -354,6 +354,7 @@ async function handleCheckoutSubmit() {
               />
             </UFormField>
           </div>
+
           <!-- Delivery & Payment Method Cards -->
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div class="space-y-3 rounded-2xl border border-default bg-default p-4 sm:p-5">
@@ -402,11 +403,14 @@ async function handleCheckoutSubmit() {
                   v-for="opt in paymentOpts"
                   :key="opt.value"
                   type="button"
+                  :disabled="opt.disable"
                   class="flex w-full items-center gap-3 rounded-xl border p-3.5 text-left transition"
                   :class="
                     paymentMethod === opt.value
-                      ? 'border-primary bg-primary/10'
-                      : 'border-default hover:border-primary/40'
+                      ? 'border-muted/30 bg-muted'
+                      : opt.disable
+                        ? 'border-muted/30 cursor-not-allowed!'
+                        : 'hover:border-muted/40'
                   "
                   @click="paymentMethod = opt.value"
                 >
@@ -460,6 +464,7 @@ async function handleCheckoutSubmit() {
           </div>
 
           <UButton
+            type="submit"
             block
             size="lg"
             color="primary"
@@ -467,12 +472,11 @@ async function handleCheckoutSubmit() {
             icon="i-mdi-shield-lock"
             :label="`Pay ${formatPrice(totalAmountToPay)}`"
             :loading="isProcessingPayment"
-            :disabled="isProcessingPayment || !isShippingValid"
+            :disabled="isProcessingPayment"
             class="rounded-full font-bold"
-            @click="handleCheckoutSubmit"
           />
         </div>
-      </div>
+      </UForm>
 
       <LazyViewsViewedItem />
     </div>

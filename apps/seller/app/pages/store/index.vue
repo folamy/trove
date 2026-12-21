@@ -42,11 +42,11 @@ watchEffect(() => {
 </script>
 
 <template>
-  <div class="relative mx-auto max-w-7xl space-y-5 p-4 pt-16 sm:p-6 sm:pt-16">
+  <div class="relative mx-auto max-w-7xl space-y-5 p-4">
     <!-- Floating Sticky Action Bar -->
-    <div class="fixed top-18 right-4 z-20 sm:right-6">
+    <div class="sticky max-w-fit top-16 left-full z-20 sm:right-6">
       <div
-        class="flex items-center gap-1.5 rounded-full border border-default bg-default/90 p-1.5 shadow-md backdrop-blur-md"
+        class="items-center max-w-fit justify-end gap-1.5 rounded-full border border-default bg-default/90 p-1.5 shadow-md backdrop-blur-md"
       >
         <UButton
           round

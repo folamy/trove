@@ -20,11 +20,6 @@ const { data: states, status: statesStatus } = await useGetNgState()
 const uid = computed(() => user.value?.sub ?? user.value?.id ?? null)
 const saving = ref(false)
 const logoInputRef = ref<HTMLInputElement | null>(null)
-const pendingLogoFile = ref<File | null>(null)
-
-const logoPreview = computed(() =>
-  pendingLogoFile.value ? URL.createObjectURL(pendingLogoFile.value) : ''
-)
 
 const form = reactive({
   company_name: '',
@@ -45,8 +40,13 @@ const form = reactive({
   application_email: '',
   application_whatsapp: '',
   openings_count: 1,
-  published: true
+  published: true,
+  pendingLogoFile: null as File | null
 })
+
+const logoPreview = computed(() =>
+  form.pendingLogoFile ? URL.createObjectURL(form.pendingLogoFile) : ''
+)
 
 const activeCategoryOptions = computed<{ label: string; value: JobCategory }[]>(() =>
   form.job_track === 'blue_collar' ? [...BLUE_COLLAR_CATEGORIES] : [...JOB_CATEGORIES]
@@ -112,26 +112,18 @@ async function handleLogoChange(e: Event) {
   }
 
   const { validFiles, errors } = await useValidateUploadedImages(rawFiles, LOGO_VALIDATOR)
-  if (errors.length > 0) {
-    notify({ message: errors[0] ?? 'Invalid company logo', type: 'negative' })
+  const [firstValid] = validFiles
+  if (errors.length > 0 || !firstValid) {
+    const [firstError] = errors
+    notify({ message: firstError ?? 'Invalid company logo', type: 'negative' })
     return
   }
 
-  if (validFiles[0]) {
-    pendingLogoFile.value = await compressImageForUpload(validFiles[0], 500, 350 * 1024)
-  }
+  form.pendingLogoFile = await compressImageForUpload(firstValid, 500, 350 * 1024)
 }
 
-const canSubmit = computed(() =>
-  Boolean(
-    form.company_name.trim().length >= 2 &&
-    form.title.trim().length >= 3 &&
-    form.description.trim().length >= 20
-  )
-)
-
 async function handleSubmit() {
-  if (!uid.value || !canSubmit.value) {
+  if (!uid.value) {
     return
   }
 
@@ -139,11 +131,11 @@ async function handleSubmit() {
   try {
     let companyLogoUrl: string | null = null
 
-    if (pendingLogoFile.value) {
+    if (form.pendingLogoFile) {
       const path = `${uid.value}/${Date.now()}.jpg`
       const { error: uploadErr } = await supabase.storage
         .from('company-logos')
-        .upload(path, pendingLogoFile.value, { upsert: true })
+        .upload(path, form.pendingLogoFile, { upsert: true })
 
       if (uploadErr) {
         throw uploadErr
@@ -214,9 +206,10 @@ watchEffect(() => {
   })
 })
 </script>
+
 <template>
   <div class="mx-auto max-w-5xl p-4 sm:p-6">
-    <form class="space-y-5" @submit.prevent="handleSubmit">
+    <UForm :schema="jobPostingSchema" :state="form" class="space-y-5" @submit="handleSubmit">
       <!-- Top Action Bar -->
       <div class="flex flex-wrap items-center justify-between gap-3">
         <UButton
@@ -235,14 +228,13 @@ watchEffect(() => {
           label="Publish Job Opening"
           class="rounded-full font-bold"
           :loading="saving"
-          :disabled="saving || !canSubmit"
+          :disabled="saving"
         />
       </div>
 
       <div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
         <!-- Left Column (8 cols): Company, Role & Description -->
         <div class="space-y-5 lg:col-span-8">
-          <!-- Company / Organization Info -->
           <div class="space-y-4 rounded-2xl border border-default bg-default p-5">
             <h2 class="text-base font-bold text-highlighted">Company or Organization</h2>
 
@@ -262,11 +254,12 @@ watchEffect(() => {
                     @change="handleLogoChange"
                   />
                   <UButton
+                    type="button"
                     size="xs"
                     color="primary"
                     variant="outline"
                     icon="i-mdi-upload"
-                    :label="pendingLogoFile ? 'Change Logo' : 'Upload Logo (Optional)'"
+                    :label="form.pendingLogoFile ? 'Change Logo' : 'Upload Logo (Optional)'"
                     class="rounded-full"
                     @click="logoInputRef?.click()"
                   />
@@ -274,7 +267,7 @@ watchEffect(() => {
                 </div>
               </div>
 
-              <UFormField label="Company / Business Name *" class="flex-1">
+              <UFormField label="Company / Business Name *" name="company_name" class="flex-1">
                 <UInput
                   v-model="form.company_name"
                   placeholder="e.g., Lagos Logistics Ltd or Personal Household"
@@ -284,11 +277,9 @@ watchEffect(() => {
             </div>
           </div>
 
-          <!-- Role Details -->
           <div class="space-y-4 rounded-2xl border border-default bg-default p-5">
             <h2 class="text-base font-bold text-highlighted">Role Details</h2>
 
-            <!-- Job Track Selector: Corporate vs Skilled Trades & Blue-Collar -->
             <div class="space-y-2">
               <label class="block text-xs font-bold text-highlighted">Hiring Track *</label>
               <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -313,7 +304,6 @@ watchEffect(() => {
               </div>
             </div>
 
-            <!-- Require CV Toggle -->
             <div
               class="flex items-center justify-between gap-3 rounded-xl border border-default bg-muted/20 px-3.5 py-2.5"
             >
@@ -332,7 +322,7 @@ watchEffect(() => {
               <USwitch v-model="form.require_cv" color="primary" />
             </div>
 
-            <UFormField label="Job Title *">
+            <UFormField label="Job Title *" name="title">
               <UInput
                 v-model="form.title"
                 :placeholder="
@@ -346,6 +336,7 @@ watchEffect(() => {
 
             <UFormField
               label="Number of Openings (Headcount) *"
+              name="openings_count"
               hint="Auto-closes once all spots are offered"
             >
               <UInput
@@ -359,7 +350,7 @@ watchEffect(() => {
             </UFormField>
 
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <UFormField label="Department / Trade *">
+              <UFormField label="Department / Trade *" name="category">
                 <USelect
                   v-model="form.category"
                   :items="activeCategoryOptions"
@@ -368,7 +359,7 @@ watchEffect(() => {
                 />
               </UFormField>
 
-              <UFormField label="Employment Type *">
+              <UFormField label="Employment Type *" name="job_type">
                 <USelect
                   v-model="form.job_type"
                   :items="[...JOB_TYPES]"
@@ -377,7 +368,7 @@ watchEffect(() => {
                 />
               </UFormField>
 
-              <UFormField label="Work Mode *">
+              <UFormField label="Work Mode *" name="work_mode">
                 <USelect
                   v-model="form.work_mode"
                   :items="[...WORK_MODES]"
@@ -387,7 +378,7 @@ watchEffect(() => {
               </UFormField>
             </div>
 
-            <UFormField label="Role Description *">
+            <UFormField label="Role Description *" name="description">
               <UTextarea
                 v-model="form.description"
                 :rows="5"
@@ -398,6 +389,7 @@ watchEffect(() => {
 
             <UFormField
               label="Key Requirements (One per line)"
+              name="requirementsText"
               hint="Each new line becomes a bullet point on the job page"
             >
               <UTextarea
@@ -414,7 +406,7 @@ watchEffect(() => {
           <div class="space-y-4 rounded-2xl border border-default bg-default p-5">
             <h2 class="text-base font-bold text-highlighted">Location</h2>
 
-            <UFormField label="State *">
+            <UFormField label="State *" name="state">
               <USelect
                 v-model="form.state"
                 :items="stateItems"
@@ -424,7 +416,7 @@ watchEffect(() => {
               />
             </UFormField>
 
-            <UFormField label="City / Area *">
+            <UFormField label="City / Area *" name="city">
               <UInput
                 v-model="form.city"
                 placeholder="e.g., Ikeja, Wuse 2, Port Harcourt"
@@ -441,7 +433,7 @@ watchEffect(() => {
 
             <template v-if="!form.hide_salary">
               <div class="grid grid-cols-2 gap-2">
-                <UFormField label="Min Salary (₦)">
+                <UFormField label="Min Salary (₦)" name="salary_min">
                   <UInput
                     v-model.number="form.salary_min"
                     type="number"
@@ -450,7 +442,7 @@ watchEffect(() => {
                     class="w-full"
                   />
                 </UFormField>
-                <UFormField label="Max Salary (₦)">
+                <UFormField label="Max Salary (₦)" name="salary_max">
                   <UInput
                     v-model.number="form.salary_max"
                     type="number"
@@ -461,7 +453,7 @@ watchEffect(() => {
                 </UFormField>
               </div>
 
-              <UFormField label="Pay Period">
+              <UFormField label="Pay Period" name="salary_period">
                 <USelect
                   v-model="form.salary_period"
                   :items="salaryPeriods"
@@ -481,7 +473,7 @@ watchEffect(() => {
               In addition to Trove applications, candidates can reach you via:
             </p>
             <ClientOnly>
-              <UFormField label="WhatsApp Number">
+              <UFormField label="WhatsApp Number" name="application_whatsapp">
                 <UInput
                   v-model="form.application_whatsapp"
                   type="tel"
@@ -490,7 +482,7 @@ watchEffect(() => {
                 />
               </UFormField>
 
-              <UFormField label="Application Email">
+              <UFormField label="Application Email" name="application_email">
                 <UInput
                   v-model="form.application_email"
                   type="email"
@@ -502,6 +494,6 @@ watchEffect(() => {
           </div>
         </div>
       </div>
-    </form>
+    </UForm>
   </div>
 </template>

@@ -60,7 +60,7 @@ export default defineEventHandler(async event => {
       amount?: number
       currency?: string
     }
-  }>(`https://flutterwave.com{encodeURIComponent(transactionId)}/verify`, {
+  }>(`https://api.flutterwave.com/v3/transactions/${encodeURIComponent(transactionId)}/verify`, {
     headers: {
       Authorization: `Bearer ${flwSecret}`
     }

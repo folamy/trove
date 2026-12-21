@@ -13,32 +13,9 @@ const { sellerProfile } = useSellerProfile()
 const { profile } = useUserProfile()
 
 const mobileDrawerOpen = ref(false)
-const { data: isAdmin } = await useAsyncData<boolean>(
-  () => `seller-is-admin-${uid.value ?? 'anon'}`,
-  async () => {
-    if (!uid.value) {
-      return false
-    }
-    const { data } = await supabase
-      .from('profiles')
-      .select('is_admin')
-      .eq('id', uid.value)
-      .maybeSingle()
-    console.log(data)
-    return Boolean(data?.is_admin)
-  },
-  { default: () => false, watch: [uid] }
-)
+
 const navLinks = computed(() => {
   const base = [...sellerAuthenticatedNavs]
-  if (isAdmin.value) {
-    base.push({
-      label: 'Admin Portal',
-      to: '/admin',
-      icon: 'i-mdi-shield-crown-outline',
-      caption: 'Perform admin operations'
-    })
-  }
   return base
 })
 
@@ -73,9 +50,11 @@ watch(avatarUrl, () => {
 
 <template>
   <UApp>
-    <div class="flex min-h-dvh bg-default text-default">
+    <div class="mx-auto flex min-h-dvh w-full max-w-7xl bg-muted/20 text-default">
       <!-- Desktop Fixed Sidebar (>= 1024px) -->
-      <aside class="hidden w-72 shrink-0 border-r border-default bg-default lg:flex lg:flex-col">
+      <aside
+        class="no-scrollbar sticky top-0 hidden [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden h-dvh w-72 shrink-0 overflow-y-auto border-r border-default bg-default lg:flex lg:flex-col"
+      >
         <div class="sticky top-0 flex h-dvh flex-col justify-between overflow-y-auto p-4">
           <div class="space-y-4">
             <!-- Brand & Store Header -->
@@ -93,7 +72,7 @@ watch(avatarUrl, () => {
                 v-for="item in navLinks"
                 :key="item.to"
                 :to="item.to"
-                class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition"
+                class="flex items-center gap-3 rounded-xl px-3 py-1.5 transition"
                 :class="
                   isLinkActive(item.to)
                     ? 'bg-primary text-white shadow-xs'

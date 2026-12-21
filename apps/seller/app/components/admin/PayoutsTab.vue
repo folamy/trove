@@ -3,11 +3,17 @@ interface PayoutRow {
   id: string
   seller_id: string
   amount: number
+  gross_amount?: number | null
+  commission_fee?: number | null
   reference: string
   bank_name: string
+  bank_code?: string | null
   account_number: string
   account_name: string
   status: string
+  flw_transfer_id?: string | null
+  flw_transfer_status?: string | null
+  failure_reason?: string | null
   created_at: string
   sellers?: { business_name?: string | null; is_verified?: boolean | null } | null
 }
@@ -15,12 +21,11 @@ interface PayoutRow {
 defineProps<{ canManagePayouts: boolean }>()
 
 const emit = defineEmits<{
-  'inspect-seller': [sellerId: string]
   mutated: []
 }>()
 
 const { openSellerInspector } = useSellerInspector()
-
+const { confirm } = useConfirmDialog()
 const formatPrice = (price: number) => usePriceFormatter(price)
 const requestHeaders = useRequestHeaders(['cookie'])
 
@@ -57,18 +62,47 @@ const filteredPayouts = computed(() => {
   })
 })
 
-async function updatePayout(id: string, nextStatus: 'processing' | 'paid' | 'rejected') {
-  busyId.value = id
-  try {
-    await $fetch(`/api/admin/payouts/${id}`, {
-      method: 'PATCH',
-      body: { status: nextStatus, adminNote: adminNotes[id] || '' }
+async function triggerPayoutAction(payout: PayoutRow, action: 'disburse' | 'paid' | 'rejected') {
+  if (action === 'disburse') {
+    const ok = await confirm({
+      title: 'Confirm Flutterwave Bank Transfer',
+      message: `Disburse ${formatPrice(Number(payout.amount))} immediately to ${payout.account_name} (${payout.bank_name} — ${payout.account_number}) via Flutterwave?`,
+      confirmLabel: 'Disburse Funds',
+      confirmColor: 'primary'
     })
-    notify({ message: `Payout marked as ${nextStatus}`, type: 'positive' })
+    if (!ok) {
+      return
+    }
+  }
+
+  busyId.value = payout.id
+  try {
+    const res = await $fetch<{
+      ok: boolean
+      transferId?: number
+      transferStatus?: string
+    }>(`/api/admin/payouts/${payout.id}`, {
+      method: 'PATCH',
+      body: { action, adminNote: adminNotes[payout.id] || '' }
+    })
+
+    if (action === 'disburse') {
+      notify({
+        message: `Flutterwave transfer #${res.transferId} initiated (${res.transferStatus || 'PROCESSING'})`,
+        type: 'positive'
+      })
+    } else {
+      notify({
+        message: action === 'paid' ? 'Payout marked as paid' : 'Payout request rejected',
+        type: action === 'paid' ? 'positive' : 'info'
+      })
+    }
+
     await refresh()
     emit('mutated')
   } catch (error) {
     notify({ message: error instanceof Error ? error.message : 'Action failed', type: 'negative' })
+    await refresh()
   } finally {
     busyId.value = null
   }
@@ -77,6 +111,7 @@ async function updatePayout(id: string, nextStatus: 'processing' | 'paid' | 'rej
 
 <template>
   <div class="space-y-3">
+    <!-- Toolbar -->
     <div
       class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-default bg-default p-3.5"
     >
@@ -96,14 +131,14 @@ async function updatePayout(id: string, nextStatus: 'processing' | 'paid' | 'rej
       <div class="flex items-center gap-2">
         <UInput
           v-model="search"
-          size="sm"
+          size="xs"
           icon="i-mdi-magnify"
           placeholder="Search ref, bank, account or seller..."
           class="w-56 sm:w-64"
         />
         <UButton
           round
-          size="sm"
+          size="xs"
           color="neutral"
           variant="outline"
           icon="i-mdi-refresh"
@@ -113,6 +148,7 @@ async function updatePayout(id: string, nextStatus: 'processing' | 'paid' | 'rej
       </div>
     </div>
 
+    <!-- Empty State -->
     <div
       v-if="filteredPayouts.length === 0"
       class="rounded-2xl border border-default bg-default p-12 text-center text-xs text-muted"
@@ -120,13 +156,14 @@ async function updatePayout(id: string, nextStatus: 'processing' | 'paid' | 'rej
       No matching payout requests found.
     </div>
 
+    <!-- Payout Cards -->
     <article
       v-for="p in filteredPayouts"
       :key="p.id"
       class="space-y-3 rounded-2xl border border-default bg-default p-4"
     >
       <div class="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <div class="space-y-1">
           <div class="flex flex-wrap items-center gap-2">
             <span class="text-base font-extrabold text-highlighted">
               {{ formatPrice(Number(p.amount)) }}
@@ -134,7 +171,13 @@ async function updatePayout(id: string, nextStatus: 'processing' | 'paid' | 'rej
             <span class="font-mono text-xs text-muted">{{ p.reference }}</span>
             <UBadge
               :color="
-                p.status === 'paid' ? 'success' : p.status === 'rejected' ? 'error' : 'warning'
+                p.status === 'paid'
+                  ? 'success'
+                  : p.status === 'rejected'
+                    ? 'error'
+                    : p.status === 'processing'
+                      ? 'info'
+                      : 'warning'
               "
               variant="subtle"
               size="xs"
@@ -142,18 +185,37 @@ async function updatePayout(id: string, nextStatus: 'processing' | 'paid' | 'rej
             >
               {{ p.status }}
             </UBadge>
+            <UBadge
+              v-if="p.flw_transfer_id"
+              color="primary"
+              variant="soft"
+              size="xs"
+              class="font-mono"
+            >
+              FLW #{{ p.flw_transfer_id }} ({{ p.flw_transfer_status || 'SENT' }})
+            </UBadge>
           </div>
-          <div class="mt-1 text-xs text-default">
+
+          <div class="text-xs text-default">
             <button
               type="button"
               class="font-bold text-primary underline-offset-2 hover:underline"
-              @click="emit('inspect-seller', p.seller_id)"
+              @click="openSellerInspector(p.seller_id)"
             >
               {{ p.sellers?.business_name || 'Inspect Seller' }}
             </button>
             • {{ p.bank_name }} — <span class="font-mono">{{ p.account_number }}</span> ({{
               p.account_name
             }})
+          </div>
+
+          <div v-if="Number(p.commission_fee ?? 0) > 0" class="text-[11px] text-muted">
+            Gross Sales: {{ formatPrice(Number(p.gross_amount ?? p.amount)) }} • Platform Fee
+            Retained: {{ formatPrice(Number(p.commission_fee)) }}
+          </div>
+
+          <div v-if="p.failure_reason" class="text-xs font-medium text-error">
+            Transfer Failed: {{ p.failure_reason }}
           </div>
         </div>
 
@@ -167,37 +229,41 @@ async function updatePayout(id: string, nextStatus: 'processing' | 'paid' | 'rej
             class="rounded-full"
             @click="openSellerInspector(p.seller_id)"
           />
+
           <template
             v-if="canManagePayouts && (p.status === 'pending' || p.status === 'processing')"
           >
             <UButton
               v-if="p.status === 'pending'"
               size="xs"
-              color="info"
-              variant="outline"
-              label="Mark Processing"
-              class="rounded-full"
+              color="primary"
+              variant="solid"
+              icon="i-mdi-bank-transfer-out"
+              label="Disburse via Flutterwave"
+              class="rounded-full font-bold"
               :loading="busyId === p.id"
-              @click="updatePayout(p.id, 'processing')"
+              @click="triggerPayoutAction(p, 'disburse')"
             />
+
             <UButton
               size="xs"
               color="success"
-              variant="solid"
+              variant="outline"
               icon="i-mdi-check"
-              label="Mark Paid"
-              class="rounded-full font-bold"
+              label="Mark Paid (Manual)"
+              class="rounded-full"
               :loading="busyId === p.id"
-              @click="updatePayout(p.id, 'paid')"
+              @click="triggerPayoutAction(p, 'paid')"
             />
+
             <UButton
               size="xs"
               color="error"
-              variant="outline"
+              variant="ghost"
               label="Reject"
               class="rounded-full"
               :loading="busyId === p.id"
-              @click="updatePayout(p.id, 'rejected')"
+              @click="triggerPayoutAction(p, 'rejected')"
             />
           </template>
         </div>
@@ -206,8 +272,8 @@ async function updatePayout(id: string, nextStatus: 'processing' | 'paid' | 'rej
       <UInput
         v-if="canManagePayouts && (p.status === 'pending' || p.status === 'processing')"
         v-model="adminNotes[p.id]"
-        size="sm"
-        placeholder="Optional bank transfer reference or note for seller..."
+        size="xs"
+        placeholder="Optional bank transfer note for seller..."
         class="w-full"
       />
     </article>

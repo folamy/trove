@@ -49,9 +49,6 @@ watch(
 const stateItems = computed(() => (ngStates.value ?? []).map((s: { state: string }) => s.state))
 
 async function handleSaveProfile() {
-  if (!form.fullName.trim()) {
-    return
-  }
   isSaving.value = true
   try {
     await updateProfile({
@@ -95,9 +92,15 @@ watchEffect(() => {
         <USkeleton class="h-10 w-full rounded-lg" />
       </div>
 
-      <form v-else class="space-y-4" @submit.prevent="handleSaveProfile">
+      <UForm
+        v-else
+        :schema="userProfileSchema"
+        :state="form"
+        class="space-y-4"
+        @submit="handleSaveProfile"
+      >
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <UFormField label="Full Name *">
+          <UFormField label="Full Name *" name="fullName">
             <UInput v-model="form.fullName" placeholder="Enter your full name" class="w-full" />
           </UFormField>
 
@@ -105,7 +108,7 @@ watchEffect(() => {
             <UInput :model-value="userEmail" disabled class="w-full" />
           </UFormField>
 
-          <UFormField label="Phone Number">
+          <UFormField label="Phone Number *" name="phoneNumber">
             <UInput
               v-model="form.phoneNumber"
               type="tel"
@@ -114,7 +117,7 @@ watchEffect(() => {
             />
           </UFormField>
 
-          <UFormField label="State">
+          <UFormField label="State *" name="state">
             <USelect
               v-model="form.state"
               :items="stateItems"
@@ -124,11 +127,11 @@ watchEffect(() => {
             />
           </UFormField>
 
-          <UFormField label="City / Town">
+          <UFormField label="City / Town *" name="city">
             <UInput v-model="form.city" placeholder="e.g., Lagos, Abuja" class="w-full" />
           </UFormField>
 
-          <UFormField label="Street Address / Landmark">
+          <UFormField label="Street Address / Landmark *" name="address">
             <UInput
               v-model="form.address"
               placeholder="Neighborhood, street, or building"
@@ -146,10 +149,10 @@ watchEffect(() => {
             label="Save Changes"
             class="rounded-full px-6 font-bold"
             :loading="isSaving"
-            :disabled="isSaving || !form.fullName.trim()"
+            :disabled="isSaving"
           />
         </div>
-      </form>
+      </UForm>
     </div>
   </div>
 </template>

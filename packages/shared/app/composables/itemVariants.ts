@@ -12,8 +12,8 @@ export function parseItemVariants(raw: unknown): ItemVariant[] {
   return raw
     .filter((v): v is Record<string, unknown> => Boolean(v && typeof v === 'object'))
     .map(v => ({
-      color: String(v.color ?? '').trim(),
-      size: String(v.size ?? '').trim(),
+      color: typeof v.color === 'string' ? v.color.trim() : '',
+      size: typeof v.size === 'string' ? v.size.trim() : '',
       price: Number(v.price ?? 0),
       qty: Math.max(0, Math.floor(Number(v.qty ?? 0)))
     }))

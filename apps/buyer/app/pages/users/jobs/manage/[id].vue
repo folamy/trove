@@ -21,7 +21,6 @@ const { data: states, status: statesStatus } = await useGetNgState()
 const uid = computed(() => user.value?.sub ?? user.value?.id ?? null)
 const saving = ref(false)
 const logoInputRef = ref<HTMLInputElement | null>(null)
-const pendingLogoFile = ref<File | null>(null)
 const existingLogoUrl = ref<string | null>(null)
 
 const LOGO_VALIDATOR: ValidatorConfig = {
@@ -75,7 +74,8 @@ const form = reactive({
   application_email: '',
   application_whatsapp: '',
   openings_count: 1,
-  status: 'open' as 'open' | 'paused' | 'closed'
+  status: 'open' as 'open' | 'paused' | 'closed',
+  pendingLogoFile: null as File | null
 })
 
 const activeCategoryOptions = computed<{ label: string; value: JobCategory }[]>(() =>
@@ -133,7 +133,7 @@ watch(
 )
 
 const logoPreview = computed(() =>
-  pendingLogoFile.value ? URL.createObjectURL(pendingLogoFile.value) : existingLogoUrl.value || ''
+  form.pendingLogoFile ? URL.createObjectURL(form.pendingLogoFile) : existingLogoUrl.value || ''
 )
 
 const stateItems = computed(() => (states.value ?? []).map((s: { state: string }) => s.state))
@@ -161,26 +161,18 @@ async function handleLogoChange(e: Event) {
   }
 
   const { validFiles, errors } = await useValidateUploadedImages(rawFiles, LOGO_VALIDATOR)
-  if (errors.length > 0) {
-    notify({ message: errors[0] ?? 'Invalid company logo', type: 'negative' })
+  const [firstValid] = validFiles
+  if (errors.length > 0 || !firstValid) {
+    const [firstError] = errors
+    notify({ message: firstError ?? 'Invalid company logo', type: 'negative' })
     return
   }
 
-  if (validFiles[0]) {
-    pendingLogoFile.value = await compressImageForUpload(validFiles[0], 500, 350 * 1024)
-  }
+  form.pendingLogoFile = await compressImageForUpload(firstValid, 500, 350 * 1024)
 }
 
-const canSubmit = computed(() =>
-  Boolean(
-    form.company_name.trim().length >= 2 &&
-    form.title.trim().length >= 3 &&
-    form.description.trim().length >= 20
-  )
-)
-
 async function handleSave() {
-  if (!uid.value || !job.value || !canSubmit.value) {
+  if (!uid.value || !job.value) {
     return
   }
 
@@ -188,11 +180,11 @@ async function handleSave() {
   try {
     let nextLogoUrl = existingLogoUrl.value
 
-    if (pendingLogoFile.value) {
+    if (form.pendingLogoFile) {
       const path = `${uid.value}/${Date.now()}.jpg`
       const { error: uploadErr } = await supabase.storage
         .from('company-logos')
-        .upload(path, pendingLogoFile.value, { upsert: true })
+        .upload(path, form.pendingLogoFile, { upsert: true })
 
       if (uploadErr) {
         throw uploadErr
@@ -290,7 +282,7 @@ watchEffect(() => {
     </div>
 
     <!-- Edit Form -->
-    <form v-else class="space-y-5" @submit.prevent="handleSave">
+    <UForm v-else :schema="jobPostingSchema" :state="form" class="space-y-5" @submit="handleSave">
       <!-- Top Action Bar -->
       <div class="flex flex-wrap items-center justify-between gap-3">
         <UButton
@@ -318,7 +310,7 @@ watchEffect(() => {
             label="Save Changes"
             class="rounded-full font-bold"
             :loading="saving"
-            :disabled="saving || !canSubmit"
+            :disabled="saving"
           />
         </div>
       </div>
@@ -346,6 +338,7 @@ watchEffect(() => {
                     @change="handleLogoChange"
                   />
                   <UButton
+                    type="button"
                     size="xs"
                     color="primary"
                     variant="outline"
@@ -358,7 +351,7 @@ watchEffect(() => {
                 </div>
               </div>
 
-              <UFormField label="Company / Business Name *" class="flex-1">
+              <UFormField label="Company / Business Name *" name="company_name" class="flex-1">
                 <UInput v-model="form.company_name" class="w-full" />
               </UFormField>
             </div>
@@ -403,12 +396,13 @@ watchEffect(() => {
               <USwitch v-model="form.require_cv" color="primary" />
             </div>
 
-            <UFormField label="Job Title *">
+            <UFormField label="Job Title *" name="title">
               <UInput v-model="form.title" class="w-full" />
             </UFormField>
 
             <UFormField
               label="Number of Openings (Headcount) *"
+              name="openings_count"
               hint="Auto-closes once all spots are offered"
             >
               <UInput
@@ -422,7 +416,7 @@ watchEffect(() => {
             </UFormField>
 
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <UFormField label="Department / Category *">
+              <UFormField label="Department / Category *" name="category">
                 <USelect
                   v-model="form.category"
                   :items="activeCategoryOptions"
@@ -431,7 +425,7 @@ watchEffect(() => {
                 />
               </UFormField>
 
-              <UFormField label="Employment Type *">
+              <UFormField label="Employment Type *" name="job_type">
                 <USelect
                   v-model="form.job_type"
                   :items="[...JOB_TYPES]"
@@ -440,7 +434,7 @@ watchEffect(() => {
                 />
               </UFormField>
 
-              <UFormField label="Work Mode *">
+              <UFormField label="Work Mode *" name="work_mode">
                 <USelect
                   v-model="form.work_mode"
                   :items="[...WORK_MODES]"
@@ -450,24 +444,24 @@ watchEffect(() => {
               </UFormField>
             </div>
 
-            <UFormField label="Role Description *">
+            <UFormField label="Role Description *" name="description">
               <UTextarea v-model="form.description" :rows="6" class="w-full" />
             </UFormField>
 
             <UFormField
               label="Key Requirements (One per line)"
+              name="requirementsText"
               hint="Each new line becomes a bullet point on the job page"
             >
               <UTextarea v-model="form.requirementsText" :rows="5" class="w-full" />
             </UFormField>
           </div>
         </div>
-
         <!-- Right Column (4 cols): Status, Location, Salary & Contact -->
         <div class="space-y-5 lg:col-span-4">
           <div class="space-y-3 rounded-2xl border border-default bg-default p-5">
             <h2 class="text-base font-bold text-highlighted">Listing Status</h2>
-            <UFormField label="Visibility">
+            <UFormField label="Visibility" name="status">
               <USelect
                 v-model="form.status"
                 :items="statusOptions"
@@ -480,7 +474,7 @@ watchEffect(() => {
           <div class="space-y-4 rounded-2xl border border-default bg-default p-5">
             <h2 class="text-base font-bold text-highlighted">Location</h2>
 
-            <UFormField label="State *">
+            <UFormField label="State *" name="state">
               <USelect
                 v-model="form.state"
                 :items="stateItems"
@@ -490,7 +484,7 @@ watchEffect(() => {
               />
             </UFormField>
 
-            <UFormField label="City / Area *">
+            <UFormField label="City / Area *" name="city">
               <UInput v-model="form.city" class="w-full" />
             </UFormField>
           </div>
@@ -503,15 +497,15 @@ watchEffect(() => {
 
             <template v-if="!form.hide_salary">
               <div class="grid grid-cols-2 gap-2">
-                <UFormField label="Min Salary (₦)">
+                <UFormField label="Min Salary (₦)" name="salary_min">
                   <UInput v-model.number="form.salary_min" type="number" min="0" class="w-full" />
                 </UFormField>
-                <UFormField label="Max Salary (₦)">
+                <UFormField label="Max Salary (₦)" name="salary_max">
                   <UInput v-model.number="form.salary_max" type="number" min="0" class="w-full" />
                 </UFormField>
               </div>
 
-              <UFormField label="Pay Period">
+              <UFormField label="Pay Period" name="salary_period">
                 <USelect
                   v-model="form.salary_period"
                   :items="salaryPeriods"
@@ -528,16 +522,16 @@ watchEffect(() => {
           <div class="space-y-4 rounded-2xl border border-default bg-default p-5">
             <h2 class="text-base font-bold text-highlighted">Direct Apply Channels</h2>
 
-            <UFormField label="WhatsApp Number">
+            <UFormField label="WhatsApp Number" name="application_whatsapp">
               <UInput v-model="form.application_whatsapp" type="tel" class="w-full" />
             </UFormField>
 
-            <UFormField label="Application Email">
+            <UFormField label="Application Email" name="application_email">
               <UInput v-model="form.application_email" type="email" class="w-full" />
             </UFormField>
           </div>
         </div>
       </div>
-    </form>
+    </UForm>
   </div>
 </template>

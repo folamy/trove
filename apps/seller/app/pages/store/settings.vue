@@ -95,23 +95,60 @@ watch(
   }
 )
 
-function handleBannerChange(e: Event) {
-  const file = (e.target as HTMLInputElement).files?.[0]
-  if (file) {
-    pendingBannerFile.value = file
+async function handleBannerChange(e: Event) {
+  const input = e.target as HTMLInputElement
+  const [file] = [...(input.files ?? [])]
+  if (!file) {
+    return
   }
+
+  const { validFiles, errors } = await useValidateUploadedImages([file], {
+    minDimensions: { width: 400, height: 150 },
+    maxDimensions: { width: 8000, height: 8000 },
+    maxFileSize: 5 * 1024 * 1024,
+    acceptedTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif'],
+    maxFilesCount: 1
+  })
+
+  const [compressed] = validFiles
+  if (errors.length > 0 || !compressed) {
+    notify({ message: errors[0] || 'Invalid banner image', type: 'warning' })
+    input.value = ''
+    return
+  }
+
+  pendingBannerFile.value = compressed
 }
 
-function handleLogoChange(e: Event) {
-  const file = (e.target as HTMLInputElement).files?.[0]
-  if (file) {
-    pendingLogoFile.value = file
+async function handleLogoChange(e: Event) {
+  const input = e.target as HTMLInputElement
+  const [file] = [...(input.files ?? [])]
+  if (!file) {
+    return
   }
+
+  const { validFiles, errors } = await useValidateUploadedImages([file], {
+    minDimensions: { width: 150, height: 150 },
+    maxDimensions: { width: 6000, height: 6000 },
+    maxFileSize: 5 * 1024 * 1024,
+    acceptedTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif'],
+    maxFilesCount: 1
+  })
+
+  const [compressed] = validFiles
+  if (errors.length > 0 || !compressed) {
+    notify({ message: errors[0] || 'Invalid logo image', type: 'warning' })
+    input.value = ''
+    return
+  }
+
+  pendingLogoFile.value = compressed
 }
 
 async function handleSaveSettings() {
   const cleanSlug = slugify(form.slug)
-  if (!form.businessName.trim() || !cleanSlug || slugStatus.value === 'taken') {
+  if (!cleanSlug || slugStatus.value === 'taken') {
+    notify({ message: 'Please choose an available store URL handle', type: 'warning' })
     return
   }
 
@@ -141,7 +178,7 @@ async function handleSaveSettings() {
     description: form.description.trim() || null,
     support_phone: form.supportPhone.trim() || null,
     support_email: form.supportEmail.trim() || null,
-    state: form.state || null,
+    state: form.state ? String(form.state) : null,
     city: form.city.trim() || null,
     logo_url: nextLogoUrl,
     banner_url: nextBannerUrl,
@@ -179,9 +216,15 @@ watchEffect(() => {
   })
 })
 </script>
+
 <template>
   <div class="mx-auto max-w-5xl p-4 sm:p-6">
-    <form class="space-y-5" @submit.prevent="handleSaveSettings">
+    <UForm
+      :schema="storeSettingsSchema"
+      :state="form"
+      class="space-y-5"
+      @submit="handleSaveSettings"
+    >
       <!-- Storefront Branding (Banner + Logo) -->
       <div class="overflow-hidden rounded-2xl border border-default bg-default">
         <div class="relative h-40 w-full bg-muted">
@@ -271,12 +314,13 @@ watchEffect(() => {
         <h2 class="text-base font-bold text-highlighted">Store Identity</h2>
 
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <UFormField label="Store / Business Name *">
+          <UFormField label="Store / Business Name *" name="businessName">
             <UInput v-model="form.businessName" placeholder="Your Store Name" class="w-full" />
           </UFormField>
 
           <UFormField
             label="Store URL Handle *"
+            name="slug"
             :error="slugStatus === 'taken' ? 'This store handle is already taken' : undefined"
           >
             <UInput v-model="form.slug" placeholder="your-store" class="w-full">
@@ -304,7 +348,7 @@ watchEffect(() => {
           </UFormField>
         </div>
 
-        <UFormField label="Store Description">
+        <UFormField label="Store Description" name="description">
           <UTextarea
             v-model="form.description"
             :rows="3"
@@ -319,7 +363,7 @@ watchEffect(() => {
         <h2 class="text-base font-bold text-highlighted">Contact & Location</h2>
 
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <UFormField label="Support Phone *">
+          <UFormField label="Support Phone *" name="supportPhone">
             <UInput
               v-model="form.supportPhone"
               type="tel"
@@ -328,7 +372,7 @@ watchEffect(() => {
             />
           </UFormField>
 
-          <UFormField label="Support Email *">
+          <UFormField label="Support Email *" name="supportEmail">
             <UInput
               v-model="form.supportEmail"
               type="email"
@@ -337,7 +381,7 @@ watchEffect(() => {
             />
           </UFormField>
 
-          <UFormField label="State *">
+          <UFormField label="State *" name="state">
             <USelect
               v-model="form.state"
               :items="stateItems"
@@ -348,7 +392,7 @@ watchEffect(() => {
             />
           </UFormField>
 
-          <UFormField label="City / Town *">
+          <UFormField label="City / Town *" name="city">
             <UInput v-model="form.city" icon="i-mdi-map-marker-outline" class="w-full" />
           </UFormField>
         </div>
@@ -369,6 +413,6 @@ watchEffect(() => {
           <USwitch v-model="form.isActive" color="success" />
         </div>
       </div>
-    </form>
+    </UForm>
   </div>
 </template>

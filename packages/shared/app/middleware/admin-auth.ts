@@ -1,15 +1,22 @@
-export default defineNuxtRouteMiddleware(async () => {
-  const supabase = useSupabaseClient<Database>()
+export default defineNuxtRouteMiddleware(async to => {
   const user = useSupabaseUser()
   const uid = user.value?.sub ?? user.value?.id
 
   if (!uid) {
-    return navigateTo('/login?redirect=/admin')
+    return navigateTo({
+      path: '/admin/login',
+      query: { redirect: to.fullPath }
+    })
   }
 
-  const { data } = await supabase.from('profiles').select('is_admin').eq('id', uid).maybeSingle()
+  const supabase = useSupabaseClient<Database>()
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('is_admin')
+    .eq('id', uid)
+    .maybeSingle()
 
-  if (!data?.is_admin) {
-    return navigateTo('/store')
+  if (!profile?.is_admin) {
+    return navigateTo('/admin/login')
   }
 })

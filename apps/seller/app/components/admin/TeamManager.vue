@@ -1,11 +1,23 @@
 <script setup lang="ts">
 type AdminRole = 'support_admin' | 'ops_admin' | 'super_admin'
 
-interface TeamMemberRow {
+interface ActiveAdminRow {
   id: string
   full_name?: string | null
   email?: string | null
   admin_role?: AdminRole | null
+  created_at: string
+}
+
+interface PendingInviteRow {
+  email: string
+  admin_role: AdminRole
+  created_at: string
+}
+
+interface AdminTeamPayload {
+  activeAdmins: ActiveAdminRow[]
+  pendingInvites: PendingInviteRow[]
 }
 
 const emit = defineEmits<{
@@ -15,146 +27,267 @@ const emit = defineEmits<{
 const user = useSupabaseUser()
 const { confirm } = useConfirmDialog()
 const requestHeaders = useRequestHeaders(['cookie'])
-const currentUid = computed(() => user.value?.sub ?? user.value?.id ?? null)
 
-const inviteEmail = ref('')
-const inviteRole = ref<AdminRole>('support_admin')
-const saving = ref(false)
-const busyId = ref<string | null>(null)
-
-const {
-  data: team,
-  status,
-  refresh
-} = await useAsyncData<TeamMemberRow[]>(
-  'admin-team',
-  () => $fetch<TeamMemberRow[]>('/api/admin/team', { headers: requestHeaders }),
-  { default: () => [] }
+const currentUserEmail = computed(() =>
+  String(user.value?.email || '')
+    .toLowerCase()
+    .trim()
 )
 
-const roleOptions: { label: string; value: AdminRole; description: string }[] = [
-  {
-    label: 'Support Admin',
-    value: 'support_admin',
-    description: 'View overview, inspect sellers, resolve disputes & override stuck orders'
-  },
-  {
-    label: 'Operations Admin',
-    value: 'ops_admin',
-    description: 'All Support permissions + approve, process & mark seller payouts paid'
-  },
-  {
-    label: 'Super Admin',
-    value: 'super_admin',
-    description: 'Full access: verify/suspend/remove sellers & manage admin team roles'
-  }
+const inviteForm = reactive({
+  email: '',
+  adminRole: 'support_admin' as AdminRole
+})
+
+const inviting = ref(false)
+const busyEmail = ref<string | null>(null)
+
+const roleOptions: { label: string; value: AdminRole }[] = [
+  { label: 'Support Admin (Concierge, Disputes & Orders)', value: 'support_admin' },
+  { label: 'Operations Admin (Support + Payouts)', value: 'ops_admin' },
+  { label: 'Super Admin (Full Control, KYC & Team)', value: 'super_admin' }
 ]
+
+const {
+  data: teamData,
+  status,
+  refresh
+} = await useAsyncData<AdminTeamPayload>(
+  'admin-team-allowlist',
+  () => $fetch<AdminTeamPayload>('/api/admin/team', { headers: requestHeaders }),
+  {
+    default: () => ({
+      activeAdmins: [],
+      pendingInvites: []
+    })
+  }
+)
+
+async function handleAuthorizeStaff() {
+  const email = inviteForm.email.toLowerCase().trim()
+  if (!email || !email.includes('@')) {
+    notify({ message: 'Enter a valid staff email address', type: 'warning' })
+    return
+  }
+
+  inviting.value = true
+  try {
+    const res = await $fetch<{ ok: boolean; activatedImmediately: boolean }>('/api/admin/team', {
+      method: 'POST',
+      body: {
+        email,
+        adminRole: inviteForm.adminRole
+      }
+    })
+
+    notify({
+      message: res.activatedImmediately
+        ? `${email} promoted immediately to ${inviteForm.adminRole.replace('_', ' ')}`
+        : `${email} added to Staff Allowlist — they can now sign in via Google on /admin/login`,
+      type: 'positive'
+    })
+
+    inviteForm.email = ''
+    inviteForm.adminRole = 'support_admin'
+    await refresh()
+    emit('mutated')
+  } catch (error) {
+    notify({
+      message: error instanceof Error ? error.message : 'Could not authorize staff email',
+      type: 'negative'
+    })
+  } finally {
+    inviting.value = false
+  }
+}
+
+async function handleRoleChange(email: string | null | undefined, nextRole: AdminRole) {
+  if (!email) {
+    return
+  }
+
+  busyEmail.value = email
+  try {
+    await $fetch('/api/admin/team', {
+      method: 'POST',
+      body: { email, adminRole: nextRole }
+    })
+    notify({ message: `Updated ${email} to ${nextRole.replace('_', ' ')}`, type: 'positive' })
+    await refresh()
+    emit('mutated')
+  } catch (error) {
+    notify({
+      message: error instanceof Error ? error.message : 'Could not update role',
+      type: 'negative'
+    })
+  } finally {
+    busyEmail.value = null
+  }
+}
+
+async function handleRevokeAccess(email: string | null | undefined, isPending = false) {
+  if (!email) {
+    return
+  }
+
+  const ok = await confirm({
+    title: isPending ? 'Cancel Staff Invite' : 'Revoke Admin Access',
+    message: isPending
+      ? `Remove ${email} from the Staff Allowlist? They will no longer be able to register on /admin/login.`
+      : `Revoke all admin privileges for ${email}? They will immediately lose access to the Admin Portal.`,
+    confirmLabel: isPending ? 'Remove Invite' : 'Revoke Access',
+    confirmColor: 'error'
+  })
+
+  if (!ok) {
+    return
+  }
+
+  busyEmail.value = email
+  try {
+    await $fetch('/api/admin/team/revoke', {
+      method: 'POST',
+      body: { email }
+    })
+    notify({
+      message: isPending ? `Removed invite for ${email}` : `Revoked admin access for ${email}`,
+      type: 'info'
+    })
+    await refresh()
+    emit('mutated')
+  } catch (error) {
+    notify({
+      message: error instanceof Error ? error.message : 'Could not revoke access',
+      type: 'negative'
+    })
+  } finally {
+    busyEmail.value = null
+  }
+}
 
 function getRoleBadgeColor(role?: string | null) {
   if (role === 'super_admin') {
-    return 'error' as const
+    return 'primary' as const
   }
   if (role === 'ops_admin') {
     return 'warning' as const
   }
   return 'info' as const
 }
-
-async function handleAssignRole() {
-  const email = inviteEmail.value.trim().toLowerCase()
-  if (!email) {
-    notify({ message: 'Please enter the team member’s registered email', type: 'warning' })
-    return
-  }
-
-  saving.value = true
-  try {
-    await $fetch('/api/admin/team/role', {
-      method: 'POST',
-      body: { email, role: inviteRole.value }
-    })
-    notify({ message: `Updated admin role for ${email}`, type: 'positive' })
-    inviteEmail.value = ''
-    await refresh()
-    emit('mutated')
-  } catch (error) {
-    notify({
-      message: error instanceof Error ? error.message : 'Could not update admin role',
-      type: 'negative'
-    })
-  } finally {
-    saving.value = false
-  }
-}
-
-async function handleChangeMemberRole(member: TeamMemberRow, nextRole: AdminRole) {
-  if (!member.email) {
-    return
-  }
-  busyId.value = member.id
-  try {
-    await $fetch('/api/admin/team/role', {
-      method: 'POST',
-      body: { email: member.email, role: nextRole }
-    })
-    notify({ message: 'Admin permissions updated', type: 'positive' })
-    await refresh()
-    emit('mutated')
-  } catch (error) {
-    notify({
-      message: error instanceof Error ? error.message : 'Could not change role',
-      type: 'negative'
-    })
-  } finally {
-    busyId.value = null
-  }
-}
-
-async function handleRevokeAdmin(member: TeamMemberRow) {
-  if (!member.email) {
-    return
-  }
-  const ok = await confirm({
-    title: 'Remove Admin Access',
-    message: `Revoke all admin privileges from ${member.full_name || member.email}?`,
-    confirmLabel: 'Remove Admin',
-    confirmColor: 'error'
-  })
-  if (!ok) {
-    return
-  }
-
-  busyId.value = member.id
-  try {
-    await $fetch('/api/admin/team/role', {
-      method: 'POST',
-      body: { email: member.email, role: null }
-    })
-    notify({ message: 'Admin access revoked', type: 'info' })
-    await refresh()
-    emit('mutated')
-  } catch (error) {
-    notify({
-      message: error instanceof Error ? error.message : 'Could not revoke admin access',
-      type: 'negative'
-    })
-  } finally {
-    busyId.value = null
-  }
-}
 </script>
 
 <template>
   <div class="space-y-5">
-    <!-- Add / Promote Team Member Card -->
+    <!-- Authorize New Staff Email Card -->
     <div class="space-y-4 rounded-2xl border border-default bg-default p-5">
+      <div>
+        <h2 class="text-base font-bold text-highlighted">Authorize Staff Member</h2>
+        <p class="text-xs text-muted">
+          Only emails listed here can sign in or register through <strong>/admin/login</strong>. If
+          the staff member already has a Trove account, access is granted immediately.
+        </p>
+      </div>
+
+      <form class="grid grid-cols-1 gap-3 sm:grid-cols-12" @submit.prevent="handleAuthorizeStaff">
+        <UFormField label="Staff Google / Work Email *" class="sm:col-span-5">
+          <UInput
+            v-model="inviteForm.email"
+            type="email"
+            icon="i-mdi-email-plus-outline"
+            placeholder="staff@trove.cv"
+            class="w-full"
+          />
+        </UFormField>
+
+        <UFormField label="Assigned Admin Role *" class="sm:col-span-4">
+          <USelect
+            v-model="inviteForm.adminRole"
+            :items="roleOptions"
+            value-key="value"
+            class="w-full"
+          />
+        </UFormField>
+
+        <div class="flex items-end sm:col-span-3">
+          <UButton
+            type="submit"
+            block
+            color="primary"
+            variant="solid"
+            icon="i-mdi-shield-plus-outline"
+            label="Authorize Email"
+            class="rounded-full font-bold"
+            :loading="inviting"
+            :disabled="inviting || !inviteForm.email.trim()"
+          />
+        </div>
+      </form>
+    </div>
+
+    <!-- Pending Allowlist Invites -->
+    <div
+      v-if="teamData.pendingInvites.length > 0"
+      class="space-y-3 rounded-2xl border border-warning/40 bg-warning/5 p-5"
+    >
       <div class="flex items-center justify-between">
         <div>
-          <h3 class="text-base font-bold text-highlighted">Grant or Update Admin Access</h3>
+          <h3 class="text-sm font-bold text-highlighted">
+            Authorized Allowlist — Awaiting First Sign-In ({{ teamData.pendingInvites.length }})
+          </h3>
           <p class="text-xs text-muted">
-            Enter the email of an existing Trove account and select their permission level.
+            These staff emails are pre-approved and will receive their assigned role automatically
+            when they sign in at <strong>/admin/login</strong>.
           </p>
         </div>
+      </div>
+
+      <div class="divide-y divide-default rounded-xl border border-default bg-default">
+        <div
+          v-for="inv in teamData.pendingInvites"
+          :key="inv.email"
+          class="flex flex-wrap items-center justify-between gap-3 p-3.5 text-xs"
+        >
+          <div class="space-y-0.5">
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-highlighted">{{ inv.email }}</span>
+              <UBadge
+                :color="getRoleBadgeColor(inv.admin_role)"
+                variant="subtle"
+                size="xs"
+                class="uppercase"
+              >
+                {{ inv.admin_role.replace('_', ' ') }}
+              </UBadge>
+            </div>
+            <div class="text-[11px] text-muted">
+              Invited {{ new Date(inv.created_at).toLocaleDateString() }}
+            </div>
+          </div>
+
+          <UButton
+            size="xs"
+            color="error"
+            variant="ghost"
+            icon="i-mdi-close-circle-outline"
+            label="Remove Invite"
+            class="rounded-full"
+            :loading="busyEmail === inv.email"
+            @click="handleRevokeAccess(inv.email, true)"
+          />
+        </div>
+      </div>
+    </div>
+
+    <!-- Active Admin Team Members -->
+    <div class="space-y-3 rounded-2xl border border-default bg-default p-5">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-highlighted">
+            Active Admin Staff ({{ teamData.activeAdmins.length }})
+          </h3>
+          <p class="text-xs text-muted">Manage active team roles or revoke access</p>
+        </div>
+
         <UButton
           round
           size="xs"
@@ -166,101 +299,67 @@ async function handleRevokeAdmin(member: TeamMemberRow) {
         />
       </div>
 
-      <form class="grid grid-cols-1 gap-3 sm:grid-cols-12" @submit.prevent="handleAssignRole">
-        <div class="sm:col-span-5">
-          <UInput
-            v-model="inviteEmail"
-            type="email"
-            icon="i-mdi-email-outline"
-            placeholder="teammate@example.com"
-            class="w-full"
-          />
-        </div>
-
-        <div class="sm:col-span-4">
-          <USelect
-            v-model="inviteRole"
-            :items="roleOptions.map(r => ({ label: r.label, value: r.value }))"
-            value-key="value"
-            class="w-full"
-          />
-        </div>
-
-        <div class="sm:col-span-3">
-          <UButton
-            type="submit"
-            block
-            color="primary"
-            variant="solid"
-            icon="i-mdi-shield-plus-outline"
-            label="Save Role"
-            class="rounded-full font-bold"
-            :loading="saving"
-          />
-        </div>
-      </form>
-
-      <div class="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-3">
+      <div class="divide-y divide-default">
         <div
-          v-for="r in roleOptions"
-          :key="r.value"
-          class="rounded-xl border border-default bg-muted/20 p-3 text-xs"
+          v-for="member in teamData.activeAdmins"
+          :key="member.id"
+          class="flex flex-wrap items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0 text-xs"
         >
-          <div class="font-bold text-highlighted">{{ r.label }}</div>
-          <p class="mt-0.5 text-[11px] text-muted">{{ r.description }}</p>
+          <div class="space-y-0.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-sm font-bold text-highlighted">
+                {{ member.full_name || 'Staff Member' }}
+              </span>
+              <UBadge
+                :color="getRoleBadgeColor(member.admin_role)"
+                variant="subtle"
+                size="xs"
+                class="uppercase"
+              >
+                {{ (member.admin_role || 'support_admin').replace('_', ' ') }}
+              </UBadge>
+              <UBadge
+                v-if="String(member.email || '').toLowerCase() === currentUserEmail"
+                color="success"
+                variant="soft"
+                size="xs"
+                label="You"
+              />
+            </div>
+            <div class="text-muted">{{ member.email }}</div>
+          </div>
+
+          <div
+            v-if="String(member.email || '').toLowerCase() !== currentUserEmail"
+            class="flex flex-wrap items-center gap-2"
+          >
+            <USelect
+              :model-value="member.admin_role || 'support_admin'"
+              :items="[
+                { label: 'Support Admin', value: 'support_admin' },
+                { label: 'Operations Admin', value: 'ops_admin' },
+                { label: 'Super Admin', value: 'super_admin' }
+              ]"
+              value-key="value"
+              size="xs"
+              class="w-40"
+              :disabled="busyEmail === member.email"
+              @update:model-value="val => handleRoleChange(member.email, val as AdminRole)"
+            />
+
+            <UButton
+              size="xs"
+              color="error"
+              variant="outline"
+              icon="i-mdi-account-remove-outline"
+              label="Revoke"
+              class="rounded-full"
+              :loading="busyEmail === member.email"
+              @click="handleRevokeAccess(member.email, false)"
+            />
+          </div>
         </div>
       </div>
-    </div>
-
-    <!-- Current Admin Team List -->
-    <div class="space-y-2.5">
-      <article
-        v-for="member in team"
-        :key="member.id"
-        class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-default bg-default p-4"
-      >
-        <div>
-          <div class="flex items-center gap-2">
-            <span class="text-sm font-bold text-highlighted">
-              {{ member.full_name || 'Admin User' }}
-            </span>
-            <UBadge
-              :color="getRoleBadgeColor(member.admin_role)"
-              variant="subtle"
-              size="xs"
-              class="uppercase"
-            >
-              {{ (member.admin_role || 'super_admin').replace('_', ' ') }}
-            </UBadge>
-            <UBadge v-if="member.id === currentUid" color="neutral" variant="soft" size="xs">
-              You
-            </UBadge>
-          </div>
-          <div class="text-xs text-muted">{{ member.email }}</div>
-        </div>
-
-        <div v-if="member.id !== currentUid" class="flex flex-wrap items-center gap-2">
-          <USelect
-            :model-value="(member.admin_role || 'support_admin') as AdminRole"
-            :items="roleOptions.map(r => ({ label: r.label, value: r.value }))"
-            value-key="value"
-            class="w-40"
-            :disabled="busyId === member.id"
-            @update:model-value="val => handleChangeMemberRole(member, val as AdminRole)"
-          />
-
-          <UButton
-            round
-            size="xs"
-            color="error"
-            variant="ghost"
-            icon="i-mdi-account-remove-outline"
-            aria-label="Revoke admin access"
-            :loading="busyId === member.id"
-            @click="handleRevokeAdmin(member)"
-          />
-        </div>
-      </article>
     </div>
   </div>
 </template>
