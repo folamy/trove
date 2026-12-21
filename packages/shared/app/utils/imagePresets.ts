@@ -1,4 +1,4 @@
-import type { ValidatorConfig } from './useImageUpload'
+// import type { ValidatorConfig } from './useImageUpload'
 
 export const PRODUCT_IMAGE_VALIDATOR: ValidatorConfig = {
   minDimensions: { width: 400, height: 400 },

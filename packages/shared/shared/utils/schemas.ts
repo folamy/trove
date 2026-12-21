@@ -1,9 +1,27 @@
 // oxlint-disable unicorn/max-nested-calls
 import { z } from 'zod'
 
+export interface ImageValidatorConfig {
+  minDimensions?: { width: number; height: number }
+  maxDimensions?: { width: number; height: number }
+  maxFileSize?: number
+  acceptedTypes?: string[]
+  maxFilesCount?: number
+  existFilesLength?: number
+}
+
+export type ImageValidateFn = (
+  files: File[],
+  config: ImageValidatorConfig
+) => Promise<{ validFiles: File[]; errors: string[] }>
+
 export function createImageFilesSchema(
-  config: ValidatorConfig,
-  options?: { required?: boolean; existingCount?: () => number }
+  config: ImageValidatorConfig,
+  options?: {
+    required?: boolean
+    existingCount?: () => number
+    validateFn?: ImageValidateFn
+  }
 ) {
   return z.unknown().superRefine(async (val, ctx) => {
     const existing = options?.existingCount?.() ?? 0
@@ -27,16 +45,18 @@ export function createImageFilesSchema(
       return
     }
 
-    const { errors } = await useValidateUploadedImages(files, {
-      ...config,
-      existFilesLength: existing
-    })
-
-    for (const msg of errors) {
-      ctx.addIssue({
-        code: 'custom',
-        message: msg
+    if (options?.validateFn) {
+      const { errors } = await options.validateFn(files, {
+        ...config,
+        existFilesLength: existing
       })
+
+      for (const msg of errors) {
+        ctx.addIssue({
+          code: 'custom',
+          message: msg
+        })
+      }
     }
   })
 }
