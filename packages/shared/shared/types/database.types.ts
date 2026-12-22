@@ -431,6 +431,7 @@ export type Database = {
       }
       job_listings: {
         Row: {
+          amount_paid: number
           application_email: string | null
           application_whatsapp: string | null
           category: string
@@ -441,9 +442,13 @@ export type Database = {
           deadline: string | null
           description: string
           employer_id: string
+          featured_until: string | null
           filled_count: number
+          flw_transaction_id: string | null
+          flw_tx_ref: string | null
           hide_salary: boolean
           id: string
+          is_featured: boolean
           job_track: string
           job_type: string
           openings_count: number
@@ -462,6 +467,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          amount_paid?: number
           application_email?: string | null
           application_whatsapp?: string | null
           category?: string
@@ -472,9 +478,13 @@ export type Database = {
           deadline?: string | null
           description: string
           employer_id: string
+          featured_until?: string | null
           filled_count?: number
+          flw_transaction_id?: string | null
+          flw_tx_ref?: string | null
           hide_salary?: boolean
           id?: string
+          is_featured?: boolean
           job_track?: string
           job_type?: string
           openings_count?: number
@@ -492,6 +502,7 @@ export type Database = {
           work_mode?: string
         }
         Update: {
+          amount_paid?: number
           application_email?: string | null
           application_whatsapp?: string | null
           category?: string
@@ -502,9 +513,13 @@ export type Database = {
           deadline?: string | null
           description?: string
           employer_id?: string
+          featured_until?: string | null
           filled_count?: number
+          flw_transaction_id?: string | null
+          flw_tx_ref?: string | null
           hide_salary?: boolean
           id?: string
+          is_featured?: boolean
           job_track?: string
           job_type?: string
           openings_count?: number
@@ -906,6 +921,10 @@ export type Database = {
         Row: {
           ad_daily_rate_ngn: number
           ad_featured_daily_rate_ngn: number
+          extra_job_post_fee_ngn: number
+          featured_job_boost_fee_ngn: number
+          featured_job_days: number
+          free_active_jobs_limit: number
           id: number
           min_payout_amount: number
           rental_commission_percent: number
@@ -918,6 +937,10 @@ export type Database = {
         Insert: {
           ad_daily_rate_ngn?: number
           ad_featured_daily_rate_ngn?: number
+          extra_job_post_fee_ngn?: number
+          featured_job_boost_fee_ngn?: number
+          featured_job_days?: number
+          free_active_jobs_limit?: number
           id?: number
           min_payout_amount?: number
           rental_commission_percent?: number
@@ -929,6 +952,10 @@ export type Database = {
         Update: {
           ad_daily_rate_ngn?: number
           ad_featured_daily_rate_ngn?: number
+          extra_job_post_fee_ngn?: number
+          featured_job_boost_fee_ngn?: number
+          featured_job_days?: number
+          free_active_jobs_limit?: number
           id?: number
           min_payout_amount?: number
           rental_commission_percent?: number

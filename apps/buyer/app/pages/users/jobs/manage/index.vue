@@ -6,6 +6,11 @@ definePageMeta({
   layout: 'account'
 })
 
+const { pay, closeModal } = useFlutterwave()
+const { profile, userEmail } = storeToRefs(useUserStore())
+const formatPrice = (price: number) => usePriceFormatter(price)
+
+const boostingJobId = ref<string | null>(null)
 const { pageTitle, setPageTitle } = usePageTitle()
 const supabase = useSupabaseClient<Database>()
 const user = useSupabaseUser()
@@ -60,6 +65,35 @@ const {
   }
 )
 
+// Fetch current Featured Job Boost fee from platform_settings
+const { data: jobPricing } = await useAsyncData(
+  'employer-hub-job-pricing',
+  async () => {
+    const { data } = await supabase
+      .from('platform_settings')
+      .select('free_active_jobs_limit, featured_job_boost_fee_ngn')
+      .eq('id', 1)
+      .maybeSingle()
+
+    return {
+      freeLimit: Number(data?.free_active_jobs_limit ?? 1),
+      boostFee: Number(data?.featured_job_boost_fee_ngn ?? 4000)
+    }
+  },
+  {
+    default: () => ({ freeLimit: 1, boostFee: 4000 })
+  }
+)
+
+function isCurrentlyFeatured(job: {
+  is_featured?: boolean | null
+  featured_until?: string | null
+}) {
+  return Boolean(
+    job.is_featured && job.featured_until && new Date(job.featured_until).getTime() > Date.now()
+  )
+}
+
 const jobFilterOptions = computed(() => [
   { label: 'All Job Postings', value: 'all' },
   ...employerData.value.listings.map(j => ({ label: j.title, value: j.id }))
@@ -79,6 +113,75 @@ const kpis = computed(() => ({
   newApplicants: employerData.value.applications.filter(a => a.status === 'applied').length,
   interviews: employerData.value.applications.filter(a => a.status === 'interview').length
 }))
+
+async function handleBoostJob(job: { id: string; title: string; company_name?: string | null }) {
+  if (!uid.value) {
+    return
+  }
+
+  const email = profile.value?.email || userEmail.value
+  if (!email) {
+    notify({ message: 'Missing account email for payment receipt', type: 'negative' })
+    return
+  }
+
+  boostingJobId.value = job.id
+  const txRef = `BOOST-${job.id.slice(0, 8)}-${Date.now()}`
+
+  try {
+    await pay({
+      tx_ref: txRef,
+      amount: jobPricing.value.boostFee,
+      currency: 'NGN',
+      customerEmail: email,
+      customerPhone: profile.value?.phone_number || '',
+      customerName: job.company_name || profile.value?.full_name || 'Trove Employer',
+      meta: {
+        purpose: 'job_boost',
+        job_id: job.id,
+        employer_id: uid.value,
+        title: 'Featured Job Boost (14 Days)',
+        description: `Boost "${job.title}" to top of /jobs`
+      },
+      onSuccess: async response => {
+        try {
+          await $fetch('/api/jobs/verify-payment', {
+            method: 'POST',
+            body: {
+              action: 'boost',
+              jobId: job.id,
+              transactionId: String(response.transaction_id),
+              txRef
+            }
+          })
+
+          closeModal()
+          notify({
+            message: `"${job.title}" is now Featured at the top of search for 14 days!`,
+            type: 'positive'
+          })
+          await refresh() // Replace with your useAsyncData refresh function name if different
+        } catch (error) {
+          notify({
+            message: error instanceof Error ? error.message : 'Could not verify boost payment',
+            type: 'negative'
+          })
+        } finally {
+          boostingJobId.value = null
+        }
+      },
+      onClose: () => {
+        boostingJobId.value = null
+      }
+    })
+  } catch (error) {
+    boostingJobId.value = null
+    notify({
+      message: error instanceof Error ? error.message : 'Could not launch payment',
+      type: 'negative'
+    })
+  }
+}
 
 async function handleDownloadCv(app: (typeof employerData.value.applications)[number]) {
   if (!app.cv_url) {
@@ -159,6 +262,14 @@ async function handleApplicationStatusChange(appId: string, nextStatus: string) 
 }
 
 async function handleJobStatusChange(jobId: string, nextStatus: 'open' | 'paused' | 'closed') {
+  if (nextStatus === 'open' && kpis.value.openJobs >= jobPricing.value.freeLimit) {
+    notify({
+      message: `You already have ${kpis.value.openJobs} active open job(s). Close an active job first or post a new listing.`,
+      type: 'warning'
+    })
+    return
+  }
+
   updatingJobId.value = jobId
   try {
     const { error } = await supabase
@@ -576,6 +687,15 @@ watchEffect(() => {
                 icon="i-mdi-account-group-outline"
                 :label="`${job.filled_count ?? 0} /  ${job.openings_count ?? 1}`"
               />
+              <UBadge
+                v-if="isCurrentlyFeatured(job)"
+                color="warning"
+                variant="subtle"
+                size="xs"
+                icon="i-mdi-star-circle"
+              >
+                Featured until {{ new Date(job.featured_until!).toLocaleDateString() }}
+              </UBadge>
             </div>
             <div class="text-xs text-muted">
               {{ job.company_name }} • {{ [job.city, job.state].filter(Boolean).join(', ') }} •
@@ -583,10 +703,10 @@ watchEffect(() => {
             </div>
           </div>
 
-          <div class="flex flex-wrap items-center gap-2">
+          <div class="flex flex-wrap items-center sm:justify-end gap-2">
             <UButton
               v-if="job.status === 'open'"
-              size="xs"
+              size="sm"
               color="warning"
               variant="outline"
               label="Pause"
@@ -596,7 +716,7 @@ watchEffect(() => {
             />
             <UButton
               v-else-if="job.status === 'paused'"
-              size="xs"
+              size="sm"
               color="success"
               variant="outline"
               label="Reopen"
@@ -606,7 +726,7 @@ watchEffect(() => {
             />
             <UButton
               v-if="job.status !== 'closed'"
-              size="xs"
+              size="sm"
               color="neutral"
               variant="outline"
               label="Close Role"
@@ -623,7 +743,17 @@ watchEffect(() => {
               :to="`/users/jobs/manage/${job.id}`"
               class="rounded-full"
             />
-
+            <UButton
+              v-if="job.status === 'open' && !isCurrentlyFeatured(job)"
+              size="sm"
+              color="warning"
+              variant="soft"
+              icon="i-mdi-rocket-launch-outline"
+              :label="`Boost (${formatPrice(jobPricing.boostFee)})`"
+              class="rounded-full font-bold"
+              :loading="boostingJobId === job.id"
+              @click="handleBoostJob(job)"
+            />
             <UButton
               round
               size="xs"

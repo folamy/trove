@@ -23,6 +23,11 @@ const saving = ref(false)
 const logoInputRef = ref<HTMLInputElement | null>(null)
 const existingLogoUrl = ref<string | null>(null)
 
+const { pay, closeModal } = useFlutterwave()
+const { profile, userEmail } = storeToRefs(useUserStore())
+const formatPrice = (price: number) => usePriceFormatter(price)
+const boosting = ref(false)
+
 const LOGO_VALIDATOR: ValidatorConfig = {
   minDimensions: { width: 150, height: 150 },
   maxDimensions: { width: 6000, height: 6000 },
@@ -32,7 +37,11 @@ const LOGO_VALIDATOR: ValidatorConfig = {
   existFilesLength: 0
 }
 
-const { data: job, status: loadStatus } = await useAsyncData(
+const {
+  data: job,
+  status: loadStatus,
+  refresh: refreshJob
+} = await useAsyncData(
   () => `edit-job-${jobId.value}-${uid.value ?? 'guest'}`,
   async () => {
     if (!jobId.value || !uid.value) {
@@ -52,6 +61,56 @@ const { data: job, status: loadStatus } = await useAsyncData(
   },
   { watch: [jobId, uid] }
 )
+
+const { data: boostPricing, refresh: refreshPricing } = await useAsyncData(
+  () => `edit-job-pricing-${uid.value ?? 'anon'}`,
+  async () => {
+    const [settingsRes, countRes] = await Promise.all([
+      supabase
+        .from('platform_settings')
+        .select('free_active_jobs_limit, extra_job_post_fee_ngn, featured_job_boost_fee_ngn')
+        .eq('id', 1)
+        .maybeSingle(),
+      uid.value
+        ? supabase
+            .from('job_listings')
+            .select('*', { count: 'exact', head: true })
+            .eq('employer_id', uid.value)
+            .eq('status', 'open')
+        : Promise.resolve({ count: 0 })
+    ])
+
+    return {
+      freeLimit: Number(settingsRes.data?.free_active_jobs_limit ?? 1),
+      extraJobFee: Number(settingsRes.data?.extra_job_post_fee_ngn ?? 2500),
+      featuredBoostFee: Number(settingsRes.data?.featured_job_boost_fee_ngn ?? 4000),
+      openCount: countRes.count ?? 0
+    }
+  },
+  {
+    default: () => ({ freeLimit: 1, extraJobFee: 2500, featuredBoostFee: 4000, openCount: 0 }),
+    watch: [uid]
+  }
+)
+
+const isCurrentlyFeatured = computed(() =>
+  Boolean(
+    job.value?.is_featured &&
+    job.value?.featured_until &&
+    new Date(job.value.featured_until).getTime() > Date.now()
+  )
+)
+
+const isReopeningOverLimit = computed(() => {
+  if (!job.value) {
+    return false
+  }
+  const wasClosedOrPaused = job.value.status !== 'open'
+  const wantsOpen = form.status === 'open'
+  return (
+    wasClosedOrPaused && wantsOpen && boostPricing.value.openCount >= boostPricing.value.freeLimit
+  )
+})
 
 const isHydrating = ref(true)
 
@@ -175,7 +234,13 @@ async function handleSave() {
   if (!uid.value || !job.value) {
     return
   }
-
+  if (isReopeningOverLimit.value) {
+    notify({
+      message: `You already have ${boostPricing.value.openCount} active open job(s). Close an active job first or post a new listing.`,
+      type: 'warning'
+    })
+    return
+  }
   saving.value = true
   try {
     let nextLogoUrl = existingLogoUrl.value
@@ -239,6 +304,75 @@ async function handleSave() {
     notify({ message: msg, type: 'negative' })
   } finally {
     saving.value = false
+  }
+}
+
+async function handleBoostThisJob() {
+  if (!uid.value || !job.value) {
+    return
+  }
+
+  const email = profile.value?.email || userEmail.value
+  if (!email) {
+    notify({ message: 'Missing account email for payment receipt', type: 'negative' })
+    return
+  }
+
+  boosting.value = true
+  const txRef = `BOOST-${job.value.id.slice(0, 8)}-${Date.now()}`
+
+  try {
+    await pay({
+      tx_ref: txRef,
+      amount: boostPricing.value.featuredBoostFee,
+      currency: 'NGN',
+      customerEmail: email,
+      customerPhone: profile.value?.phone_number || form.application_whatsapp || '',
+      customerName: form.company_name.trim() || profile.value?.full_name || 'Trove Employer',
+      meta: {
+        purpose: 'job_boost',
+        job_id: job.value.id,
+        employer_id: uid.value,
+        title: 'Featured Job Boost (14 Days)',
+        description: `Boost "${job.value.title}" to top of /jobs`
+      },
+      onSuccess: async response => {
+        try {
+          await $fetch('/api/jobs/verify-payment', {
+            method: 'POST',
+            body: {
+              action: 'boost',
+              jobId: job.value!.id,
+              transactionId: String(response.transaction_id),
+              txRef
+            }
+          })
+
+          closeModal()
+          notify({
+            message: `"${job.value!.title}" is now Featured at the top of search for 14 days!`,
+            type: 'positive'
+          })
+          await Promise.all([refreshJob(), refreshPricing()])
+        } catch (error) {
+          notify({
+            message: error instanceof Error ? error.message : 'Could not verify boost payment',
+            type: 'negative'
+          })
+        } finally {
+          boosting.value = false
+        }
+      },
+      onClose: () => {
+        boosting.value = false
+      }
+    })
+  } catch (error) {
+    boosting.value = false
+    notify({
+      message: error instanceof Error ? error.message : 'Could not launch payment',
+      type: 'negative'
+    })
   }
 }
 
@@ -381,7 +515,7 @@ watchEffect(() => {
             </div>
 
             <div
-              class="flex items-center justify-between rounded-xl border border-default bg-muted/20 px-3.5 py-2.5"
+              class="flex items-center justify-between rounded-xl border border-default bg-muted/20 px-3.5 py-3.5"
             >
               <div>
                 <div class="text-xs font-bold text-highlighted">Require PDF / DOCX Resume (CV)</div>
@@ -445,7 +579,7 @@ watchEffect(() => {
             </div>
 
             <UFormField label="Role Description *" name="description">
-              <UTextarea v-model="form.description" :rows="6" class="w-full" />
+              <UTextarea v-model="form.description" :rows="11" class="w-full" />
             </UFormField>
 
             <UFormField
@@ -469,6 +603,46 @@ watchEffect(() => {
                 class="w-full"
               />
             </UFormField>
+          </div>
+          <!-- Featured Promotion Card -->
+          <div class="space-y-3 rounded-2xl border border-default bg-default p-5">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-base font-bold text-highlighted">Featured Promotion</h2>
+              <UBadge
+                :color="isCurrentlyFeatured ? 'warning' : 'neutral'"
+                variant="subtle"
+                size="xs"
+              >
+                {{ isCurrentlyFeatured ? 'Active Boost' : 'Standard' }}
+              </UBadge>
+            </div>
+
+            <p v-if="isCurrentlyFeatured" class="text-xs text-muted">
+              Pinned at the top of search until
+              <strong class="text-highlighted">
+                {{ new Date(job.featured_until!).toLocaleDateString() }} </strong
+              >.
+            </p>
+            <template v-else>
+              <p class="text-xs text-muted">
+                Pin this job above standard listings for 14 days with a Featured badge.
+              </p>
+              <UButton
+                type="button"
+                block
+                color="warning"
+                variant="soft"
+                icon="i-mdi-rocket-launch-outline"
+                :label="`Boost to Featured (${formatPrice(boostPricing.featuredBoostFee)})`"
+                class="rounded-full font-bold"
+                :loading="boosting"
+                :disabled="form.status !== 'open'"
+                @click="handleBoostThisJob"
+              />
+              <p v-if="form.status !== 'open'" class="text-[11px] text-muted">
+                Set listing status to <strong>Open</strong> to boost.
+              </p>
+            </template>
           </div>
 
           <div class="space-y-4 rounded-2xl border border-default bg-default p-5">

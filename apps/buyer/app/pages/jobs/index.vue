@@ -94,6 +94,7 @@ const {
       query = query.eq('job_track', selectedTrack.value)
     }
     const { data, count, error } = await query
+      .order('is_featured', { ascending: false })
       .order('created_at', { ascending: false })
       .range(from, to)
 
@@ -102,8 +103,17 @@ const {
       return { jobs: [], totalCount: 0 }
     }
 
+    const sortedJobs = [...(data ?? [])].sort((a, b) => {
+      const aFeatured = isActivelyFeatured(a) ? 1 : 0
+      const bFeatured = isActivelyFeatured(b) ? 1 : 0
+      if (aFeatured !== bFeatured) {
+        return bFeatured - aFeatured
+      }
+      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    })
+
     return {
-      jobs: data ?? [],
+      jobs: sortedJobs,
       totalCount: count ?? 0
     }
   },
@@ -135,6 +145,15 @@ watch(selectedTrack, () => {
   selectedCategory.value = 'all'
   page.value = 1
 })
+
+function isActivelyFeatured(job: {
+  is_featured?: boolean | null
+  featured_until?: string | null
+}): boolean {
+  return Boolean(
+    job.is_featured && job.featured_until && new Date(job.featured_until).getTime() > Date.now()
+  )
+}
 
 function resetFilters() {
   search.value = ''
@@ -349,6 +368,11 @@ useSeoMeta({
         :key="job.id"
         :to="`/jobs/${job.slug}`"
         class="group flex flex-col justify-between rounded-2xl border border-default bg-default p-5 transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
+        :class="
+          isActivelyFeatured(job)
+            ? 'border-warning/60 bg-warning/5 hover:border-warning'
+            : 'border-default bg-default hover:border-primary/40'
+        "
       >
         <div class="space-y-3">
           <div class="flex items-start justify-between gap-3">
@@ -399,6 +423,15 @@ useSeoMeta({
                 icon="i-mdi-check-circle"
                 label="Applied"
               />
+              <UBadge
+                v-if="isActivelyFeatured(job)"
+                color="warning"
+                variant="solid"
+                size="xs"
+                icon="i-mdi-star-circle"
+                label="Featured"
+              />
+
               <UButton
                 round
                 size="xs"

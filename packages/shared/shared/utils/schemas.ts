@@ -299,7 +299,8 @@ export const jobPostingSchema = z
       .min(3, 'Job title must be at least 3 characters')
       .max(120, 'Job title is too long'),
     job_track: z.enum(['corporate', 'blue_collar']),
-    require_cv: z.boolean(),
+    require_cv: z.boolean().default(false),
+    is_featured: z.boolean().default(false),
     category: z.string().min(1, 'Please select a category or trade'),
     job_type: z.string().min(1, 'Please select an employment type'),
     work_mode: z.string().min(1, 'Please select a work mode'),

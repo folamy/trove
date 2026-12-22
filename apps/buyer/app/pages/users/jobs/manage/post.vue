@@ -11,6 +11,8 @@ definePageMeta({
   layout: 'account'
 })
 
+const { pay, closeModal } = useFlutterwave()
+const formatPrice = (price: number) => usePriceFormatter(price)
 const { pageTitle, setPageTitle } = usePageTitle()
 const supabase = useSupabaseClient<Database>()
 const user = useSupabaseUser()
@@ -20,6 +22,42 @@ const { data: states, status: statesStatus } = await useGetNgState()
 const uid = computed(() => user.value?.sub ?? user.value?.id ?? null)
 const saving = ref(false)
 const logoInputRef = ref<HTMLInputElement | null>(null)
+
+const { data: jobPricing } = await useAsyncData(
+  () => `job-post-pricing-${uid.value ?? 'anon'}`,
+  async () => {
+    const [settingsRes, countRes] = await Promise.all([
+      supabase
+        .from('platform_settings')
+        .select('free_active_jobs_limit, extra_job_post_fee_ngn, featured_job_boost_fee_ngn')
+        .eq('id', 1)
+        .maybeSingle(),
+      uid.value
+        ? supabase
+            .from('job_listings')
+            .select('*', { count: 'exact', head: true })
+            .eq('employer_id', uid.value)
+            .eq('status', 'open')
+        : Promise.resolve({ count: 0 })
+    ])
+
+    return {
+      freeLimit: Number(settingsRes.data?.free_active_jobs_limit ?? 1),
+      extraJobFee: Number(settingsRes.data?.extra_job_post_fee_ngn ?? 2500),
+      featuredBoostFee: Number(settingsRes.data?.featured_job_boost_fee_ngn ?? 4000),
+      openCount: countRes.count ?? 0
+    }
+  },
+  {
+    default: () => ({
+      freeLimit: 1,
+      extraJobFee: 2500,
+      featuredBoostFee: 4000,
+      openCount: 0
+    }),
+    watch: [uid]
+  }
+)
 
 const form = reactive({
   company_name: '',
@@ -41,7 +79,8 @@ const form = reactive({
   application_whatsapp: '',
   openings_count: 1,
   published: true,
-  pendingLogoFile: null as File | null
+  pendingLogoFile: null as File | null,
+  is_featured: false
 })
 
 const logoPreview = computed(() =>
@@ -51,6 +90,15 @@ const logoPreview = computed(() =>
 const activeCategoryOptions = computed<{ label: string; value: JobCategory }[]>(() =>
   form.job_track === 'blue_collar' ? [...BLUE_COLLAR_CATEGORIES] : [...JOB_CATEGORIES]
 )
+
+const requiresExtraSlotFee = computed(
+  () => jobPricing.value.openCount >= jobPricing.value.freeLimit
+)
+const extraSlotCharge = computed(() =>
+  requiresExtraSlotFee.value ? jobPricing.value.extraJobFee : 0
+)
+const featuredCharge = computed(() => (form.is_featured ? jobPricing.value.featuredBoostFee : 0))
+const totalPostCost = computed(() => extraSlotCharge.value + featuredCharge.value)
 
 watch(
   () => form.job_track,
@@ -150,7 +198,7 @@ async function handleSubmit() {
       .map(line => line.replace(/^[-•*]\s*/, '').trim())
       .filter(Boolean)
 
-    const { error } = await supabase.from('job_listings').insert({
+    const jobPayload: Database['public']['Tables']['job_listings']['Insert'] = {
       employer_id: uid.value,
       company_name: form.company_name.trim(),
       company_logo_url: companyLogoUrl,
@@ -171,26 +219,82 @@ async function handleSubmit() {
       requirements,
       application_email: form.application_email.trim() || null,
       application_whatsapp: form.application_whatsapp.trim() || null,
-      // oxlint-disable-next-line unicorn/max-nested-calls
       openings_count: Math.max(1, Math.floor(Number(form.openings_count) || 1)),
       published: form.published,
       status: 'open'
-    })
-
-    if (error) {
-      throw error
     }
 
-    notify({
-      message: 'Job listing published!',
-      type: 'positive'
+    // 1. FREE QUOTA PATH
+    if (totalPostCost.value <= 0) {
+      const { error } = await supabase.from('job_listings').insert(jobPayload)
+      if (error) {
+        throw error
+      }
+
+      notify({ message: 'Job listing published!', type: 'positive' })
+      await navigateTo('/users/jobs/manage', { replace: true })
+      return
+    }
+
+    // 2. PAID SLOT / FEATURED BOOST PATH
+    const email = profile.value?.email || userEmail.value
+    if (!email) {
+      throw new Error('Missing account email for payment receipt')
+    }
+
+    const txRef = `JOB-${uid.value.slice(0, 8)}-${Date.now()}`
+
+    await pay({
+      tx_ref: txRef,
+      amount: totalPostCost.value,
+      currency: 'NGN',
+      customerEmail: email,
+      customerPhone: profile.value?.phone_number || form.application_whatsapp || '',
+      customerName: form.company_name.trim() || profile.value?.full_name || 'Trove Employer',
+      meta: {
+        purpose: 'job_listing',
+        employer_id: uid.value,
+        title: form.is_featured ? 'Featured Job Listing (14 Days)' : 'Extra Job Listing Slot',
+        description: `${form.title.trim()} — ${form.company_name.trim()}`
+      },
+      onSuccess: async response => {
+        try {
+          await $fetch('/api/jobs/verify-payment', {
+            method: 'POST',
+            body: {
+              action: 'publish',
+              transactionId: String(response.transaction_id),
+              txRef,
+              isFeatured: form.is_featured,
+              jobPayload
+            }
+          })
+
+          closeModal()
+          notify({
+            message: form.is_featured
+              ? 'Payment confirmed! Your Featured job opening is now LIVE.'
+              : 'Payment confirmed! Your job opening is now LIVE.',
+            type: 'positive'
+          })
+          await navigateTo('/users/jobs/manage', { replace: true })
+        } catch (error) {
+          notify({
+            message: error instanceof Error ? error.message : 'Could not verify job payment',
+            type: 'negative'
+          })
+        } finally {
+          saving.value = false
+        }
+      },
+      onClose: () => {
+        saving.value = false
+      }
     })
-    await navigateTo('/users/jobs/manage', { replace: true })
   } catch (error) {
+    saving.value = false
     const msg = error instanceof Error ? error.message : 'Could not publish job listing'
     notify({ message: msg, type: 'negative' })
-  } finally {
-    saving.value = false
   }
 }
 
@@ -225,7 +329,11 @@ watchEffect(() => {
           color="primary"
           variant="solid"
           icon="i-mdi-rocket-launch-outline"
-          label="Publish Job Opening"
+          :label="
+            totalPostCost > 0
+              ? `Pay ${formatPrice(totalPostCost)} & Publish`
+              : 'Publish Job Opening'
+          "
           class="rounded-full font-bold"
           :loading="saving"
           :disabled="saving"
@@ -381,7 +489,7 @@ watchEffect(() => {
             <UFormField label="Role Description *" name="description">
               <UTextarea
                 v-model="form.description"
-                :rows="5"
+                :rows="11"
                 placeholder="Describe day-to-day responsibilities, working hours, and site/team environment..."
                 class="w-full"
               />
@@ -491,6 +599,62 @@ watchEffect(() => {
                 />
               </UFormField>
             </ClientOnly>
+          </div>
+          <!-- Listing Tier & Featured Boost Card -->
+          <div class="space-y-4 rounded-2xl border border-default bg-default p-5">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-base font-bold text-highlighted">Listing Visibility</h2>
+              <UBadge
+                :color="requiresExtraSlotFee ? 'warning' : 'success'"
+                variant="subtle"
+                size="xs"
+              >
+                {{
+                  requiresExtraSlotFee
+                    ? `Extra Slot (${formatPrice(jobPricing.extraJobFee)})`
+                    : `${jobPricing.openCount}/${jobPricing.freeLimit} Free Slot`
+                }}
+              </UBadge>
+            </div>
+
+            <div
+              class="flex items-start justify-between gap-3 rounded-xl border border-warning/40 bg-warning/10 p-3.5"
+            >
+              <div class="space-y-0.5">
+                <div class="flex items-center gap-1.5 text-xs font-bold text-highlighted">
+                  <UIcon name="i-mdi-star-circle" class="size-4 text-warning" />
+                  <span>Feature at Top of Search (14 Days)</span>
+                </div>
+                <p class="text-[11px] text-muted">
+                  Pinned above standard jobs with a Featured badge (+{{
+                    formatPrice(jobPricing.featuredBoostFee)
+                  }})
+                </p>
+              </div>
+              <USwitch v-model="form.is_featured" color="warning" />
+            </div>
+
+            <div class="space-y-1.5 rounded-xl border border-default bg-muted/20 p-3 text-xs">
+              <div class="flex justify-between text-muted">
+                <span>Standard Job Slot</span>
+                <span class="font-semibold text-highlighted">
+                  {{ extraSlotCharge > 0 ? formatPrice(extraSlotCharge) : 'Free' }}
+                </span>
+              </div>
+              <div v-if="form.is_featured" class="flex justify-between text-muted">
+                <span>14-Day Featured Boost</span>
+                <span class="font-semibold text-highlighted">
+                  {{ formatPrice(featuredCharge) }}
+                </span>
+              </div>
+              <USeparator />
+              <div class="flex justify-between text-sm font-extrabold text-highlighted">
+                <span>Total Due</span>
+                <span :class="totalPostCost > 0 ? 'text-primary' : 'text-success'">
+                  {{ totalPostCost > 0 ? formatPrice(totalPostCost) : 'Free' }}
+                </span>
+              </div>
+            </div>
           </div>
         </div>
       </div>

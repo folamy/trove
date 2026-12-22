@@ -6,6 +6,9 @@ interface PlatformSettingsRow {
   verification_fee_ngn: number
   ad_daily_rate_ngn: number
   ad_featured_daily_rate_ngn: number
+  free_active_jobs_limit: number
+  extra_job_post_fee_ngn: number
+  featured_job_boost_fee_ngn: number
   updated_at?: string
 }
 
@@ -43,7 +46,10 @@ const form = reactive({
   min_payout_amount: 1000,
   verification_fee_ngn: 5000,
   ad_daily_rate_ngn: 1500,
-  ad_featured_daily_rate_ngn: 3500
+  ad_featured_daily_rate_ngn: 3500,
+  free_active_jobs_limit: 1,
+  extra_job_post_fee_ngn: 2500,
+  featured_job_boost_fee_ngn: 4000
 })
 
 watch(
@@ -58,6 +64,9 @@ watch(
     form.verification_fee_ngn = Number(s.verification_fee_ngn ?? 5000)
     form.ad_daily_rate_ngn = Number(s.ad_daily_rate_ngn ?? 1500)
     form.ad_featured_daily_rate_ngn = Number(s.ad_featured_daily_rate_ngn ?? 3500)
+    form.free_active_jobs_limit = Number(s.free_active_jobs_limit ?? 1)
+    form.extra_job_post_fee_ngn = Number(s.extra_job_post_fee_ngn ?? 2500)
+    form.featured_job_boost_fee_ngn = Number(s.featured_job_boost_fee_ngn ?? 4000)
   },
   { immediate: true }
 )
@@ -93,7 +102,8 @@ async function handleSaveSettings() {
         <div>
           <h3 class="text-base font-bold text-highlighted">Platform Commission & Pricing Rules</h3>
           <p class="text-xs text-muted">
-            Live rates used across seller payouts, verification badge checkout, and sponsored ads
+            Live rates used across seller payouts, verification badge checkout, sponsored ads, and
+            employer job postings
           </p>
         </div>
         <div class="flex items-center gap-2">
@@ -177,6 +187,40 @@ async function handleSaveSettings() {
           <UFormField label="Homepage Featured Ad / Day (₦)">
             <UInput
               v-model.number="form.ad_featured_daily_rate_ngn"
+              type="number"
+              min="0"
+              step="100"
+              :disabled="!isSuperAdmin"
+              class="w-full"
+            />
+          </UFormField>
+
+          <UFormField label="Free Active Jobs Quota / Employer">
+            <UInput
+              v-model.number="form.free_active_jobs_limit"
+              type="number"
+              min="0"
+              max="50"
+              step="1"
+              :disabled="!isSuperAdmin"
+              class="w-full"
+            />
+          </UFormField>
+
+          <UFormField label="Extra Job Slot Fee (₦)">
+            <UInput
+              v-model.number="form.extra_job_post_fee_ngn"
+              type="number"
+              min="0"
+              step="100"
+              :disabled="!isSuperAdmin"
+              class="w-full"
+            />
+          </UFormField>
+
+          <UFormField label="Featured Job Boost — 14 Days (₦)">
+            <UInput
+              v-model.number="form.featured_job_boost_fee_ngn"
               type="number"
               min="0"
               step="100"
