@@ -222,6 +222,7 @@ async function handleSignOut() {
               </div>
 
               <div class="flex items-center gap-2">
+                <NotificationsBell portal="seller" />
                 <UButton
                   v-if="buyerUrl"
                   size="xs"
