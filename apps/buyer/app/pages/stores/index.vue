@@ -6,7 +6,7 @@ const { data: states } = await useGetNgState()
 
 const search = ref('')
 const debouncedSearch = ref('')
-const selectedIsland = ref<string | undefined>(undefined)
+const selectedState = ref<string | undefined>(undefined)
 const verifiedOnly = ref(false)
 const page = ref(1)
 const pageSize = 12
@@ -27,7 +27,7 @@ watch(search, val => {
   }, 350)
 })
 
-watch([selectedIsland, verifiedOnly], () => {
+watch([selectedState, verifiedOnly], () => {
   page.value = 1
 })
 
@@ -38,7 +38,7 @@ const { data: storesData, status } = await useAsyncData<{
   totalCount: number
 }>(
   () =>
-    `public-stores-directory-${page.value}-${selectedIsland.value ?? 'all'}-${verifiedOnly.value}-${debouncedSearch.value}`,
+    `public-stores-directory-${page.value}-${selectedState.value ?? 'all'}-${verifiedOnly.value}-${debouncedSearch.value}`,
   async () => {
     const from = (page.value - 1) * pageSize
     const to = from + pageSize - 1
@@ -51,8 +51,8 @@ const { data: storesData, status } = await useAsyncData<{
       )
     }
 
-    if (selectedIsland.value) {
-      query = query.eq('state', selectedIsland.value)
+    if (selectedState.value) {
+      query = query.eq('state', selectedState.value)
     }
 
     if (verifiedOnly.value) {
@@ -76,14 +76,14 @@ const { data: storesData, status } = await useAsyncData<{
   },
   {
     default: () => ({ stores: [], totalCount: 0 }),
-    watch: [page, selectedIsland, verifiedOnly, debouncedSearch]
+    watch: [page, selectedState, verifiedOnly, debouncedSearch]
   }
 )
 
 function resetFilters() {
   search.value = ''
   debouncedSearch.value = ''
-  selectedIsland.value = undefined
+  selectedState.value = undefined
   verifiedOnly.value = false
   page.value = 1
 }
@@ -114,7 +114,7 @@ useSeoMeta({
       />
     </div>
 
-    <!-- Search & Island Filter Toolbar -->
+    <!-- Search & State Filter Toolbar -->
     <div class="rounded-2xl border border-default bg-default p-3.5 sm:p-4">
       <div class="grid grid-cols-1 items-center gap-3 sm:grid-cols-12">
         <div class="sm:col-span-5">
@@ -128,21 +128,21 @@ useSeoMeta({
 
         <div class="flex items-center gap-1.5 sm:col-span-4">
           <USelect
-            v-model="selectedIsland"
+            v-model="selectedState"
             :items="stateItems"
             icon="i-mdi-island"
-            placeholder="Filter by Island"
+            placeholder="Filter by State"
             class="flex-1"
           />
           <UButton
-            v-if="selectedIsland"
+            v-if="selectedState"
             round
             size="xs"
             color="neutral"
             variant="ghost"
             icon="i-mdi-close"
-            aria-label="Clear island filter"
-            @click="selectedIsland = undefined"
+            aria-label="Clear state filter"
+            @click="selectedState = undefined"
           />
         </div>
 
@@ -165,7 +165,7 @@ useSeoMeta({
       <UIcon name="i-mdi-store-search-outline" class="size-12 text-dimmed" />
       <h3 class="text-base font-bold text-highlighted">No stores match your filters</h3>
       <p class="text-xs text-muted">
-        Try searching a different store name or clearing your island filter.
+        Try searching a different store name or clearing your state filter.
       </p>
       <UButton
         color="primary"

@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { serverSupabaseServiceRole } from '#supabase/server'
 
 export default defineEventHandler(async event => {
+  await enforceRateLimit(event, { scope: 'admin-forgot-pwd', maxHits: 3, windowSeconds: 600 })
   const parsed = await readValidatedBody(event, body => adminForgotPasswordSchema.safeParse(body))
   if (!parsed.success) {
     throw createError({

@@ -9,6 +9,11 @@ interface PlatformSettingsRow {
   free_active_jobs_limit: number
   extra_job_post_fee_ngn: number
   featured_job_boost_fee_ngn: number
+  delivery_same_city_ngn: number
+  delivery_same_state_ngn: number
+  delivery_interstate_ngn: number
+  delivery_express_surcharge_ngn: number
+  free_delivery_threshold_ngn: number
   updated_at?: string
 }
 
@@ -49,7 +54,12 @@ const form = reactive({
   ad_featured_daily_rate_ngn: 3500,
   free_active_jobs_limit: 1,
   extra_job_post_fee_ngn: 2500,
-  featured_job_boost_fee_ngn: 4000
+  featured_job_boost_fee_ngn: 4000,
+  delivery_same_city_ngn: 1500,
+  delivery_same_state_ngn: 2500,
+  delivery_interstate_ngn: 4000,
+  delivery_express_surcharge_ngn: 2000,
+  free_delivery_threshold_ngn: 0
 })
 
 watch(
@@ -67,6 +77,11 @@ watch(
     form.free_active_jobs_limit = Number(s.free_active_jobs_limit ?? 1)
     form.extra_job_post_fee_ngn = Number(s.extra_job_post_fee_ngn ?? 2500)
     form.featured_job_boost_fee_ngn = Number(s.featured_job_boost_fee_ngn ?? 4000)
+    form.delivery_same_city_ngn = Number(s.delivery_same_city_ngn ?? 1500)
+    form.delivery_same_state_ngn = Number(s.delivery_same_state_ngn ?? 2500)
+    form.delivery_interstate_ngn = Number(s.delivery_interstate_ngn ?? 4000)
+    form.delivery_express_surcharge_ngn = Number(s.delivery_express_surcharge_ngn ?? 2000)
+    form.free_delivery_threshold_ngn = Number(s.free_delivery_threshold_ngn ?? 0)
   },
   { immediate: true }
 )
@@ -81,7 +96,10 @@ async function handleSaveSettings() {
       method: 'PUT',
       body: { ...form }
     })
-    notify({ message: 'Platform pricing & commission settings saved!', type: 'positive' })
+    notify({
+      message: 'Platform pricing, logistics & commission settings saved!',
+      type: 'positive'
+    })
     await refresh()
   } catch (error) {
     notify({
@@ -93,7 +111,6 @@ async function handleSaveSettings() {
   }
 }
 </script>
-
 <template>
   <div class="space-y-6">
     <!-- Pricing & Commission Configuration -->
@@ -102,8 +119,8 @@ async function handleSaveSettings() {
         <div>
           <h3 class="text-base font-bold text-highlighted">Platform Commission & Pricing Rules</h3>
           <p class="text-xs text-muted">
-            Live rates used across seller payouts, verification badge checkout, sponsored ads, and
-            employer job postings
+            Live rates used across seller payouts, verification badge checkout, sponsored ads,
+            employer jobs, and Trove Logistics
           </p>
         </div>
         <div class="flex items-center gap-2">
@@ -125,7 +142,8 @@ async function handleSaveSettings() {
         </div>
       </div>
 
-      <form class="space-y-4" @submit.prevent="handleSaveSettings">
+      <form class="space-y-5" @submit.prevent="handleSaveSettings">
+        <!-- Commissions, Ads & Jobs -->
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <UFormField label="Retail Commission (%)">
             <UInput
@@ -230,6 +248,78 @@ async function handleSaveSettings() {
           </UFormField>
         </div>
 
+        <USeparator />
+
+        <!-- Trove-Managed Delivery & Express Logistics Rates -->
+        <div class="space-y-3">
+          <div>
+            <h4 class="text-sm font-bold text-highlighted">Trove Logistics & Delivery Rates</h4>
+            <p class="text-xs text-muted">
+              Delivery fees collected by Trove per seller package based on buyer & store location
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <UFormField label="Same-City Delivery (₦)">
+              <UInput
+                v-model.number="form.delivery_same_city_ngn"
+                type="number"
+                min="0"
+                step="100"
+                :disabled="!isSuperAdmin"
+                class="w-full"
+              />
+            </UFormField>
+
+            <UFormField label="Same-State / Other Town (₦)">
+              <UInput
+                v-model.number="form.delivery_same_state_ngn"
+                type="number"
+                min="0"
+                step="100"
+                :disabled="!isSuperAdmin"
+                class="w-full"
+              />
+            </UFormField>
+
+            <UFormField label="Interstate Delivery (₦)">
+              <UInput
+                v-model.number="form.delivery_interstate_ngn"
+                type="number"
+                min="0"
+                step="100"
+                :disabled="!isSuperAdmin"
+                class="w-full"
+              />
+            </UFormField>
+
+            <UFormField label="Urgent Express Surcharge (₦)">
+              <UInput
+                v-model.number="form.delivery_express_surcharge_ngn"
+                type="number"
+                min="0"
+                step="100"
+                :disabled="!isSuperAdmin"
+                class="w-full"
+              />
+            </UFormField>
+
+            <UFormField
+              label="Free Standard Delivery Min. (₦)"
+              hint="Set to 0 to disable free shipping"
+            >
+              <UInput
+                v-model.number="form.free_delivery_threshold_ngn"
+                type="number"
+                min="0"
+                step="500"
+                :disabled="!isSuperAdmin"
+                class="w-full"
+              />
+            </UFormField>
+          </div>
+        </div>
+
         <div v-if="isSuperAdmin" class="flex justify-end">
           <UButton
             type="submit"
@@ -243,7 +333,6 @@ async function handleSaveSettings() {
         </div>
       </form>
     </div>
-
     <!-- Admin Audit Trail -->
     <div class="space-y-3 rounded-2xl border border-default bg-default p-5">
       <div>

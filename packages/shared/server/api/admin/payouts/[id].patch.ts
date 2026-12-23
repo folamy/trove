@@ -62,7 +62,10 @@ export default defineEventHandler(async event => {
     }
 
     const sellerUrl = String(config.public.sellerUrl || 'http://localhost:3001').replace(/\/$/, '')
-    const baseRef = String(existing.reference || `PAYOUT-${id.slice(0, 8)}`).split('-r')[0]
+    const rawRef = String(existing.reference || `PAYOUT-${id.slice(0, 8)}`)
+    const retryIdx = rawRef.indexOf('-r')
+    const baseRef = retryIdx === -1 ? rawRef : rawRef.slice(0, retryIdx)
+
     const transferRef = `${baseRef}-r${Date.now().toString(36)}`
 
     // Lock row to 'processing' and stamp transferRef so retries & webhooks stay in sync
@@ -98,7 +101,7 @@ export default defineEventHandler(async event => {
           headers: {
             Authorization: `Bearer ${flwSecret}`,
             'Content-Type': 'application/json',
-            "accept": "application/json"
+            accept: 'application/json'
           },
           body: {
             account_bank: import.meta.dev ? '044' : existing.bank_code,
@@ -206,7 +209,6 @@ export default defineEventHandler(async event => {
       transferId: flwRes.data.id,
       transferStatus: transferState
     }
-
   }
 
   // 3. MANUAL OVERRIDE ('paid' or 'rejected')

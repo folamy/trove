@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto'
 import { serverSupabaseServiceRole } from '#supabase/server'
 
 export default defineEventHandler(async event => {
+  await enforceRateLimit(event, { scope: 'admin-reset-pwd', maxHits: 5, windowSeconds: 300 })
+
   const body = await readBody<{
     token?: string
     newPassword?: string

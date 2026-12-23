@@ -11,6 +11,11 @@ export default defineEventHandler(async event => {
     free_active_jobs_limit: number
     extra_job_post_fee_ngn: number
     featured_job_boost_fee_ngn: number
+    delivery_same_city_ngn: number
+    delivery_same_state_ngn: number
+    delivery_interstate_ngn: number
+    delivery_express_surcharge_ngn: number
+    free_delivery_threshold_ngn: number
   }>(event)
 
   const freeJobsLimit = Math.max(
@@ -19,6 +24,12 @@ export default defineEventHandler(async event => {
   )
   const extraJobFee = Math.max(0, Number(body.extra_job_post_fee_ngn ?? 2500))
   const featuredJobFee = Math.max(0, Number(body.featured_job_boost_fee_ngn ?? 4000))
+
+  const sameCityFee = Math.max(0, Number(body.delivery_same_city_ngn ?? 1500))
+  const sameStateFee = Math.max(0, Number(body.delivery_same_state_ngn ?? 2500))
+  const interstateFee = Math.max(0, Number(body.delivery_interstate_ngn ?? 4000))
+  const expressSurcharge = Math.max(0, Number(body.delivery_express_surcharge_ngn ?? 2000))
+  const freeDeliveryThreshold = Math.max(0, Number(body.free_delivery_threshold_ngn ?? 0))
 
   const { error } = await admin.from('platform_settings').upsert({
     id: 1,
@@ -31,6 +42,11 @@ export default defineEventHandler(async event => {
     free_active_jobs_limit: freeJobsLimit,
     extra_job_post_fee_ngn: extraJobFee,
     featured_job_boost_fee_ngn: featuredJobFee,
+    delivery_same_city_ngn: sameCityFee,
+    delivery_same_state_ngn: sameStateFee,
+    delivery_interstate_ngn: interstateFee,
+    delivery_express_surcharge_ngn: expressSurcharge,
+    free_delivery_threshold_ngn: freeDeliveryThreshold,
     updated_by: adminUser.id,
     updated_at: new Date().toISOString()
   })
@@ -45,7 +61,7 @@ export default defineEventHandler(async event => {
     actorRole: adminUser.admin_role,
     actionType: 'update_settings',
     targetId: '1',
-    summary: `Updated platform pricing (Verification: ₦${Number(body.verification_fee_ngn).toLocaleString()}, Ads: ₦${Number(body.ad_daily_rate_ngn).toLocaleString()}/day, Jobs: ${freeJobsLimit} free / ₦${extraJobFee.toLocaleString()} extra / ₦${featuredJobFee.toLocaleString()} boost)`
+    summary: `Updated platform pricing & logistics (Same-City: ₦${sameCityFee.toLocaleString()}, Same-State: ₦${sameStateFee.toLocaleString()}, Interstate: ₦${interstateFee.toLocaleString()}, Express: +₦${expressSurcharge.toLocaleString()})`
   })
 
   return { ok: true }

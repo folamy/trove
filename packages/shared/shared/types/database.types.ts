@@ -125,6 +125,25 @@ export type Database = {
           },
         ]
       }
+      api_rate_limits: {
+        Row: {
+          bucket_key: string
+          hits: number
+          reset_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          bucket_key: string
+          hits?: number
+          reset_at: string
+        }
+        Update: {
+          bucket_key?: string
+          hits?: number
+          reset_at?: string
+        }
+        Relationships: []
+      }
       categories: {
         Row: {
           icon: string
@@ -858,6 +877,9 @@ export type Database = {
         Row: {
           created_at: string
           currency: string
+          delivery_fee: number
+          delivery_speed: string
+          delivery_zone: string | null
           discount_amount: number
           flw_ref: string | null
           flw_transaction_id: string | null
@@ -876,6 +898,9 @@ export type Database = {
         Insert: {
           created_at?: string
           currency?: string
+          delivery_fee?: number
+          delivery_speed?: string
+          delivery_zone?: string | null
           discount_amount?: number
           flw_ref?: string | null
           flw_transaction_id?: string | null
@@ -893,6 +918,9 @@ export type Database = {
         Update: {
           created_at?: string
           currency?: string
+          delivery_fee?: number
+          delivery_speed?: string
+          delivery_zone?: string | null
           discount_amount?: number
           flw_ref?: string | null
           flw_transaction_id?: string | null
@@ -921,10 +949,16 @@ export type Database = {
         Row: {
           ad_daily_rate_ngn: number
           ad_featured_daily_rate_ngn: number
+          delivery_express_surcharge_ngn: number
+          delivery_interstate_ngn: number
+          delivery_same_city_ngn: number
+          delivery_same_state_ngn: number
           extra_job_post_fee_ngn: number
           featured_job_boost_fee_ngn: number
           featured_job_days: number
+          featured_job_duration_days: number
           free_active_jobs_limit: number
+          free_delivery_threshold_ngn: number
           id: number
           min_payout_amount: number
           rental_commission_percent: number
@@ -937,10 +971,16 @@ export type Database = {
         Insert: {
           ad_daily_rate_ngn?: number
           ad_featured_daily_rate_ngn?: number
+          delivery_express_surcharge_ngn?: number
+          delivery_interstate_ngn?: number
+          delivery_same_city_ngn?: number
+          delivery_same_state_ngn?: number
           extra_job_post_fee_ngn?: number
           featured_job_boost_fee_ngn?: number
           featured_job_days?: number
+          featured_job_duration_days?: number
           free_active_jobs_limit?: number
+          free_delivery_threshold_ngn?: number
           id?: number
           min_payout_amount?: number
           rental_commission_percent?: number
@@ -952,10 +992,16 @@ export type Database = {
         Update: {
           ad_daily_rate_ngn?: number
           ad_featured_daily_rate_ngn?: number
+          delivery_express_surcharge_ngn?: number
+          delivery_interstate_ngn?: number
+          delivery_same_city_ngn?: number
+          delivery_same_state_ngn?: number
           extra_job_post_fee_ngn?: number
           featured_job_boost_fee_ngn?: number
           featured_job_days?: number
+          featured_job_duration_days?: number
           free_active_jobs_limit?: number
+          free_delivery_threshold_ngn?: number
           id?: number
           min_payout_amount?: number
           rental_commission_percent?: number
@@ -1787,15 +1833,34 @@ export type Database = {
         Args: { p_expiry_minutes?: number }
         Returns: number
       }
-      create_pending_order: {
+      check_rate_limit: {
         Args: {
-          p_items: Json
-          p_shipping?: Json
-          p_total_paid: number
-          p_tx_ref: string
+          p_bucket_key: string
+          p_max_hits: number
+          p_window_seconds: number
         }
-        Returns: Json
+        Returns: boolean
       }
+      create_pending_order:
+        | {
+            Args: {
+              p_items: Json
+              p_shipping?: Json
+              p_total_paid: number
+              p_tx_ref: string
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              p_delivery_speed?: string
+              p_items: Json
+              p_shipping?: Json
+              p_total_paid: number
+              p_tx_ref: string
+            }
+            Returns: Json
+          }
       get_items_with_stats_by_seller: {
         Args: { page_limit: number; page_offset: number; search_term?: string }
         Returns: Json

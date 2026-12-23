@@ -1,12 +1,6 @@
 <script setup lang="ts">
 type DeliveryType = 'standard' | 'express'
-
-interface DeliveryOption {
-  value: DeliveryType
-  label: string
-  caption: string
-  charge: number
-}
+type SellerLocationMap = Record<string, { state: string | null; city: string | null }>
 
 definePageMeta({
   middleware: 'auth'
@@ -23,10 +17,65 @@ const { pay, closeModal } = useFlutterwave()
 const isProcessingPayment = ref(false)
 const longCartOpen = ref(false)
 
-const [, { data: ngStates, status: statesStatus }] = await Promise.all([
-  useCartItems(),
-  useGetNgState()
-])
+const [, { data: ngStates, status: statesStatus }, { data: logisticsSettings }] = await Promise.all(
+  [
+    useCartItems(),
+    useGetNgState(),
+    useAsyncData(
+      'checkout-logistics-settings',
+      async () => {
+        const { data } = await client
+          .from('platform_settings')
+          .select(
+            'delivery_same_city_ngn, delivery_same_state_ngn, delivery_interstate_ngn, delivery_express_surcharge_ngn, free_delivery_threshold_ngn'
+          )
+          .eq('id', 1)
+          .maybeSingle()
+
+        return {
+          sameCityNgn: Number(data?.delivery_same_city_ngn ?? 1500),
+          sameStateNgn: Number(data?.delivery_same_state_ngn ?? 2500),
+          interstateNgn: Number(data?.delivery_interstate_ngn ?? 4000),
+          expressSurchargeNgn: Number(data?.delivery_express_surcharge_ngn ?? 2000),
+          freeThresholdNgn: Number(data?.free_delivery_threshold_ngn ?? 0)
+        }
+      },
+      {
+        default: () => ({
+          sameCityNgn: 1500,
+          sameStateNgn: 2500,
+          interstateNgn: 4000,
+          expressSurchargeNgn: 2000,
+          freeThresholdNgn: 0
+        })
+      }
+    )
+  ]
+)
+
+const uniqueSellerIds = computed(
+  () => [...new Set(cartItems.value.map(item => item.seller_id).filter(Boolean))] as string[]
+)
+
+const { data: sellerLocations } = await useAsyncData<SellerLocationMap>(
+  () => `checkout-sellers-${uniqueSellerIds.value.join(',')}`,
+  async () => {
+    if (uniqueSellerIds.value.length === 0) {
+      return {}
+    }
+    const { data } = await client
+      .from('sellers')
+      .select('id, state, city')
+      .in('id', uniqueSellerIds.value)
+
+    const map: SellerLocationMap = {}
+    for (const s of data ?? []) {
+      map[s.id] = { state: s.state, city: s.city }
+    }
+    return map
+  },
+  { default: () => ({}), watch: [uniqueSellerIds] }
+)
 
 useSeoMeta({
   title: () => `Checkout (${cartLength.value})`,
@@ -71,10 +120,65 @@ watch(
   { immediate: true }
 )
 
-const deliveryOpts: DeliveryOption[] = [
-  { value: 'standard', label: 'Standard Delivery', caption: '2–3 Business Days', charge: 0 },
-  { value: 'express', label: 'Express Delivery', caption: '24 Hours', charge: 5000 }
-]
+const sellerPackages = computed<SellerPackageInput[]>(() => {
+  const grouped = new Map<string, SellerPackageInput>()
+
+  for (const item of cartItems.value) {
+    const sid = item.seller_id || 'unknown'
+    const lineTotal = Number(item.price ?? 0) * Number(item.qty ?? 1)
+    const loc = sellerLocations.value[sid]
+    const existing = grouped.get(sid)
+
+    if (existing) {
+      existing.subtotal += lineTotal
+    } else {
+      grouped.set(sid, {
+        sellerId: sid,
+        sellerState: loc?.state ?? null,
+        sellerCity: loc?.city ?? null,
+        subtotal: lineTotal
+      })
+    }
+  }
+
+  return [...grouped.values()]
+})
+
+const standardQuote = computed(() =>
+  calculateTroveDeliveryFee(
+    sellerPackages.value,
+    { state: deliveryDetails.state, city: deliveryDetails.city },
+    logisticsSettings.value,
+    'standard'
+  )
+)
+
+const expressQuote = computed(() =>
+  calculateTroveDeliveryFee(
+    sellerPackages.value,
+    { state: deliveryDetails.state, city: deliveryDetails.city },
+    logisticsSettings.value,
+    'express'
+  )
+)
+
+const deliveryOpts = computed(() => [
+  {
+    value: 'standard' as DeliveryType,
+    label: 'Standard Trove Delivery',
+    caption:
+      sellerPackages.value.length > 1
+        ? `2–3 Business Days (${sellerPackages.value.length} store pickups)`
+        : '2–3 Business Days',
+    charge: standardQuote.value.totalDeliveryFee
+  },
+  {
+    value: 'express' as DeliveryType,
+    label: 'Urgent Express Delivery',
+    caption: 'Same-Day / Priority Dispatch',
+    charge: expressQuote.value.totalDeliveryFee
+  }
+])
 
 const paymentOpts = [
   {
@@ -91,20 +195,16 @@ const paymentOpts = [
   }
 ]
 
-const troveDiscount = ref(15)
 const deliveryMethod = ref<DeliveryType>('standard')
 const paymentMethod = ref('flutterwave')
 
 const formatPrice = (price: number) => usePriceFormatter(price)
-const discount = computed(() =>
-  troveDiscount.value > 0 ? (troveDiscount.value / 100) * cartTotal.value : 0
+const deliveryCharge = computed(() =>
+  deliveryMethod.value === 'express'
+    ? expressQuote.value.totalDeliveryFee
+    : standardQuote.value.totalDeliveryFee
 )
-const deliveryCharge = computed(
-  () => deliveryOpts.find(opt => opt.value === deliveryMethod.value)?.charge ?? 0
-)
-const totalAmountToPay = computed(() =>
-  Math.max(0, cartTotal.value - discount.value + deliveryCharge.value)
-)
+const totalAmountToPay = computed(() => Math.max(0, cartTotal.value + deliveryCharge.value))
 
 const stateItems = computed(() => (ngStates.value ?? []).map((s: { state: string }) => s.state))
 
@@ -113,7 +213,6 @@ const breadcrumbs = [
   { label: 'Cart', to: '/cart' },
   { label: 'Checkout', to: '/cart/checkout' }
 ]
-
 async function handleCheckoutSubmit() {
   if (cartItems.value.length === 0) {
     toast.add({ title: 'Your cart is empty', color: 'warning', icon: 'i-mdi-cart-outline' })
@@ -138,7 +237,7 @@ async function handleCheckoutSubmit() {
       fullName: deliveryDetails.fullName.trim(),
       email: deliveryDetails.email || userEmail.value,
       phone: deliveryDetails.phoneNumber.trim(),
-      islandId: deliveryDetails.state,
+      state: deliveryDetails.state,
       city: deliveryDetails.city.trim(),
       streetAddress: deliveryDetails.address.trim(),
       notes: deliveryDetails.notes.trim()
@@ -161,7 +260,8 @@ async function handleCheckoutSubmit() {
       p_tx_ref: txRef,
       p_total_paid: totalAmountToPay.value,
       p_items: pItems,
-      p_shipping: shippingPayload
+      p_shipping: shippingPayload,
+      p_delivery_speed: deliveryMethod.value
     })
 
     if (error) {
@@ -187,7 +287,8 @@ async function handleCheckoutSubmit() {
         order_id: orderId,
         user_id: userId.value ?? '',
         state: deliveryDetails.state ?? '',
-        city: deliveryDetails.city.trim()
+        city: deliveryDetails.city.trim(),
+        delivery_speed: deliveryMethod.value
       },
       onSuccess: async response => {
         try {
@@ -198,15 +299,7 @@ async function handleCheckoutSubmit() {
               transactionId: response.transaction_id,
               txRef: response.tx_ref,
               expectedAmount: totalAmountToPay.value,
-              shipping: {
-                fullName: deliveryDetails.fullName.trim(),
-                email: deliveryDetails.email || userEmail.value,
-                phone: deliveryDetails.phoneNumber.trim(),
-                state: deliveryDetails.state,
-                city: deliveryDetails.city.trim(),
-                streetAddress: deliveryDetails.address.trim(),
-                notes: deliveryDetails.notes.trim()
-              },
+              shipping: shippingPayload,
               items: pItems
             }
           })
@@ -444,10 +537,10 @@ async function handleCheckoutSubmit() {
               <span class="text-muted">Items Total ({{ cartLength }})</span>
               <span class="font-semibold text-highlighted">{{ formatPrice(cartTotal) }}</span>
             </div>
-            <div class="flex items-center justify-between">
+            <!-- <div class="flex items-center justify-between">
               <span class="text-muted">{{ troveDiscount }}% OFF</span>
               <span class="font-semibold text-success">-{{ formatPrice(discount) }}</span>
-            </div>
+            </div> -->
             <div class="flex items-center justify-between">
               <span class="text-muted">Delivery Fee</span>
               <span class="font-semibold text-highlighted">

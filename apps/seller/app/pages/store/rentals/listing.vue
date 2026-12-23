@@ -380,7 +380,7 @@ watchEffect(() => {
           <div class="space-y-4 rounded-2xl border border-default bg-default p-4 sm:p-5">
             <h2 class="text-base font-bold text-highlighted">Pickup Location</h2>
 
-            <UFormField label="Island / State *" name="state">
+            <UFormField label="State *" name="state">
               <UInput v-model="form.state" placeholder="e.g., Santiago" class="w-full" />
             </UFormField>
 

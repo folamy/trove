@@ -39,7 +39,7 @@ const steps = [
   },
   {
     title: 'Contact & Location',
-    description: 'Island, city & support',
+    description: 'State, city & support',
     icon: 'i-mdi-map-marker-outline'
   },
   { title: 'Launch Store', description: 'Review & go live', icon: 'i-mdi-rocket-launch-outline' }
@@ -419,12 +419,12 @@ async function handleCreateStore() {
               </div>
 
               <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <UFormField label="Island / State *" name="state">
+                <UFormField label="State *" name="state">
                   <USelect
                     v-model="form.state"
                     :items="stateItems"
                     icon="i-mdi-island"
-                    placeholder="Select island"
+                    placeholder="Select state"
                     :loading="statesStatus === 'pending'"
                     class="w-full"
                   />

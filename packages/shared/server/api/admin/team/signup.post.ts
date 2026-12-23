@@ -1,6 +1,8 @@
 import { serverSupabaseServiceRole } from '#supabase/server'
 
 export default defineEventHandler(async event => {
+  await enforceRateLimit(event, { scope: 'admin-forgot-pwd', maxHits: 3, windowSeconds: 600 })
+
   const body = await readBody<{
     fullName?: string
     email?: string

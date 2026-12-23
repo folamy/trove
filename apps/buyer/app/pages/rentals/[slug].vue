@@ -289,9 +289,23 @@ async function handleRequestBooking() {
     bookingForm.renterNotes = ''
     blockedBookings.value = await fetchBlockedBookings(rental.value.id)
     await navigateTo('/rentals/booking')
-  } catch (error) {
+  } catch (error: unknown) {
     console.error(error)
-    const msg = error instanceof Error ? error.message : 'Could not complete booking'
+    const errObj = error as { code?: string; message?: string }
+    if (errObj?.code === '23P01' || errObj?.message?.includes('no_overlapping_rental_bookings')) {
+      toast.add({
+        title: 'Dates Just Booked',
+        description: 'Those dates were just booked by another renter. Please pick different dates.',
+        color: 'warning',
+        icon: 'i-mdi-calendar-alert'
+      })
+      if (rental.value) {
+        blockedBookings.value = await fetchBlockedBookings(rental.value.id)
+      }
+      return
+    }
+
+    const msg = errObj?.message || 'Could not complete booking'
     toast.add({
       title: msg,
       color: 'error',

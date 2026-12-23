@@ -8,7 +8,7 @@ interface VerifyPaymentBody {
     fullName: string
     email?: string
     phone: string
-    islandId: number | string | null
+    state: number | string | null
     city: string
     streetAddress: string
     notes?: string

@@ -136,7 +136,7 @@ export const rentalListingSchema = z.object({
   security_deposit: z
     .number({ error: 'Enter a valid deposit amount' })
     .min(0, 'Security deposit cannot be negative'),
-  state: z.string().trim().min(2, 'Please enter an island or state'),
+  state: z.string().trim().min(2, 'Please enter a state'),
   city: z.string().trim().min(2, 'Please enter a city or area'),
   pickup_address: z
     .string()
@@ -277,7 +277,7 @@ export const userProfileSchema = z.object({
     .trim()
     .min(7, 'Phone number is required')
     .regex(/^\+?[\d\s()-]{7,20}$/, 'Enter a valid phone number'),
-  state: z.string().trim().min(1, 'Please select your state / island'),
+  state: z.string().trim().min(1, 'Please select your state'),
   city: z.string().trim().min(2, 'Please enter your city or town').max(80, 'City name is too long'),
   address: z
     .string()
@@ -426,7 +426,7 @@ export const sellerOnboardingStep1Schema = z.object({
 })
 
 export const sellerOnboardingStep2Schema = z.object({
-  state: z.string().trim().min(1, 'Please select an island or state'),
+  state: z.string().trim().min(1, 'Please select a state'),
   city: z.string().trim().min(2, 'Please enter your city or town'),
   supportPhone: z
     .string()

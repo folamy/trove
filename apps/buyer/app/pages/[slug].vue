@@ -496,7 +496,7 @@ useSeoMeta({
           <div
             v-if="item?.overview"
             class="prose prose-sm max-w-none text-muted dark:prose-invert"
-            v-html="item.overview"
+            v-html="sanitizeRichTextHtml(item.overview)"
           />
 
           <USeparator />
@@ -586,7 +586,7 @@ useSeoMeta({
           <h2 class="mb-3 text-base font-bold text-highlighted">About This Product</h2>
           <div
             class="prose prose-sm max-w-none leading-relaxed text-default dark:prose-invert"
-            v-html="item.description"
+            v-html="sanitizeRichTextHtml(item.overview)"
           />
         </div>
 

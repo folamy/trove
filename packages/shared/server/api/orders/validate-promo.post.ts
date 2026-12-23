@@ -6,6 +6,8 @@ interface CartLineInput {
 }
 
 export default defineEventHandler(async event => {
+  await enforceRateLimit(event, { scope: 'admin-reset-pwd', maxHits: 5, windowSeconds: 300 })
+
   const user = await serverSupabaseUser(event)
   if (!user?.sub && !user?.id) {
     throw createError({ statusCode: 401, statusMessage: 'Please sign in to apply a promo code' })
