@@ -420,7 +420,7 @@ watchEffect(() => {
           </div>
 
           <div
-            class="flex justify-around items-center rounded-2xl border border-default bg-default p-4 sm:p-5"
+            class="flex justify-around items-center rounded-2xl gap-3 lg:hidden border border-default bg-default p-4 sm:p-5"
           >
             <UButton
               color="neutral"
