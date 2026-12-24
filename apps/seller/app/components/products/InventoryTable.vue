@@ -95,7 +95,7 @@ function getThumbnail(item: ItemRow): string {
             <div class="flex shrink-0 items-center">
               <UButton
                 round
-                size="xs"
+                size="md"
                 color="primary"
                 variant="ghost"
                 icon="i-mdi-pencil-outline"
@@ -103,7 +103,7 @@ function getThumbnail(item: ItemRow): string {
               />
               <UButton
                 round
-                size="xs"
+                size="md"
                 color="error"
                 variant="ghost"
                 icon="i-mdi-delete-outline"
@@ -122,8 +122,8 @@ function getThumbnail(item: ItemRow): string {
                 :model-value="props.stockDrafts[row.item_id] ?? row.qty_in_store ?? 0"
                 type="number"
                 min="0"
-                size="xs"
                 class="w-20"
+                size="sm"
                 :disabled="props.updatingStockIds[row.item_id]"
                 @update:model-value="val => (props.stockDrafts[row.item_id] = Number(val ?? 0))"
                 @blur="emit('commitStock', row)"
@@ -202,7 +202,7 @@ function getThumbnail(item: ItemRow): string {
                     v-model.number="props.stockDrafts[row.item_id]"
                     type="number"
                     min="0"
-                    size="xs"
+                    size="sm"
                     class="w-20"
                     :disabled="props.updatingStockIds[row.item_id]"
                     @blur="emit('commitStock', row)"
@@ -233,7 +233,7 @@ function getThumbnail(item: ItemRow): string {
                 <div class="inline-flex items-center gap-1">
                   <UButton
                     round
-                    size="xs"
+                    size="md"
                     color="primary"
                     variant="ghost"
                     icon="i-mdi-pencil-outline"
@@ -241,7 +241,7 @@ function getThumbnail(item: ItemRow): string {
                   />
                   <UButton
                     round
-                    size="xs"
+                    size="md"
                     color="error"
                     variant="ghost"
                     icon="i-mdi-delete-outline"

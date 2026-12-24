@@ -251,7 +251,7 @@ watchEffect(() => {
       <div class="flex items-center gap-2">
         <UButton
           round
-          size="sm"
+          size="md"
           color="neutral"
           variant="outline"
           icon="i-mdi-refresh"
@@ -259,7 +259,7 @@ watchEffect(() => {
           @click="refresh()"
         />
         <UButton
-          size="sm"
+          size="md"
           color="primary"
           variant="solid"
           icon="i-mdi-bullhorn-outline"

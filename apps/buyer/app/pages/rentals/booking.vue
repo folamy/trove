@@ -410,7 +410,7 @@ onBeforeUnmount(() => {
             <UButton
               v-for="opt in statusOptions"
               :key="opt.value"
-              size="xs"
+              size="sm"
               :color="statusFilter === opt.value ? 'accent' : 'neutral'"
               :variant="statusFilter === opt.value ? 'solid' : 'outline'"
               class="rounded-full px-3 font-medium"
@@ -484,16 +484,16 @@ onBeforeUnmount(() => {
               <span class="text-base font-bold text-highlighted">
                 {{ (booking.rental_listings as { title?: string } | null)?.title || 'Rental Item' }}
               </span>
-              <UBadge color="primary" variant="outline" size="xs">{{
+              <UBadge color="primary" variant="outline" size="sm">{{
                 booking.booking_code
               }}</UBadge>
-              <UBadge color="secondary" variant="solid" size="xs" class="uppercase">
+              <UBadge color="secondary" variant="solid" size="sm" class="uppercase">
                 {{ booking.status }}
               </UBadge>
               <UBadge
                 :color="booking.payment_status === 'paid' ? 'success' : 'warning'"
                 variant="solid"
-                size="xs"
+                size="sm"
                 class="uppercase"
               >
                 {{ booking.payment_status }}

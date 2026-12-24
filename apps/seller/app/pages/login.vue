@@ -195,7 +195,7 @@ async function handleEmailSubmit() {
             <div class="grid grid-cols-2 rounded-xl border border-default bg-elevated/40 p-1">
               <UButton
                 block
-                size="sm"
+                size="md"
                 :color="mode === 'signin' ? 'primary' : 'neutral'"
                 :variant="mode === 'signin' ? 'solid' : 'ghost'"
                 label="Sign In"
@@ -204,7 +204,7 @@ async function handleEmailSubmit() {
               />
               <UButton
                 block
-                size="sm"
+                size="md"
                 :color="mode === 'signup' ? 'primary' : 'neutral'"
                 :variant="mode === 'signup' ? 'solid' : 'ghost'"
                 label="Create Account"
@@ -216,7 +216,7 @@ async function handleEmailSubmit() {
             <!-- Google OAuth Button -->
             <UButton
               block
-              size="lg"
+              size="xl"
               color="neutral"
               variant="outline"
               icon="i-simple-icons-google"
@@ -245,6 +245,7 @@ async function handleEmailSubmit() {
                   icon="i-mdi-account-outline"
                   placeholder="Enter your full name"
                   autocomplete="name"
+                  size="xl"
                   class="w-full"
                 />
               </UFormField>
@@ -256,6 +257,7 @@ async function handleEmailSubmit() {
                   icon="i-mdi-email-outline"
                   placeholder="you@store.com"
                   autocomplete="email"
+                  size="xl"
                   class="w-full"
                 />
               </UFormField>
@@ -267,13 +269,14 @@ async function handleEmailSubmit() {
                   icon="i-mdi-lock-outline"
                   placeholder="••••••••"
                   :autocomplete="mode === 'signin' ? 'current-password' : 'new-password'"
+                  size="xl"
                   class="w-full"
                 >
                   <template #trailing>
                     <UButton
                       type="button"
                       round
-                      size="xs"
+                      size="sm"
                       color="neutral"
                       variant="ghost"
                       :icon="showPassword ? 'i-mdi-eye-off-outline' : 'i-mdi-eye-outline'"

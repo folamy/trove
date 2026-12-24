@@ -150,7 +150,7 @@ useSeoMeta({
 
         <!-- Login Panel (1st on mobile/tablet at 85dvh, Right on desktop) -->
         <section
-          class="order-first flex min-h-[85dvh] flex-col justify-between p-5 sm:p-8 lg:order-last lg:col-span-5 lg:min-h-0"
+          class="order-first flex min-h-[95dvh] flex-col justify-between p-5 sm:p-8 lg:order-last lg:col-span-5 lg:min-h-0"
         >
           <header class="flex items-center justify-between lg:hidden">
             <NuxtLink to="/" class="inline-flex items-center">
@@ -179,7 +179,7 @@ useSeoMeta({
 
             <UButton
               block
-              size="lg"
+              size="xl"
               color="primary"
               variant="outline"
               icon="i-logos-google-icon"

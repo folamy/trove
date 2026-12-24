@@ -69,7 +69,7 @@ watchEffect(() => {
             <UButton
               v-for="cat in categories"
               :key="cat.value"
-              size="xs"
+              size="sm"
               :color="category === cat.value ? 'accent' : 'neutral'"
               :variant="category === cat.value ? 'solid' : 'outline'"
               class="rounded-full px-3 font-medium"
@@ -173,7 +173,7 @@ watchEffect(() => {
                   color="accent"
                   variant="solid"
                   label="Book Dates"
-                  class="rounded-full px-4 font-semibold"
+                  class="rounded-full test px-4 font-semibold"
                 />
               </div>
             </div>
@@ -263,7 +263,7 @@ watchEffect(() => {
               </div>
 
               <UButton
-                size="sm"
+                size="md"
                 :color="hasUserBooked(item.id) ? 'secondary' : 'accent'"
                 variant="solid"
                 :label="hasUserBooked(item.id) ? 'Already Booked' : 'Book Dates'"

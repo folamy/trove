@@ -95,6 +95,7 @@ function isLinkActive(linkPath: string): boolean {
               ? 'bg-primary text-white shadow-xs'
               : 'text-default hover:bg-muted/70'
           "
+          @click="emit('navigate')"
         >
           <UIcon
             :name="item.icon"

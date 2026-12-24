@@ -102,6 +102,7 @@ const isLinkActive = (linkPath?: string) => {
                   ? 'border-primary text-primary'
                   : 'border-transparent text-muted hover:text-highlighted'
               "
+              @click="mobileDrawerOpen = false"
             >
               <UIcon :name="normalizeIcon(item.icon)" class="size-4" />
               <span>{{ item.label }}</span>

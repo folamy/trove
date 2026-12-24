@@ -264,7 +264,7 @@ const disputesByOrderItemId = computed(() =>
 
         <div class="flex flex-wrap items-center gap-2">
           <UButton
-            size="sm"
+            size="md"
             color="primary"
             variant="outline"
             icon="i-mdi-refresh"
@@ -274,7 +274,7 @@ const disputesByOrderItemId = computed(() =>
             @click="refresh()"
           />
           <UButton
-            size="sm"
+            size="md"
             color="primary"
             variant="solid"
             icon="i-mdi-plus"
@@ -289,7 +289,7 @@ const disputesByOrderItemId = computed(() =>
         <UButton
           v-for="opt in filterOptions"
           :key="opt.value"
-          size="xs"
+          size="sm"
           :color="filter === opt.value ? 'primary' : 'neutral'"
           :variant="filter === opt.value ? 'solid' : 'outline'"
           class="rounded-full px-3.5 font-medium"
@@ -342,7 +342,7 @@ const disputesByOrderItemId = computed(() =>
                 <UBadge
                   :color="getStatusColor(row.fulfillment_status)"
                   variant="solid"
-                  size="xs"
+                  size="sm"
                   class="font-bold uppercase"
                 >
                   {{ row.fulfillment_status || 'pending' }}
@@ -355,10 +355,10 @@ const disputesByOrderItemId = computed(() =>
 
               <div class="flex flex-wrap items-center gap-2 text-xs text-muted">
                 <span>Qty: {{ row.quantity }} × {{ formatPrice(row.unit_price) }}</span>
-                <UBadge v-if="row.selected_color" color="primary" variant="subtle" size="xs">
+                <UBadge v-if="row.selected_color" color="primary" variant="subtle" size="sm">
                   Color: {{ row.selected_color }}
                 </UBadge>
-                <UBadge v-if="row.selected_size" color="accent" variant="subtle" size="xs">
+                <UBadge v-if="row.selected_size" color="accent" variant="subtle" size="sm">
                   Size: {{ row.selected_size }}
                 </UBadge>
               </div>
@@ -367,10 +367,10 @@ const disputesByOrderItemId = computed(() =>
 
           <!-- Subtotal, Delivery Trigger & Next Fulfillment Action -->
           <div
-            class="flex flex-wrap items-center justify-between gap-3 border-t border-default pt-3 lg:justify-end lg:border-t-0 lg:pt-0"
+            class="flex flex-1 flex-wrap items-center justify-between gap-3 border-t border-default pt-3 lg:justify-end lg:border-t-0 lg:pt-0"
           >
             <UButton
-              size="xs"
+              size="md"
               color="primary"
               variant="ghost"
               icon="i-mdi-map-marker-radius-outline"

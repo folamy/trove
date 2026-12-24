@@ -184,7 +184,7 @@ watchEffect(() => {
         <UButton
           v-for="tab in statusTabs"
           :key="tab.value"
-          size="xs"
+          size="sm"
           :color="selectedStatus === tab.value ? 'primary' : 'neutral'"
           :variant="selectedStatus === tab.value ? 'solid' : 'outline'"
           class="rounded-full px-3.5 font-medium"
@@ -196,7 +196,7 @@ watchEffect(() => {
 
       <UButton
         round
-        size="sm"
+        size="md"
         color="neutral"
         variant="outline"
         icon="i-mdi-refresh"
@@ -281,6 +281,7 @@ watchEffect(() => {
             <UBadge
               :color="getStatusColor(order.status)"
               variant="solid"
+              size="sm"
               class="font-bold uppercase"
             >
               {{ order.status }}
@@ -334,7 +335,7 @@ watchEffect(() => {
                     v-if="line.fulfillment_status"
                     :color="getStatusColor(line.fulfillment_status)"
                     variant="outline"
-                    size="xs"
+                    size="sm"
                     class="capitalize"
                   >
                     {{ line.fulfillment_status }}
@@ -344,10 +345,10 @@ watchEffect(() => {
                     v-if="line.selected_color || line.selected_size"
                     class="flex flex-wrap gap-1"
                   >
-                    <UBadge v-if="line.selected_color" color="primary" variant="subtle" size="xs">
+                    <UBadge v-if="line.selected_color" color="primary" variant="subtle" size="sm">
                       Color: {{ line.selected_color }}
                     </UBadge>
-                    <UBadge v-if="line.selected_size" color="accent" variant="subtle" size="xs">
+                    <UBadge v-if="line.selected_size" color="accent" variant="subtle" size="sm">
                       Size: {{ line.selected_size }}
                     </UBadge>
                   </div>

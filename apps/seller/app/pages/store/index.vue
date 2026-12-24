@@ -46,11 +46,11 @@ watchEffect(() => {
     <!-- Floating Sticky Action Bar -->
     <div class="sticky w-full! sm:max-w-fit top-16 left-full z-20 sm:right-6">
       <div
-        class="items-center flex w-full justify-end gap-3 rounded-full border border-default bg-default/90 p-1.5 shadow-md backdrop-blur-md"
+        class="items-center flex w-full justify-end px-3 gap-3 rounded-full border border-default bg-default/90 p-1.5 shadow-md backdrop-blur-md"
       >
         <UButton
           round
-          size="sm"
+          size="md"
           color="primary"
           variant="outline"
           icon="i-mdi-refresh"
@@ -59,7 +59,7 @@ watchEffect(() => {
           @click="refresh()"
         />
         <UButton
-          size="sm"
+          size="md"
           color="accent"
           variant="outline"
           icon="i-mdi-car-key"
@@ -68,7 +68,7 @@ watchEffect(() => {
           class="rounded-full px-3.5 font-semibold"
         />
         <UButton
-          size="sm"
+          size="md"
           color="primary"
           variant="solid"
           icon="i-mdi-plus"
@@ -151,7 +151,7 @@ watchEffect(() => {
         <div class="flex items-center justify-between border-b border-default pb-3">
           <h2 class="text-base font-bold text-highlighted">Orders to Fulfill</h2>
           <UButton
-            size="xs"
+            size="md"
             color="primary"
             variant="ghost"
             label="View All Orders"
@@ -217,7 +217,7 @@ watchEffect(() => {
         <div class="flex items-center justify-between border-b border-default pb-3">
           <h2 class="text-base font-bold text-highlighted">Low Stock Alerts</h2>
           <UButton
-            size="xs"
+            size="md"
             color="primary"
             variant="ghost"
             label="Manage Stock"
@@ -259,7 +259,7 @@ watchEffect(() => {
             <UBadge
               :color="(item.qty_in_store ?? 0) <= 0 ? 'error' : 'warning'"
               variant="solid"
-              size="xs"
+              size="sm"
               class="font-bold"
             >
               {{ (item.qty_in_store ?? 0) <= 0 ? 'Out of stock' : `${item.qty_in_store} left` }}
@@ -274,7 +274,7 @@ watchEffect(() => {
       <div class="flex items-center justify-between border-b border-default pb-3">
         <h2 class="text-base font-bold text-highlighted">Active & Upcoming Rentals</h2>
         <UButton
-          size="xs"
+          size="md"
           color="accent"
           variant="ghost"
           label="Manage Rentals"
@@ -336,7 +336,7 @@ watchEffect(() => {
                       : 'warning'
                 "
                 variant="solid"
-                size="xs"
+                size="md"
                 class="uppercase"
               >
                 {{ rental.status }}

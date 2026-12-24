@@ -219,9 +219,11 @@ async function handleSubmit() {
 <template>
   <UForm :schema="productSchema" :state="form" class="space-y-5" @submit="handleSubmit">
     <!-- Top Action Bar -->
-    <div class="flex flex-wrap items-center justify-end gap-2">
+    <div
+      class="flex flex-wrap w-full items-center justify-between rounded-2xl sm:justify-end gap-2 border border-default bg-default p-4 sm:p-5"
+    >
       <UButton
-        color="error"
+        color="secondary"
         variant="outline"
         label="Cancel"
         to="/store/products"
@@ -449,6 +451,27 @@ async function handleSubmit() {
           <ProductsEditor v-model="form.description" />
         </UFormField>
       </div>
+    </div>
+    <div
+      class="flex justify-around items-center rounded-2xl gap-3 lg:hidden border border-default bg-default p-4 sm:p-5"
+    >
+      <UButton
+        color="error"
+        variant="outline"
+        label="Cancel"
+        to="/store/products"
+        class="rounded-full px-5"
+      />
+      <UButton
+        type="submit"
+        color="primary"
+        variant="solid"
+        icon="i-mdi-content-save-outline"
+        :label="isEditMode ? 'Save Changes' : 'Publish Product'"
+        class="rounded-full px-6 font-bold"
+        :loading="isSaving || isUploading"
+        :disabled="isSaving || isUploading"
+      />
     </div>
   </UForm>
 </template>

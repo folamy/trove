@@ -404,7 +404,7 @@ useSeoMeta({
           </div>
           <UButton
             block
-            size="sm"
+            size="md"
             color="neutral"
             variant="soft"
             icon="i-mdi-headset"
@@ -479,6 +479,7 @@ useSeoMeta({
               v-model="bookingForm.pickupDateTime"
               type="datetime-local"
               :min="`${todayStr}T00:00`"
+              size="xl"
               class="w-full"
             />
           </UFormField>
@@ -488,6 +489,7 @@ useSeoMeta({
               v-model="bookingForm.dropoffDateTime"
               type="datetime-local"
               :min="bookingForm.pickupDateTime || `${todayStr}T00:00`"
+              size="xl"
               class="w-full"
             />
           </UFormField>

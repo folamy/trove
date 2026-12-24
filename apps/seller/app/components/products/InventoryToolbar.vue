@@ -30,7 +30,7 @@ const filterOptions: { label: string; value: InventoryFilter }[] = [
 
       <div class="flex flex-wrap items-center gap-2">
         <UButton
-          size="sm"
+          size="md"
           color="primary"
           variant="outline"
           icon="i-mdi-refresh"
@@ -39,7 +39,7 @@ const filterOptions: { label: string; value: InventoryFilter }[] = [
           @click="emit('refresh')"
         />
         <UButton
-          size="sm"
+          size="md"
           color="primary"
           variant="solid"
           icon="i-mdi-plus"
@@ -54,7 +54,7 @@ const filterOptions: { label: string; value: InventoryFilter }[] = [
       <UButton
         v-for="opt in filterOptions"
         :key="opt.value"
-        size="xs"
+        size="sm"
         :color="filter === opt.value ? 'primary' : 'neutral'"
         :variant="filter === opt.value ? 'solid' : 'outline'"
         class="rounded-full px-3.5 font-medium"

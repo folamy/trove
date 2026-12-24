@@ -357,7 +357,7 @@ onBeforeUnmount(() => {
     <!-- Navigation Tabs -->
     <div class="flex gap-2 border-b border-default pb-2">
       <UButton
-        size="sm"
+        size="md"
         :color="tab === 'bookings' ? 'primary' : 'neutral'"
         :variant="tab === 'bookings' ? 'solid' : 'ghost'"
         :label="`Bookings (${hostData.bookings.length})`"
@@ -365,7 +365,7 @@ onBeforeUnmount(() => {
         @click="tab = 'bookings'"
       />
       <UButton
-        size="sm"
+        size="md"
         :color="tab === 'listings' ? 'primary' : 'neutral'"
         :variant="tab === 'listings' ? 'solid' : 'ghost'"
         :label="`My Listings (${hostData.listings.length})`"
@@ -391,7 +391,7 @@ onBeforeUnmount(() => {
             <ClientOnly>
               <UButton
                 round
-                size="sm"
+                size="md"
                 color="primary"
                 variant="outline"
                 icon="i-mdi-refresh"
@@ -401,7 +401,7 @@ onBeforeUnmount(() => {
               />
             </ClientOnly>
             <UButton
-              size="sm"
+              size="md"
               color="primary"
               variant="solid"
               icon="i-mdi-plus"
@@ -423,7 +423,7 @@ onBeforeUnmount(() => {
               { label: 'Returned', value: 'returned' }
             ]"
             :key="opt.value"
-            size="xs"
+            size="sm"
             :color="bookingFilter === opt.value ? 'primary' : 'neutral'"
             :variant="bookingFilter === opt.value ? 'solid' : 'outline'"
             class="rounded-full px-3.5 font-medium"
@@ -487,13 +487,13 @@ onBeforeUnmount(() => {
             </div>
 
             <div class="flex flex-wrap items-center gap-1.5">
-              <UBadge color="secondary" variant="solid" size="xs" class="uppercase">
+              <UBadge color="secondary" variant="solid" size="sm" class="uppercase">
                 {{ booking.status }}
               </UBadge>
               <UBadge
                 :color="booking.payment_status === 'paid' ? 'success' : 'warning'"
                 variant="solid"
-                size="xs"
+                size="sm"
                 class="uppercase"
               >
                 {{ booking.payment_status }}
@@ -505,7 +505,7 @@ onBeforeUnmount(() => {
                 "
                 color="warning"
                 variant="solid"
-                size="xs"
+                size="sm"
                 label="EXT. UNPAID"
               />
               <UBadge
@@ -515,13 +515,13 @@ onBeforeUnmount(() => {
                 "
                 color="success"
                 variant="solid"
-                size="xs"
+                size="sm"
                 label="EXT. PAID"
               />
 
               <template v-if="booking.status === 'pending'">
                 <UButton
-                  size="xs"
+                  size="md"
                   color="success"
                   variant="solid"
                   label="Confirm"
@@ -530,7 +530,7 @@ onBeforeUnmount(() => {
                   @click="updateBookingStatus(booking.id, 'confirmed')"
                 />
                 <UButton
-                  size="xs"
+                  size="md"
                   color="error"
                   variant="outline"
                   label="Decline"
@@ -545,7 +545,7 @@ onBeforeUnmount(() => {
               >
                 <span class="px-1 text-xs text-muted">Awaiting payment</span>
                 <UButton
-                  size="xs"
+                  size="md"
                   color="error"
                   variant="outline"
                   label="Release Slot"
@@ -557,7 +557,7 @@ onBeforeUnmount(() => {
 
               <UButton
                 v-else-if="booking.status === 'confirmed' && booking.payment_status === 'paid'"
-                size="xs"
+                size="md"
                 color="primary"
                 variant="solid"
                 label="Mark Active"
@@ -579,7 +579,7 @@ onBeforeUnmount(() => {
                 />
                 <UButton
                   v-else
-                  size="xs"
+                  size="nd"
                   color="secondary"
                   variant="outline"
                   label="Early Return"
@@ -596,7 +596,7 @@ onBeforeUnmount(() => {
             class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-info/30 bg-info/10 p-3 text-xs"
           >
             <div class="flex flex-wrap items-center gap-2">
-              <UBadge color="info" variant="solid" size="xs" label="EXTENSION REQUESTED" />
+              <UBadge color="info" variant="solid" size="sm" label="EXTENSION REQUESTED" />
               <span class="text-default">
                 Extend drop-off to
                 <strong class="text-highlighted">
@@ -608,7 +608,7 @@ onBeforeUnmount(() => {
 
             <div class="flex items-center gap-1.5">
               <UButton
-                size="xs"
+                size="md"
                 color="success"
                 variant="solid"
                 label="Approve Extension"
@@ -617,7 +617,7 @@ onBeforeUnmount(() => {
                 @click="handleExtensionDecision(booking, true)"
               />
               <UButton
-                size="xs"
+                size="md"
                 color="error"
                 variant="outline"
                 label="Decline"
@@ -636,7 +636,7 @@ onBeforeUnmount(() => {
             "
             class="flex flex-wrap items-center gap-2 rounded-xl border border-warning/30 bg-warning/10 p-3 text-xs text-default"
           >
-            <UBadge color="warning" variant="solid" size="xs" label="AWAITING EXTENSION PAYMENT" />
+            <UBadge color="warning" variant="solid" size="sm" label="AWAITING EXTENSION PAYMENT" />
             <span>
               Approved drop-off:
               <strong class="text-highlighted">
@@ -737,7 +737,7 @@ onBeforeUnmount(() => {
             <ClientOnly>
               <UButton
                 round
-                size="sm"
+                size="md"
                 color="primary"
                 variant="outline"
                 icon="i-mdi-refresh"
@@ -747,7 +747,7 @@ onBeforeUnmount(() => {
               />
             </ClientOnly>
             <UButton
-              size="sm"
+              size="md"
               color="primary"
               variant="solid"
               icon="i-mdi-plus"
@@ -769,7 +769,7 @@ onBeforeUnmount(() => {
               { label: 'Event Gear', value: 'event_gear' }
             ]"
             :key="cat.value"
-            size="xs"
+            size="sm"
             :color="listingCategoryFilter === cat.value ? 'accent' : 'neutral'"
             :variant="listingCategoryFilter === cat.value ? 'solid' : 'outline'"
             class="rounded-full px-3.5 font-medium"
@@ -801,10 +801,10 @@ onBeforeUnmount(() => {
             />
 
             <div class="absolute top-3 left-3 flex flex-wrap gap-1.5">
-              <UBadge color="accent" variant="solid" size="xs" class="uppercase">
+              <UBadge color="accent" variant="solid" size="sm" class="uppercase">
                 {{ listing.category.replace('_', ' ') }}
               </UBadge>
-              <UBadge :color="listing.is_available ? 'success' : 'error'" variant="solid" size="xs">
+              <UBadge :color="listing.is_available ? 'success' : 'error'" variant="solid" size="sm">
                 {{ listing.is_available ? 'Available' : 'Paused' }}
               </UBadge>
             </div>
