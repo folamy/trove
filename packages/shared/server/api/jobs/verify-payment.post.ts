@@ -57,9 +57,10 @@ export default defineEventHandler(async event => {
   if (combineError) {
     throw createError({ statusCode: 500, statusMessage: combineError.message })
   }
-  const freeLimit = Number(settings?.free_active_jobs_limit ?? 1)
-  const extraJobFee = Number(settings?.extra_job_post_fee_ngn ?? 2500)
-  const featuredBoostFee = Number(settings?.featured_job_boost_fee_ngn ?? 4000)
+  const freeLimit = Math.max(0, Number(settings?.free_active_jobs_limit ?? 1))
+  const extraJobFee = Number(settings?.extra_job_post_fee_ngn) || 2500
+  const featuredBoostFee = Number(settings?.featured_job_boost_fee_ngn) || 4000
+
   const openCount = openJobsCount ?? 0
 
   const isBoostOnly = action === 'boost'

@@ -198,15 +198,25 @@ useSeoMeta({
         </p>
       </div>
 
-      <div class="flex items-center gap-2">
+      <div class="flex items-center flex-wrap gap-px sm:gap-2">
         <UButton
           round
           color="neutral"
           variant="outline"
           icon="i-mdi-refresh"
+          label="Refresh"
           aria-label="Refresh jobs"
           :loading="status === 'pending'"
           @click="refresh()"
+        />
+        <UButton
+          v-if="uid"
+          to="/users/jobs/manage/post"
+          color="primary"
+          variant="outline"
+          icon="i-mdi-file-document-check-outline"
+          label="Post a Job"
+          class="rounded-full"
         />
         <UButton
           to="/users/jobs/applications?tab=saved"
@@ -224,16 +234,6 @@ useSeoMeta({
           variant="outline"
           icon="i-mdi-file-document-check-outline"
           label="My Applications"
-          class="rounded-full"
-        />
-
-        <UButton
-          v-if="uid"
-          to="/users/jobs/manage/post"
-          color="primary"
-          variant="outline"
-          icon="i-mdi-file-document-check-outline"
-          label="Post a Job"
           class="rounded-full"
         />
       </div>

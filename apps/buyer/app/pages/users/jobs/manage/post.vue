@@ -23,7 +23,7 @@ const uid = computed(() => user.value?.sub ?? user.value?.id ?? null)
 const saving = ref(false)
 const logoInputRef = ref<HTMLInputElement | null>(null)
 
-const { data: jobPricing } = await useAsyncData(
+const { data: jobPricing, refresh: refreshPricing } = await useAsyncData(
   () => `job-post-pricing-${uid.value ?? 'anon'}`,
   async () => {
     const [settingsRes, countRes] = await Promise.all([
@@ -42,13 +42,14 @@ const { data: jobPricing } = await useAsyncData(
     ])
 
     return {
-      freeLimit: Number(settingsRes.data?.free_active_jobs_limit ?? 1),
-      extraJobFee: Number(settingsRes.data?.extra_job_post_fee_ngn ?? 2500),
-      featuredBoostFee: Number(settingsRes.data?.featured_job_boost_fee_ngn ?? 4000),
+      freeLimit: Math.max(0, Number(settingsRes.data?.free_active_jobs_limit ?? 1)),
+      extraJobFee: Number(settingsRes.data?.extra_job_post_fee_ngn) || 2500,
+      featuredBoostFee: Number(settingsRes.data?.featured_job_boost_fee_ngn) || 4000,
       openCount: countRes.count ?? 0
     }
   },
   {
+    getCachedData: () => undefined,
     default: () => ({
       freeLimit: 1,
       extraJobFee: 2500,
@@ -308,6 +309,10 @@ watchEffect(() => {
     title: 'Post a Job',
     caption: 'Reach corporate professionals and skilled tradespeople across Nigeria'
   })
+})
+
+onMounted(() => {
+  refreshPricing()
 })
 </script>
 

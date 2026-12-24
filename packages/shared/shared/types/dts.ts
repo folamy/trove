@@ -131,3 +131,33 @@ export interface PageHeader {
   title: string
   caption?: string
 }
+
+// Error Typing
+// shared/types/supabase-errors.ts
+type SupabaseClient = ReturnType<typeof useSupabaseClient>
+
+// Database / PostgREST error (PostgrestError)
+export type DbError = NonNullable<
+  Awaited<ReturnType<ReturnType<SupabaseClient['from']>['select']>>['error']
+>
+
+// Auth error (AuthError)
+export type AuthError = Awaited<ReturnType<SupabaseClient['auth']['signInWithPassword']>>['error']
+
+// Edge Functions error
+export type FunctionsError = Awaited<ReturnType<SupabaseClient['functions']['invoke']>>['error']
+
+// Storage error (StorageError)
+export type StorageError = Awaited<
+  ReturnType<ReturnType<SupabaseClient['storage']['from']>['upload']>
+>['error']
+
+export function isDbError(error: unknown): error is DbError {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    'message' in error &&
+    'details' in error
+  )
+}

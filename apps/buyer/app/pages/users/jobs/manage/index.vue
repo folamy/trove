@@ -254,8 +254,13 @@ async function handleApplicationStatusChange(appId: string, nextStatus: string) 
 
     await refresh()
   } catch (error) {
-    const msg = error instanceof Error ? error.message : 'Failed to update status'
-    notify({ message: msg, type: 'negative' })
+    if (error instanceof Error) {
+      notify({ message: error.message, type: 'negative' })
+    } else if (isDbError(error)) {
+      notify({ message: error.message, type: 'negative' })
+    } else {
+      notify({ message: 'Failed to update status', type: 'negative' })
+    }
   } finally {
     updatingAppId.value = null
   }
