@@ -28,6 +28,7 @@
   "dependencies": {
     "google-libphonenumber": "^3.2.48"
   },
+  "packageManager": "pnpm@12.30.1", 
   "devDependencies": {
     "@types/google-libphonenumber": "^7.4.31",
     "concurrently": "^10.1.0",
