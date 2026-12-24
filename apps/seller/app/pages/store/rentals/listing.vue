@@ -42,7 +42,7 @@ const form = reactive({
   rate_amount: 25_000,
   rate_unit: 'day' as PaymentPlans,
   security_deposit: 10_000,
-  state: 'Santiago',
+  state: 'Lagos',
   city: '',
   pickup_address: '',
   specifications: [] as { name: string; value: string }[],
