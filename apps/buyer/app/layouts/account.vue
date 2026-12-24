@@ -90,7 +90,7 @@ const isLinkActive = (linkPath?: string) => {
           <!-- Mobile Horizontal Account Nav Strip (< 1024px) -->
           <nav
             aria-label="Account sections"
-            class="flex items-center overflow-x-auto border-t border-default bg-default px-8 lg:hidden"
+            class="flex items-center overflow-x-auto border-t border-default bg-default px-2 h-[40px] lg:hidden"
           >
             <NuxtLink
               v-for="item in buyerAuthenticatedNavs"
