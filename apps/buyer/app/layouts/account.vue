@@ -96,7 +96,7 @@ const isLinkActive = (linkPath?: string) => {
               v-for="item in buyerAuthenticatedNavs"
               :key="item.to"
               :to="item.to"
-              class="flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-.5 text-xs font-semibold transition"
+              class="flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-.5 text-xs font-semibold transition h-full!"
               :class="
                 isLinkActive(item.to)
                   ? 'border-primary text-primary'
