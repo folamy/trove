@@ -22,7 +22,7 @@ const { pageTitle, setPageTitle } = usePageTitle()
 const saving = ref(false)
 const sellerId = computed(() => user.value?.sub ?? user.value?.id ?? null)
 const fileInputRef = ref<HTMLInputElement | null>(null)
-
+const { data: ngStates } = await useGetNgState()
 const paymentPlanOpts: PaymentPlans[] = ['hour', 'day', 'week', 'month', 'year']
 
 const listCategories: { label: string; value: ListingCategoryValue }[] = [
@@ -202,7 +202,7 @@ watchEffect(() => {
           </div>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 md:w-fit w-full justify-around">
           <UButton color="neutral" variant="ghost" label="Cancel" to="/store/rentals" />
           <UButton
             type="submit"
@@ -381,7 +381,14 @@ watchEffect(() => {
             <h2 class="text-base font-bold text-highlighted">Pickup Location</h2>
 
             <UFormField label="State *" name="state">
-              <UInput v-model="form.state" placeholder="e.g., Santiago" class="w-full" />
+              <USelect
+                v-model="form.state"
+                :items="ngStates"
+                class="w-full"
+                placeholder="Select a state"
+                label-key="state"
+                value-key="state"
+              />
             </UFormField>
 
             <UFormField label="City / Area *" name="city">
@@ -410,6 +417,28 @@ watchEffect(() => {
               <span class="text-sm text-default">Published on Marketplace</span>
               <USwitch v-model="form.published" color="primary" />
             </div>
+          </div>
+
+          <div
+            class="flex justify-around items-center rounded-2xl border border-default bg-default p-4 sm:p-5"
+          >
+            <UButton
+              color="neutral"
+              variant="outline"
+              label="Cancel"
+              to="/store/rentals"
+              class="px-5"
+            />
+            <UButton
+              type="submit"
+              color="primary"
+              variant="solid"
+              icon="i-mdi-check"
+              label="Publish Listing"
+              class="rounded-full px-5 font-bold"
+              :loading="saving"
+              :disabled="saving"
+            />
           </div>
         </div>
       </div>
