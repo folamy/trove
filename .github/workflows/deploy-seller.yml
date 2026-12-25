@@ -11,6 +11,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: pnpm/action-setup@v4
+
       - name: Deploy Seller App on Vercel Servers
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
