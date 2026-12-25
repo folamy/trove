@@ -24,6 +24,17 @@ const form = reactive({
   address: ''
 })
 
+const { data: ngLocations, status: locationsStatus } = await useGetNgLocations(() => form.state)
+
+watch(
+  () => form.state,
+  (next, prev) => {
+    if (prev && next !== prev) {
+      form.city = ''
+    }
+  }
+)
+
 watch(
   [profile, user],
   ([p, u]) => {
@@ -118,7 +129,7 @@ watchEffect(() => {
           </UFormField>
 
           <UFormField label="State *" name="state">
-            <USelect
+            <USelectMenu
               v-model="form.state"
               :items="stateItems"
               placeholder="Select state"
@@ -127,8 +138,16 @@ watchEffect(() => {
             />
           </UFormField>
 
-          <UFormField label="City / Town *" name="city">
-            <UInput v-model="form.city" placeholder="e.g., Lagos, Abuja" class="w-full" />
+          <UFormField label="City / LGA" name="city">
+            <USelectMenu
+              v-model="form.city"
+              :items="ngLocations.combined"
+              icon="i-mdi-map-marker-outline"
+              :placeholder="form.state ? 'Search or select city / LGA' : 'Select state first'"
+              :disabled="!form.state"
+              :loading="locationsStatus === 'pending'"
+              class="w-full"
+            />
           </UFormField>
 
           <UFormField label="Street Address / Landmark *" name="address">

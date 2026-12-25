@@ -1,5 +1,5 @@
 <script setup lang="ts">
-type PillarTab = 'retail' | 'rentals' | 'jobs'
+type PillarTab = 'retail' | 'rentals' | 'jobs' | 'kitchen'
 
 definePageMeta({
   layout: false
@@ -21,12 +21,14 @@ const searchScope = ref<PillarTab>('retail')
 const scopeOptions = [
   { label: 'Shop', value: 'retail' },
   { label: 'Rentals', value: 'rentals' },
+  { label: 'Kitchen', value: 'kitchen' },
   { label: 'Jobs', value: 'jobs' }
 ]
 
 const navigation = [
   { label: 'Shop', to: '/retail', icon: 'i-mdi-shopping-outline' },
   { label: 'Rentals', to: '/rentals', icon: 'i-mdi-car-key' },
+  { label: 'Kitchen', to: '/kitchen', icon: 'i-mdi-utensils' },
   { label: 'Jobs', to: '/jobs', icon: 'i-mdi-briefcase-outline' },
   { label: 'Stores', to: '/stores', icon: 'i-mdi-storefront-outline' }
 ]
@@ -38,7 +40,9 @@ function handleHeroSearch() {
       ? '/shop'
       : searchScope.value === 'rentals'
         ? '/rentals'
-        : '/jobs'
+        : searchScope.value === 'kitchen'
+          ? '/kitchen'
+          : '/jobs'
 
   navigateTo(q ? { path: basePath, query: { q } } : basePath)
 }
@@ -96,6 +100,34 @@ const pillars = {
       price: '₦45,000 / day',
       oldPrice: '',
       actionLabel: 'Check Dates'
+    }
+  },
+  kitchen: {
+    badge: 'KITCHEN',
+    color: 'primary' as const,
+    iconBg: 'bg-primary text-white',
+    title: 'Freshly cooked meals, swallows, grills & event platters delivered hot by Trove Riders',
+    description:
+      'Order instant daily meals or pre-book event catering platters from verified local kitchens and home chefs—customized with your favorite swallows, add-ons, and takeaway packaging.',
+    highlights: [
+      'Instant hot meals & pre-order catering platters',
+      'Custom swallows, proteins & takeaway packaging',
+      'Verified local kitchens & PIN-protected Trove delivery'
+    ],
+
+    ctaLabel: 'Order Now',
+    ctaTo: '/kitchen',
+    preview: {
+      tag: '25 MINS PREP',
+      tagColor: 'primary' as const,
+      iconBg: 'bg-primary text-white',
+      icon: 'i-mdi-silverware-fork-knife',
+      title: 'Smoky Party Jollof & Peppered Chicken',
+      subtitle: 'Ikeja GRA, Lagos • Custom Swallow & Pack Options',
+      meta: '4.9 ★ (112 orders) • Trove Hot Dispatch',
+      price: '₦4,500',
+      oldPrice: '₦5,200',
+      actionLabel: 'Customize Meal'
     }
   },
   jobs: {
@@ -218,7 +250,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('scroll', handleScroll)
 })
 
-const heroWords = ['Shop.', 'Rent.', 'Hire.', 'Thrive.']
+const heroWords = ['Shop.', 'Dine.', 'Rent.', 'Hire.', 'Thrive.']
 const activeWordIndex = ref(0)
 const showDots = ref(false)
 const dotCount = ref(1)
@@ -402,7 +434,7 @@ onBeforeUnmount(() => {
                 variant="solid"
                 class="px-3.5 py-1 text-xs font-bold tracking-wider uppercase"
               >
-                ONE ACCOUNT • THREE WAYS TO CONNECT
+                ONE ACCOUNT • FOUR WAYS TO CONNECT
               </UBadge>
 
               <h1
@@ -467,7 +499,9 @@ onBeforeUnmount(() => {
                       ? 'Search phones, fashion, home gear...'
                       : searchScope === 'rentals'
                         ? 'Search cars, motorcycles, tools...'
-                        : 'Search job titles, companies, roles...'
+                        : searchScope === 'kitchen'
+                          ? 'Search jollof, swallows, grills, catering...'
+                          : 'Search job titles, companies, roles...'
                   "
                 />
 
@@ -483,7 +517,7 @@ onBeforeUnmount(() => {
             </div>
 
             <!-- 3-Pillar Interactive Quick-Switch Cards -->
-            <div class="mx-auto mt-7 grid max-w-4xl grid-cols-1 gap-3 text-left sm:grid-cols-3">
+            <div class="mx-auto mt-7 grid max-w-4xl grid-cols-1 gap-3 text-left sm:grid-cols-4">
               <button
                 type="button"
                 class="flex items-center gap-3 rounded-2xl border bg-default/95 p-4 transition duration-200 hover:-translate-y-0.5 hover:shadow-md"
@@ -525,6 +559,28 @@ onBeforeUnmount(() => {
                   <div class="text-xs text-muted">Cars, bikes & equipment</div>
                 </div>
               </button>
+              <button
+                type="button"
+                class="flex items-center gap-3 rounded-2xl border bg-default/95 p-4 transition duration-200 hover:-translate-y-0.5 hover:shadow-md"
+                :class="
+                  activeTab === 'kitchen'
+                    ? 'border-primary ring-2 ring-primary/20'
+                    : 'border-default'
+                "
+                @click="selectPillar('kitchen')"
+              >
+                <span
+                  class="grid size-10 shrink-0 place-items-center rounded-full bg-primary text-white"
+                >
+                  <UIcon name="i-mdi-silverware-fork-knife" class="size-5" />
+                </span>
+                <div>
+                  <div class="text-sm font-bold text-highlighted">Kitchen</div>
+                  <div class="text-xs text-muted"
+                    >Instant hot meals & pre-order catering platters</div
+                  >
+                </div>
+              </button>
 
               <button
                 type="button"
@@ -548,7 +604,7 @@ onBeforeUnmount(() => {
           </div>
         </section>
 
-        <!-- INTERACTIVE 3-PILLAR SHOWCASE -->
+        <!-- INTERACTIVE 4-PILLAR SHOWCASE -->
         <section class="mx-auto max-w-6xl px-4 py-14 sm:py-20">
           <!-- Pill Switcher -->
           <div class="mb-8 flex justify-center">
@@ -559,6 +615,7 @@ onBeforeUnmount(() => {
                 v-for="tab in [
                   { key: 'retail', label: 'Retail Marketplace', icon: 'i-mdi-shopping-outline' },
                   { key: 'rentals', label: 'Rental Services', icon: 'i-mdi-car-key' },
+                  { key: 'kitchen', label: 'Kitchen', icon: 'i-mdi-silverware-fork-knife' },
                   { key: 'jobs', label: 'Job Board', icon: 'i-mdi-briefcase-outline' }
                 ]"
                 :key="tab.key"
@@ -1021,6 +1078,7 @@ onBeforeUnmount(() => {
               <div class="flex flex-col gap-1.5 text-muted">
                 <NuxtLink to="/retail" class="hover:text-primary">Shop Retail</NuxtLink>
                 <NuxtLink to="/rentals" class="hover:text-primary">Rental Services</NuxtLink>
+                <NuxtLink to="/kitchen" class="hover:text-primary">Kitchen</NuxtLink>
                 <NuxtLink to="/jobs" class="hover:text-primary">Job Board</NuxtLink>
                 <NuxtLink to="/stores" class="hover:text-primary">Verified Stores</NuxtLink>
               </div>

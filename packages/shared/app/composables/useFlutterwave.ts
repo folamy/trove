@@ -5,6 +5,8 @@ interface PayOptions {
   customerEmail: string
   customerPhone?: string
   customerName?: string
+  title?: string
+  description?: string
   tx_ref: string
   currency?: string
   meta?: Record<string, string | number | boolean>
@@ -90,8 +92,8 @@ export function useFlutterwave() {
           name: options.customerName || ''
         },
         customizations: {
-          title: 'Trove e-Store',
-          description: 'Payment for items ordered on Trove e-Store',
+          title: options.title ?? 'Trove e-Store',
+          description: options.description ?? 'Payment for items ordered on Trove e-Store',
           logo: `${globalThis.window.location.origin}/icons/logo-1.png`
         },
         ...(options.meta ? { meta: options.meta } : {}),

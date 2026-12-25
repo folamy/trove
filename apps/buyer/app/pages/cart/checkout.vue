@@ -53,6 +53,20 @@ const [, { data: ngStates, status: statesStatus }, { data: logisticsSettings }] 
   ]
 )
 
+// state and city/ng locations
+const { data: ngLocations, status: locationsStatus } = await useGetNgLocations(
+  () => deliveryDetails.state
+)
+
+watch(
+  () => deliveryDetails.state,
+  (next, prev) => {
+    if (prev && next !== prev) {
+      deliveryDetails.city = ''
+    }
+  }
+)
+
 const uniqueSellerIds = computed(
   () => [...new Set(cartItems.value.map(item => item.seller_id).filter(Boolean))] as string[]
 )
@@ -412,7 +426,7 @@ async function handleCheckoutSubmit() {
               </UFormField>
 
               <UFormField label="State *" name="state">
-                <USelect
+                <USelectMenu
                   v-model="deliveryDetails.state"
                   :items="stateItems"
                   placeholder="Select state"
@@ -421,10 +435,16 @@ async function handleCheckoutSubmit() {
                 />
               </UFormField>
 
-              <UFormField label="City / Town *" name="city">
-                <UInput
+              <UFormField label="City / LGA *" name="city">
+                <USelectMenu
                   v-model="deliveryDetails.city"
-                  placeholder="Enter city or town"
+                  :items="ngLocations.combined"
+                  icon="i-mdi-map-marker-outline"
+                  :placeholder="
+                    deliveryDetails.state ? 'Search or select city / LGA' : 'Select state first'
+                  "
+                  :disabled="!deliveryDetails.state"
+                  :loading="locationsStatus === 'pending'"
                   class="w-full"
                 />
               </UFormField>

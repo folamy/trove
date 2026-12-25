@@ -626,6 +626,224 @@ export type Database = {
           },
         ]
       }
+      kitchen_menu_items: {
+        Row: {
+          category: string
+          created_at: string
+          description: string | null
+          discount_percent: number
+          id: string
+          images: string[]
+          is_available: boolean
+          min_order_qty: number
+          modifier_groups: NonNullable<Json>
+          name: string
+          order_type: string
+          preorder_notice_hours: number
+          prep_minutes: number
+          price: number
+          published: boolean
+          requires_packaging: boolean
+          seller_id: string
+          slug: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          category?: string
+          created_at?: string
+          description?: string | null
+          discount_percent?: number
+          id?: string
+          images?: string[]
+          is_available?: boolean
+          min_order_qty?: number
+          modifier_groups?: NonNullable<Json>
+          name: string
+          order_type?: string
+          preorder_notice_hours?: number
+          prep_minutes?: number
+          price: number
+          published?: boolean
+          requires_packaging?: boolean
+          seller_id: string
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          description?: string | null
+          discount_percent?: number
+          id?: string
+          images?: string[]
+          is_available?: boolean
+          min_order_qty?: number
+          modifier_groups?: NonNullable<Json>
+          name?: string
+          order_type?: string
+          preorder_notice_hours?: number
+          prep_minutes?: number
+          price?: number
+          published?: boolean
+          requires_packaging?: boolean
+          seller_id?: string
+          slug?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kitchen_menu_items_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "sellers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      kitchen_order_items: {
+        Row: {
+          created_at: string
+          id: string
+          item_name: string
+          kitchen_order_id: string
+          menu_item_id: string
+          packaging_fee: number
+          quantity: number
+          selected_modifiers: NonNullable<Json>
+          selected_packaging: Json | null
+          special_instructions: string | null
+          unit_price: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          item_name: string
+          kitchen_order_id: string
+          menu_item_id: string
+          packaging_fee?: number
+          quantity?: number
+          selected_modifiers?: NonNullable<Json>
+          selected_packaging?: Json | null
+          special_instructions?: string | null
+          unit_price: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          item_name?: string
+          kitchen_order_id?: string
+          menu_item_id?: string
+          packaging_fee?: number
+          quantity?: number
+          selected_modifiers?: NonNullable<Json>
+          selected_packaging?: Json | null
+          special_instructions?: string | null
+          unit_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kitchen_order_items_kitchen_order_id_fkey"
+            columns: ["kitchen_order_id"]
+            isOneToOne: false
+            referencedRelation: "kitchen_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kitchen_order_items_menu_item_id_fkey"
+            columns: ["menu_item_id"]
+            isOneToOne: false
+            referencedRelation: "kitchen_menu_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      kitchen_orders: {
+        Row: {
+          buyer_id: string
+          created_at: string
+          delivered_at: string | null
+          delivery_fee: number
+          delivery_pin: string
+          delivery_speed: string
+          flw_transaction_id: string | null
+          food_subtotal: number
+          id: string
+          order_number: string
+          order_type: string
+          packaging_total: number
+          paid_at: string | null
+          scheduled_for: string | null
+          seller_id: string
+          shipping_details: Json | null
+          status: string
+          total_amount: number
+          tx_ref: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          buyer_id: string
+          created_at?: string
+          delivered_at?: string | null
+          delivery_fee?: number
+          delivery_pin?: string
+          delivery_speed?: string
+          flw_transaction_id?: string | null
+          food_subtotal?: number
+          id?: string
+          order_number: string
+          order_type?: string
+          packaging_total?: number
+          paid_at?: string | null
+          scheduled_for?: string | null
+          seller_id: string
+          shipping_details?: Json | null
+          status?: string
+          total_amount?: number
+          tx_ref: string
+          updated_at?: string
+        }
+        Update: {
+          buyer_id?: string
+          created_at?: string
+          delivered_at?: string | null
+          delivery_fee?: number
+          delivery_pin?: string
+          delivery_speed?: string
+          flw_transaction_id?: string | null
+          food_subtotal?: number
+          id?: string
+          order_number?: string
+          order_type?: string
+          packaging_total?: number
+          paid_at?: string | null
+          scheduled_for?: string | null
+          seller_id?: string
+          shipping_details?: Json | null
+          status?: string
+          total_amount?: number
+          tx_ref?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kitchen_orders_buyer_id_fkey"
+            columns: ["buyer_id"]
+            isOneToOne: false
+            referencedRelation: "seller_public_profiles"
+            referencedColumns: ["seller_id"]
+          },
+          {
+            foreignKeyName: "kitchen_orders_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "sellers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       makers: {
         Row: {
           id: number
@@ -642,22 +860,52 @@ export type Database = {
         }
         Relationships: []
       }
+      ng_lgas: {
+        Row: {
+          id: number
+          name: string
+          state_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          id?: number
+          name: string
+          state_id: number
+        }
+        Update: {
+          id?: number
+          name?: string
+          state_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ng_lgas_state_id_fkey"
+            columns: ["state_id"]
+            isOneToOne: false
+            referencedRelation: "ng_states"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ng_states: {
         Row: {
           capital: string
           id: number
           state: string
+          towns: string[]
         }
         ComputedFields: never
         Insert: {
           capital: string
           id?: number
           state: string
+          towns?: string[]
         }
         Update: {
           capital?: string
           id?: number
           state?: string
+          towns?: string[]
         }
         Relationships: []
       }
@@ -946,6 +1194,9 @@ export type Database = {
           free_active_jobs_limit: number
           free_delivery_threshold_ngn: number
           id: number
+          kitchen_commission_percent: number
+          kitchen_delivery_fee_ngn: number
+          kitchen_express_surcharge_ngn: number
           min_payout_amount: number
           rental_commission_percent: number
           retail_commission_percent: number
@@ -968,6 +1219,9 @@ export type Database = {
           free_active_jobs_limit?: number
           free_delivery_threshold_ngn?: number
           id?: number
+          kitchen_commission_percent?: number
+          kitchen_delivery_fee_ngn?: number
+          kitchen_express_surcharge_ngn?: number
           min_payout_amount?: number
           rental_commission_percent?: number
           retail_commission_percent?: number
@@ -989,6 +1243,9 @@ export type Database = {
           free_active_jobs_limit?: number
           free_delivery_threshold_ngn?: number
           id?: number
+          kitchen_commission_percent?: number
+          kitchen_delivery_fee_ngn?: number
+          kitchen_express_surcharge_ngn?: number
           min_payout_amount?: number
           rental_commission_percent?: number
           retail_commission_percent?: number
@@ -1384,12 +1641,18 @@ export type Database = {
           city: string | null
           created_at: string
           description: string | null
+          has_kitchen: boolean
+          has_rentals: boolean
+          has_retail: boolean
           id: string
           is_active: boolean
           is_suspended: boolean
           is_verified: boolean
+          kitchen_is_open: boolean
+          kitchen_mode: string
           last_sign_in: string | null
           logo_url: string | null
+          packaging_options: NonNullable<Json>
           payout_account_name: string | null
           payout_account_number: string | null
           payout_bank_code: string | null
@@ -1408,12 +1671,18 @@ export type Database = {
           city?: string | null
           created_at?: string
           description?: string | null
+          has_kitchen?: boolean
+          has_rentals?: boolean
+          has_retail?: boolean
           id: string
           is_active?: boolean
           is_suspended?: boolean
           is_verified?: boolean
+          kitchen_is_open?: boolean
+          kitchen_mode?: string
           last_sign_in?: string | null
           logo_url?: string | null
+          packaging_options?: NonNullable<Json>
           payout_account_name?: string | null
           payout_account_number?: string | null
           payout_bank_code?: string | null
@@ -1431,12 +1700,18 @@ export type Database = {
           city?: string | null
           created_at?: string
           description?: string | null
+          has_kitchen?: boolean
+          has_rentals?: boolean
+          has_retail?: boolean
           id?: string
           is_active?: boolean
           is_suspended?: boolean
           is_verified?: boolean
+          kitchen_is_open?: boolean
+          kitchen_mode?: string
           last_sign_in?: string | null
           logo_url?: string | null
+          packaging_options?: NonNullable<Json>
           payout_account_name?: string | null
           payout_account_number?: string | null
           payout_bank_code?: string | null

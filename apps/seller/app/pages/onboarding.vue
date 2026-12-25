@@ -9,6 +9,13 @@ useSeoMeta({
   description: 'Customize your storefront identity, branding, and location on Trove.'
 })
 
+const config = useRuntimeConfig()
+const buyerHost = computed(() =>
+  String(config.public.buyerUrl || 'https://vercel.app')
+    .replace(/^https?:\/\//, '')
+    .replace(/\/$/, '')
+)
+
 const supabase = useSupabaseClient<Database>()
 const userStore = useUserStore()
 const { userEmail, isLoading: isLoadingUser } = storeToRefs(userStore)
@@ -30,11 +37,11 @@ const {
   isUploadingAsset
 } = useSellerProfile()
 
-const currentStep = ref(0)
+const currentStep = ref(1)
 const steps = [
   {
     title: 'Brand Identity',
-    description: 'Name, handle & visuals',
+    description: 'Verticals, name & visuals',
     icon: 'i-mdi-storefront-outline'
   },
   {
@@ -51,8 +58,27 @@ const form = reactive({
   description: '',
   supportPhone: profile.value?.phone_number || '',
   supportEmail: profile.value?.email || userEmail.value || '',
-  state: profile.value?.state ? String(profile.value.state) : 'Santiago',
-  city: profile.value?.city || 'Praia'
+  state: profile.value?.state ? String(profile.value.state) : '',
+  city: profile.value?.city || '',
+  hasRetail: true,
+  hasRentals: false,
+  hasKitchen: false
+})
+
+const { data: ngLocations, status: locationsStatus } = await useGetNgLocations(() => form.state)
+
+const selectedVerticalLabels = computed(() => {
+  const list: string[] = []
+  if (form.hasRetail) {
+    list.push('Retail Store')
+  }
+  if (form.hasRentals) {
+    list.push('Rentals')
+  }
+  if (form.hasKitchen) {
+    list.push('Kitchen & Food')
+  }
+  return list
 })
 
 const slugEditedManually = ref(false)
@@ -64,12 +90,43 @@ const pendingBannerFile = ref<File | null>(null)
 const logoInputRef = ref<HTMLInputElement | null>(null)
 const bannerInputRef = ref<HTMLInputElement | null>(null)
 
-const logoPreview = computed(() =>
-  pendingLogoFile.value ? URL.createObjectURL(pendingLogoFile.value) : '/icons/logo-light1.png'
+const logoObjectUrl = ref<string | null>(null)
+const bannerObjectUrl = ref<string | null>(null)
+
+watch(pendingLogoFile, file => {
+  if (logoObjectUrl.value) {
+    URL.revokeObjectURL(logoObjectUrl.value)
+  }
+  logoObjectUrl.value = file ? URL.createObjectURL(file) : null
+})
+
+watch(pendingBannerFile, file => {
+  if (bannerObjectUrl.value) {
+    URL.revokeObjectURL(bannerObjectUrl.value)
+  }
+  bannerObjectUrl.value = file ? URL.createObjectURL(file) : null
+})
+
+watch(
+  () => form.state,
+  (next, prev) => {
+    if (prev && next !== prev) {
+      form.city = ''
+    }
+  }
 )
-const bannerPreview = computed(() =>
-  pendingBannerFile.value ? URL.createObjectURL(pendingBannerFile.value) : '/store/bg-1.jpg'
-)
+
+onBeforeUnmount(() => {
+  if (logoObjectUrl.value) {
+    URL.revokeObjectURL(logoObjectUrl.value)
+  }
+  if (bannerObjectUrl.value) {
+    URL.revokeObjectURL(bannerObjectUrl.value)
+  }
+})
+
+const logoPreview = computed(() => logoObjectUrl.value || '/icons/logo-light1.png')
+const bannerPreview = computed(() => bannerObjectUrl.value || '/store/bg-1.jpg')
 
 watch(
   () => form.businessName,
@@ -111,6 +168,31 @@ watch(
     }, 350)
   }
 )
+
+// Guard direct UStepper header clicks so unvalidated steps cannot be skipped
+watch(currentStep, (next, prev) => {
+  if (next > 0 && selectedVerticalLabels.value.length === 0) {
+    notify({ message: 'Please select at least one business vertical', type: 'warning' })
+    currentStep.value = 0
+    return
+  }
+  if (
+    next > 0 &&
+    (!form.businessName.trim() ||
+      slugify(form.slug).length < 3 ||
+      slugStatus.value === 'taken' ||
+      slugStatus.value === 'checking')
+  ) {
+    currentStep.value = 0
+    return
+  }
+  if (
+    next > 1 &&
+    (!form.state || !form.city.trim() || !form.supportPhone.trim() || !form.supportEmail.trim())
+  ) {
+    currentStep.value = prev === 0 ? 1 : prev
+  }
+})
 
 const stateItems = computed(() => (ngStates.value ?? []).map((s: { state: string }) => s.state))
 
@@ -166,6 +248,19 @@ async function handleBannerChange(e: Event) {
   pendingBannerFile.value = compressed
 }
 
+function handleSteps() {
+  if (selectedVerticalLabels.value.length === 0) {
+    notify({ message: 'Please select at least one business vertical', type: 'warning' })
+    return
+  }
+
+  if (slugStatus.value === 'taken' || slugStatus.value === 'checking') {
+    currentStep.value = 0
+    return
+  }
+  currentStep.value = 1
+}
+
 async function handleCreateStore() {
   if (slugStatus.value === 'taken' || slugStatus.value === 'checking') {
     currentStep.value = 0
@@ -191,7 +286,10 @@ async function handleCreateStore() {
     state: form.state || null,
     city: form.city.trim() || null,
     logo_url: uploadedLogoUrl,
-    banner_url: uploadedBannerUrl
+    banner_url: uploadedBannerUrl,
+    has_retail: form.hasRetail,
+    has_rentals: form.hasRentals,
+    has_kitchen: form.hasKitchen
   })
 
   if (created) {
@@ -202,7 +300,6 @@ async function handleCreateStore() {
 
 <template>
   <UApp>
-    <!-- <PwaInstallBanner app-name="Trove e-Seller" /> -->
     <div class="min-h-dvh bg-muted/30 text-default">
       <!-- Minimal Onboarding Header -->
       <header class="border-b border-default bg-default/85 backdrop-blur-md">
@@ -214,18 +311,7 @@ async function handleCreateStore() {
           </div>
 
           <div class="flex items-center gap-2">
-            <DarkModeSwitch
-              variant="ghost"
-              color="neutral"
-              :ui="{
-                content: 'min-w-fit ring-0',
-                item: 'cursor-pointer',
-                base: 'size-9 p-0 flex items-center justify-center rounded-full cursor-pointer',
-                leading: 'static inset-auto p-0 flex items-center justify-center',
-                trailing: 'hidden',
-                value: 'hidden'
-              }"
-            />
+            <DarkModeSwitch variant="ghost" color="neutral" />
             <UButton
               size="sm"
               color="error"
@@ -242,41 +328,92 @@ async function handleCreateStore() {
       <!-- Main Split Workspace -->
       <main class="mx-auto max-w-6xl p-4 py-8 sm:p-6 lg:py-10">
         <div class="mb-8">
-          <UStepper v-model="currentStep" :items="steps" color="primary" />
+          <UStepper
+            v-model="currentStep"
+            :items="steps"
+            color="primary"
+            :disabled="isLoadingSeller || isUploadingAsset"
+          />
         </div>
 
         <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
           <!-- Left: Active Step Form (7 cols) -->
           <div
-            class="rounded-3xl border border-default bg-default p-6 shadow-sm sm:p-8 lg:col-span-7"
+            class="rounded-3xl border border-default bg-default p-6 shadow-sm sm:p-8 lg:col-span-7 h-full"
           >
-            <!-- STEP 1: BRAND IDENTITY -->
+            <!-- STEP 1: BRAND IDENTITY & VERTICALS -->
             <UForm
               v-if="currentStep === 0"
               :schema="sellerOnboardingStep1Schema"
               :state="form"
               class="space-y-5"
-              @submit="
-                () => {
-                  if (slugStatus !== 'taken' && slugStatus !== 'checking') currentStep = 1
-                }
-              "
+              @submit="handleSteps"
             >
+              <div class="space-y-2">
+                <label class="block text-xs font-bold text-highlighted">
+                  What will you offer on Trove? *
+                  <span class="font-normal text-muted">(Select one or more)</span>
+                </label>
+                <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                  <button
+                    type="button"
+                    class="flex items-center gap-2.5 rounded-xl border p-3 text-left transition"
+                    :class="
+                      form.hasRetail
+                        ? 'border-primary bg-primary/10 text-primary'
+                        : 'border-default text-muted hover:border-primary/40'
+                    "
+                    @click="form.hasRetail = !form.hasRetail"
+                  >
+                    <UIcon name="i-mdi-shopping-outline" class="size-5 shrink-0" />
+                    <span class="text-xs font-bold">Retail Store</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    class="flex items-center gap-2.5 rounded-xl border p-3 text-left transition"
+                    :class="
+                      form.hasRentals
+                        ? 'border-primary bg-primary/10 text-primary'
+                        : 'border-default text-muted hover:border-primary/40'
+                    "
+                    @click="form.hasRentals = !form.hasRentals"
+                  >
+                    <UIcon name="i-mdi-car-key" class="size-5 shrink-0" />
+                    <span class="text-xs font-bold">Rentals</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    class="flex items-center gap-2.5 rounded-xl border p-3 text-left transition"
+                    :class="
+                      form.hasKitchen
+                        ? 'border-primary bg-primary/10 text-primary'
+                        : 'border-default text-muted hover:border-primary/40'
+                    "
+                    @click="form.hasKitchen = !form.hasKitchen"
+                  >
+                    <UIcon name="i-mdi-silverware-fork-knife" class="size-5 shrink-0" />
+                    <span class="text-xs font-bold">Kitchen & Food</span>
+                  </button>
+                </div>
+              </div>
+
               <div>
                 <h1 class="text-xl font-extrabold text-highlighted sm:text-2xl">
                   Give your store an identity
                 </h1>
                 <p class="mt-1 text-xs text-muted">
-                  Choose your store name, claim a custom storefront URL, and add branding.
+                  Choose your business name, claim a custom URL, and add branding.
                 </p>
               </div>
 
               <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <UFormField label="Store / Business Name *" name="businessName">
+                <UFormField label="Store / Kitchen Name *" name="businessName">
                   <UInput
                     v-model="form.businessName"
                     icon="i-mdi-storefront-outline"
-                    placeholder="e.g., Praia Tech Store"
+                    placeholder="e.g., Mama Put Express"
                     class="w-full"
                   />
                 </UFormField>
@@ -289,7 +426,7 @@ async function handleCreateStore() {
                 >
                   <UInput
                     v-model="form.slug"
-                    placeholder="praia-tech-store"
+                    placeholder="mama-put-express"
                     class="w-full"
                     @input="slugEditedManually = true"
                   >
@@ -378,11 +515,11 @@ async function handleCreateStore() {
                 </div>
               </div>
 
-              <UFormField label="About Your Store" name="description">
+              <UFormField label="About Your Business" name="description">
                 <UTextarea
                   v-model="form.description"
                   :rows="3"
-                  placeholder="Tell customers what you sell, rental fleet highlights, or delivery speed..."
+                  placeholder="Tell customers what you sell, menu specialties, or rental fleet highlights..."
                   class="w-full"
                 />
               </UFormField>
@@ -399,8 +536,6 @@ async function handleCreateStore() {
                 />
               </div>
             </UForm>
-
-            <!-- STEP 2: CONTACT & LOCATION -->
             <!-- STEP 2: CONTACT & LOCATION -->
             <UForm
               v-else-if="currentStep === 1"
@@ -414,27 +549,30 @@ async function handleCreateStore() {
                   Location & customer support
                 </h2>
                 <p class="mt-1 text-xs text-muted">
-                  Help local buyers know where you ship from and how to reach you.
+                  Help local buyers know where you operate and how to reach you.
                 </p>
               </div>
 
               <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <UFormField label="State *" name="state">
-                  <USelect
+                  <USelectMenu
                     v-model="form.state"
                     :items="stateItems"
-                    icon="i-mdi-island"
+                    icon="i-mdi-map-outline"
                     placeholder="Select state"
                     :loading="statesStatus === 'pending'"
                     class="w-full"
                   />
                 </UFormField>
 
-                <UFormField label="City / Town *" name="city">
-                  <UInput
+                <UFormField label="City / LGA *" name="city">
+                  <USelectMenu
                     v-model="form.city"
+                    :items="ngLocations.combined"
                     icon="i-mdi-map-marker-outline"
-                    placeholder="e.g., Praia, Mindelo, Santa Maria"
+                    :placeholder="form.state ? 'Search or select city / LGA' : 'Select state first'"
+                    :disabled="!form.state"
+                    :loading="locationsStatus === 'pending'"
                     class="w-full"
                   />
                 </UFormField>
@@ -444,7 +582,7 @@ async function handleCreateStore() {
                     v-model="form.supportPhone"
                     type="tel"
                     icon="i-mdi-phone-outline"
-                    placeholder="e.g., +238 999 99 99"
+                    placeholder="e.g., 0801 234 5678"
                     class="w-full"
                   />
                 </UFormField>
@@ -483,7 +621,7 @@ async function handleCreateStore() {
             <div v-else class="space-y-5">
               <div>
                 <h2 class="text-xl font-extrabold text-highlighted sm:text-2xl">
-                  Ready to launch your store!
+                  Ready to launch your storefront!
                 </h2>
                 <p class="mt-1 text-xs text-muted">
                   Review your details below. You can update everything anytime in Store Settings.
@@ -494,12 +632,27 @@ async function handleCreateStore() {
                 class="divide-y divide-default rounded-2xl border border-default bg-muted/20 text-sm"
               >
                 <div class="flex items-center justify-between px-4 py-3">
-                  <span class="text-muted">Store Name</span>
+                  <span class="text-muted">Business Name</span>
                   <span class="font-bold text-highlighted">{{ form.businessName }}</span>
+                </div>
+                <div class="flex items-center justify-between gap-2 px-4 py-3">
+                  <span class="shrink-0 text-muted">Active Verticals</span>
+                  <div class="flex flex-wrap justify-end gap-1">
+                    <UBadge
+                      v-for="v in selectedVerticalLabels"
+                      :key="v"
+                      color="primary"
+                      variant="subtle"
+                      size="xs"
+                      :label="v"
+                    />
+                  </div>
                 </div>
                 <div class="flex items-center justify-between px-4 py-3">
                   <span class="text-muted">Public URL</span>
-                  <span class="font-medium text-primary">trove.cv/stores/{{ form.slug }}</span>
+                  <span class="font-medium text-primary"
+                    >{{ buyerHost }}/stores/{{ form.slug }}</span
+                  >
                 </div>
                 <div class="flex items-center justify-between px-4 py-3">
                   <span class="text-muted">Location</span>
@@ -536,6 +689,7 @@ async function handleCreateStore() {
               </div>
             </div>
           </div>
+
           <!-- Right: Live Storefront Preview (5 cols) -->
           <div class="lg:sticky lg:top-8 lg:col-span-5">
             <div class="mb-2 flex items-center justify-between px-1">
@@ -565,21 +719,32 @@ async function handleCreateStore() {
                   <div class="min-w-0 flex-1">
                     <div class="flex items-center gap-1.5">
                       <h3 class="truncate text-base font-bold text-highlighted">
-                        {{ form.businessName.trim() || 'Your Store Name' }}
+                        {{ form.businessName.trim() || 'Your Business Name' }}
                       </h3>
                       <UIcon name="i-mdi-check-decagram" class="size-4.5 shrink-0 text-primary" />
                     </div>
 
                     <p class="truncate text-xs text-muted">
-                      {{ [form.city, form.state].filter(Boolean).join(', ') || 'Praia, Santiago' }}
+                      {{ [form.city, form.state].filter(Boolean).join(', ') || 'Ikeja, Lagos' }}
                     </p>
                   </div>
+                </div>
+
+                <div class="flex flex-wrap gap-1.5">
+                  <UBadge
+                    v-for="v in selectedVerticalLabels"
+                    :key="v"
+                    color="neutral"
+                    variant="subtle"
+                    size="xs"
+                    :label="v"
+                  />
                 </div>
 
                 <p class="line-clamp-3 text-xs leading-relaxed text-muted">
                   {{
                     form.description.trim() ||
-                    'Your store bio will appear here so shoppers know what makes your products and rentals special.'
+                    'Your business bio will appear here so shoppers know what makes your offerings special.'
                   }}
                 </p>
 

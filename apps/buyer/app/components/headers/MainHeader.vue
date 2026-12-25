@@ -15,6 +15,7 @@ const sellerUrl = computed(() => useRuntimeConfig().public.sellerUrl.replace(/\/
 const navLinks = [
   { label: 'Retail', to: '/retail', icon: 'i-mdi-shopping-outline' },
   { label: 'Rentals', to: '/rentals', icon: 'i-mdi-car-key' },
+  { label: 'Kitchen', to: '/kitchen', icon: 'i-mdi-silverware-fork-knife' },
   { label: 'Jobs', to: '/jobs', icon: 'i-mdi-briefcase-outline' },
   { label: 'Stores', to: '/stores', icon: 'i-mdi-storefront-outline' }
 ]

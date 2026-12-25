@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { PackagingOption } from '../../../../../packages/shared/shared/utils/kitchen'
+
 definePageMeta({
   middleware: ['seller-auth', 'reset-page-title'],
   layout: 'auth'
@@ -22,16 +24,52 @@ if (!sellerProfile.value) {
   await refreshSeller()
 }
 
+// Resolve state name string cleanly whether DB currently holds a name ("Lagos") or legacy ID
+function resolveInitialStateName(raw: string | null | undefined): string {
+  const val = String(raw ?? '').trim()
+  if (!val) {
+    return ''
+  }
+  const matched = (states.value ?? []).find(
+    (s: { id: string | number; state: string }) =>
+      String(s.id) === val || s.state.toLowerCase() === val.toLowerCase()
+  )
+  return matched?.state ?? val
+}
+
 const form = reactive({
   businessName: sellerProfile.value?.business_name ?? '',
   slug: sellerProfile.value?.slug ?? '',
   description: sellerProfile.value?.description ?? '',
   supportPhone: sellerProfile.value?.support_phone ?? '',
   supportEmail: sellerProfile.value?.support_email ?? '',
-  state: sellerProfile.value?.state ?? '',
+  state: resolveInitialStateName(sellerProfile.value?.state),
   city: sellerProfile.value?.city ?? '',
-  isActive: sellerProfile.value?.is_active ?? true
+  isActive: sellerProfile.value?.is_active ?? true,
+  hasRetail: sellerProfile.value?.has_retail ?? true,
+  hasRentals: sellerProfile.value?.has_rentals ?? true,
+  hasKitchen: Boolean(sellerProfile.value?.has_kitchen),
+  kitchenIsOpen: sellerProfile.value?.kitchen_is_open ?? true,
+  packagingOptions: Array.isArray(sellerProfile.value?.packaging_options)
+    ? ([
+        ...(sellerProfile.value.packaging_options as unknown as PackagingOption[])
+      ] as PackagingOption[])
+    : [
+        { id: 'std-pack', name: 'Standard Takeaway Pack', price: 200 },
+        { id: 'bowl-pack', name: 'Microwaveable Bowl', price: 500 }
+      ]
 })
+
+const { data: ngLocations, status: locationsStatus } = await useGetNgLocations(() => form.state)
+
+watch(
+  () => form.state,
+  (next, prev) => {
+    if (prev && next !== prev) {
+      form.city = ''
+    }
+  }
+)
 
 const logoUrl = ref<string | null>(sellerProfile.value?.logo_url ?? null)
 const bannerUrl = ref<string | null>(sellerProfile.value?.banner_url ?? null)
@@ -41,19 +79,36 @@ const pendingBannerFile = ref<File | null>(null)
 const bannerInputRef = ref<HTMLInputElement | null>(null)
 const logoInputRef = ref<HTMLInputElement | null>(null)
 
-const logoPreview = computed(() =>
-  pendingLogoFile.value ? URL.createObjectURL(pendingLogoFile.value) : logoUrl.value
-)
-const bannerPreview = computed(() =>
-  pendingBannerFile.value ? URL.createObjectURL(pendingBannerFile.value) : bannerUrl.value
-)
+const logoObjectUrl = ref<string | null>(null)
+const bannerObjectUrl = ref<string | null>(null)
 
-const stateItems = computed(() =>
-  (states.value ?? []).map((s: { id: string | number; state: string }) => ({
-    label: s.state,
-    value: s.id
-  }))
-)
+watch(pendingLogoFile, file => {
+  if (logoObjectUrl.value) {
+    URL.revokeObjectURL(logoObjectUrl.value)
+  }
+  logoObjectUrl.value = file ? URL.createObjectURL(file) : null
+})
+
+watch(pendingBannerFile, file => {
+  if (bannerObjectUrl.value) {
+    URL.revokeObjectURL(bannerObjectUrl.value)
+  }
+  bannerObjectUrl.value = file ? URL.createObjectURL(file) : null
+})
+
+onBeforeUnmount(() => {
+  if (logoObjectUrl.value) {
+    URL.revokeObjectURL(logoObjectUrl.value)
+  }
+  if (bannerObjectUrl.value) {
+    URL.revokeObjectURL(bannerObjectUrl.value)
+  }
+})
+
+const logoPreview = computed(() => logoObjectUrl.value || logoUrl.value)
+const bannerPreview = computed(() => bannerObjectUrl.value || bannerUrl.value)
+
+const stateItems = computed(() => (states.value ?? []).map((s: { state: string }) => s.state))
 
 const slugStatus = ref<'idle' | 'checking' | 'available' | 'taken'>('idle')
 let slugTimer: ReturnType<typeof setTimeout> | null = null
@@ -95,9 +150,22 @@ watch(
   }
 )
 
+function addPackagingOption() {
+  form.packagingOptions.push({
+    id: `pack-${Date.now().toString(36)}`,
+    name: '',
+    price: 0
+  })
+}
+
+function removePackagingOption(idx: number) {
+  form.packagingOptions.splice(idx, 1)
+}
+
 async function handleBannerChange(e: Event) {
   const input = e.target as HTMLInputElement
   const [file] = [...(input.files ?? [])]
+  input.value = ''
   if (!file) {
     return
   }
@@ -113,7 +181,6 @@ async function handleBannerChange(e: Event) {
   const [compressed] = validFiles
   if (errors.length > 0 || !compressed) {
     notify({ message: errors[0] || 'Invalid banner image', type: 'warning' })
-    input.value = ''
     return
   }
 
@@ -123,6 +190,7 @@ async function handleBannerChange(e: Event) {
 async function handleLogoChange(e: Event) {
   const input = e.target as HTMLInputElement
   const [file] = [...(input.files ?? [])]
+  input.value = ''
   if (!file) {
     return
   }
@@ -138,7 +206,6 @@ async function handleLogoChange(e: Event) {
   const [compressed] = validFiles
   if (errors.length > 0 || !compressed) {
     notify({ message: errors[0] || 'Invalid logo image', type: 'warning' })
-    input.value = ''
     return
   }
 
@@ -146,6 +213,11 @@ async function handleLogoChange(e: Event) {
 }
 
 async function handleSaveSettings() {
+  if (!form.hasRetail && !form.hasRentals && !form.hasKitchen) {
+    notify({ message: 'Please keep at least one business vertical active', type: 'warning' })
+    return
+  }
+
   const cleanSlug = slugify(form.slug)
   if (!cleanSlug || slugStatus.value === 'taken') {
     notify({ message: 'Please choose an available store URL handle', type: 'warning' })
@@ -172,17 +244,31 @@ async function handleSaveSettings() {
     }
   }
 
+  const cleanPackaging = form.packagingOptions
+    .filter(p => p.name.trim())
+    .map(p => ({
+      id: p.id || `pack-${Date.now().toString(36)}`,
+      name: p.name.trim(),
+      price: Math.max(0, Number(p.price) || 0)
+    }))
+
   const ok = await updateSellerProfile({
     business_name: form.businessName.trim(),
     slug: cleanSlug,
     description: form.description.trim() || null,
     support_phone: form.supportPhone.trim() || null,
     support_email: form.supportEmail.trim() || null,
-    state: form.state ? String(form.state) : null,
+    state: form.state || null,
     city: form.city.trim() || null,
     logo_url: nextLogoUrl,
     banner_url: nextBannerUrl,
-    is_active: form.isActive
+    is_active: form.isActive,
+    has_retail: form.hasRetail,
+    has_rentals: form.hasRentals,
+    has_kitchen: form.hasKitchen,
+    kitchen_is_open: form.kitchenIsOpen,
+    packaging_options:
+      cleanPackaging as unknown as Database['public']['Tables']['sellers']['Update']['packaging_options']
   })
 
   if (!ok) {
@@ -212,7 +298,7 @@ useSeoMeta({
 watchEffect(() => {
   setPageTitle({
     title: 'Store Settings & Profile',
-    caption: 'Customize your public storefront branding, URL handle, and contact info'
+    caption: 'Customize your public storefront branding, active verticals, and contact info'
   })
 })
 </script>
@@ -357,6 +443,122 @@ watchEffect(() => {
           />
         </UFormField>
       </div>
+      <!-- Active Business Verticals & Kitchen Packaging -->
+      <div class="space-y-4 rounded-2xl border border-default bg-default p-4 sm:p-5">
+        <div>
+          <h2 class="text-base font-bold text-highlighted">Active Business Verticals</h2>
+          <p class="text-xs text-muted">
+            Enable or disable storefronts and sidebar tools for your business anytime
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div class="flex items-center justify-between rounded-xl border border-default p-3.5">
+            <div class="flex items-center gap-2.5">
+              <UIcon name="i-mdi-shopping-outline" class="size-5 text-primary" />
+              <div>
+                <div class="text-xs font-bold text-highlighted">Retail Store</div>
+                <div class="text-[11px] text-muted">Physical & digital goods</div>
+              </div>
+            </div>
+            <USwitch v-model="form.hasRetail" color="primary" />
+          </div>
+
+          <div class="flex items-center justify-between rounded-xl border border-default p-3.5">
+            <div class="flex items-center gap-2.5">
+              <UIcon name="i-mdi-car-key" class="size-5 text-primary" />
+              <div>
+                <div class="text-xs font-bold text-highlighted">Rentals</div>
+                <div class="text-[11px] text-muted">Cars, stays & gear</div>
+              </div>
+            </div>
+            <USwitch v-model="form.hasRentals" color="primary" />
+          </div>
+
+          <div class="flex items-center justify-between rounded-xl border border-default p-3.5">
+            <div class="flex items-center gap-2.5">
+              <UIcon name="i-mdi-silverware-fork-knife" class="size-5 text-primary" />
+              <div>
+                <div class="text-xs font-bold text-highlighted">Kitchen & Food</div>
+                <div class="text-[11px] text-muted">Meals & event catering</div>
+              </div>
+            </div>
+            <USwitch v-model="form.hasKitchen" color="primary" />
+          </div>
+        </div>
+
+        <!-- Kitchen Order Toggle & Packaging Tiers -->
+        <div v-if="form.hasKitchen" class="space-y-4 border-t border-default pt-4">
+          <div class="flex items-center justify-between gap-4">
+            <div>
+              <div class="text-sm font-semibold text-highlighted">Kitchen Accepting Orders</div>
+              <p class="text-xs text-muted">
+                {{
+                  form.kitchenIsOpen
+                    ? 'Open — buyers can place instant & pre-order meals'
+                    : 'Paused / Busy — temporarily disables ordering on your menu'
+                }}
+              </p>
+            </div>
+            <USwitch v-model="form.kitchenIsOpen" color="success" />
+          </div>
+
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="text-sm font-semibold text-highlighted">Takeaway Packaging Options</div>
+                <p class="text-xs text-muted">
+                  Buyers pick their preferred pack tier at checkout (100% goes to your kitchen)
+                </p>
+              </div>
+              <UButton
+                type="button"
+                size="xs"
+                color="primary"
+                variant="outline"
+                icon="i-mdi-plus"
+                label="Add Pack Tier"
+                class="rounded-full"
+                @click="addPackagingOption"
+              />
+            </div>
+
+            <div class="space-y-2">
+              <div
+                v-for="(pack, idx) in form.packagingOptions"
+                :key="pack.id"
+                class="flex items-center gap-2"
+              >
+                <UInput
+                  v-model="pack.name"
+                  placeholder="e.g., Standard Disposable Pack"
+                  class="flex-1"
+                />
+                <UInput
+                  v-model.number="pack.price"
+                  type="number"
+                  min="0"
+                  step="50"
+                  placeholder="200"
+                  class="w-32"
+                >
+                  <template #leading>
+                    <span class="text-xs text-muted">₦</span>
+                  </template>
+                </UInput>
+                <UButton
+                  type="button"
+                  size="xs"
+                  color="error"
+                  variant="ghost"
+                  icon="i-mdi-delete-outline"
+                  @click="removePackagingOption(idx)"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
 
       <!-- Contact, Location & Storefront Status -->
       <div class="space-y-4 rounded-2xl border border-default bg-default p-4 sm:p-5">
@@ -382,18 +584,25 @@ watchEffect(() => {
           </UFormField>
 
           <UFormField label="State *" name="state">
-            <USelect
+            <USelectMenu
               v-model="form.state"
               :items="stateItems"
-              value-key="value"
-              icon="i-mdi-island"
+              icon="i-mdi-map-outline"
               placeholder="Select state"
               class="w-full"
             />
           </UFormField>
 
-          <UFormField label="City / Town *" name="city">
-            <UInput v-model="form.city" icon="i-mdi-map-marker-outline" class="w-full" />
+          <UFormField label="City / LGA *" name="city">
+            <USelectMenu
+              v-model="form.city"
+              :items="ngLocations.combined"
+              icon="i-mdi-map-marker-outline"
+              :placeholder="form.state ? 'Search or select city / LGA' : 'Select state first'"
+              :disabled="!form.state"
+              :loading="locationsStatus === 'pending'"
+              class="w-full"
+            />
           </UFormField>
         </div>
 
@@ -405,7 +614,7 @@ watchEffect(() => {
             <p class="text-xs text-muted">
               {{
                 form.isActive
-                  ? 'Your store and published products are visible to buyers'
+                  ? 'Your store and published listings are visible to buyers'
                   : 'Vacation mode — temporarily hides your store from public browsing'
               }}
             </p>

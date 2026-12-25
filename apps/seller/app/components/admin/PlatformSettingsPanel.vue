@@ -2,6 +2,7 @@
 interface PlatformSettingsRow {
   retail_commission_percent: number
   rental_commission_percent: number
+  kitchen_commission_percent: number
   min_payout_amount: number
   verification_fee_ngn: number
   ad_daily_rate_ngn: number
@@ -14,6 +15,8 @@ interface PlatformSettingsRow {
   delivery_interstate_ngn: number
   delivery_express_surcharge_ngn: number
   free_delivery_threshold_ngn: number
+  kitchen_delivery_fee_ngn: number
+  kitchen_express_surcharge_ngn: number
   updated_at?: string
 }
 
@@ -59,7 +62,10 @@ const form = reactive({
   delivery_same_state_ngn: 2500,
   delivery_interstate_ngn: 4000,
   delivery_express_surcharge_ngn: 2000,
-  free_delivery_threshold_ngn: 0
+  free_delivery_threshold_ngn: 0,
+  kitchen_commission_percent: 10,
+  kitchen_delivery_fee_ngn: 1500,
+  kitchen_express_surcharge_ngn: 1000
 })
 
 watch(
@@ -82,6 +88,9 @@ watch(
     form.delivery_interstate_ngn = Number(s.delivery_interstate_ngn ?? 4000)
     form.delivery_express_surcharge_ngn = Number(s.delivery_express_surcharge_ngn ?? 2000)
     form.free_delivery_threshold_ngn = Number(s.free_delivery_threshold_ngn ?? 0)
+    form.kitchen_commission_percent = Number(s.kitchen_commission_percent ?? 10)
+    form.kitchen_delivery_fee_ngn = Number(s.kitchen_delivery_fee_ngn ?? 1500)
+    form.kitchen_express_surcharge_ngn = Number(s.kitchen_express_surcharge_ngn ?? 1000)
   },
   { immediate: true }
 )
@@ -313,6 +322,55 @@ async function handleSaveSettings() {
                 type="number"
                 min="0"
                 step="500"
+                :disabled="!isSuperAdmin"
+                class="w-full"
+              />
+            </UFormField>
+          </div>
+        </div>
+
+        <USeparator />
+
+        <!-- Trove Kitchen Commission & Hot-Food Delivery Rates -->
+        <div class="space-y-3">
+          <div>
+            <h4 class="text-sm font-bold text-highlighted">Trove Kitchen & Catering Rates</h4>
+            <p class="text-xs text-muted">
+              Commission applies to meal subtotals only (100% of takeaway packaging goes to the
+              kitchen; 100% of rider fee goes to Trove Logistics)
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <UFormField label="Kitchen Food Commission (%)">
+              <UInput
+                v-model.number="form.kitchen_commission_percent"
+                type="number"
+                min="0"
+                max="50"
+                step="0.5"
+                :disabled="!isSuperAdmin"
+                class="w-full"
+              />
+            </UFormField>
+
+            <UFormField label="Same-City Hot Food Delivery (₦)">
+              <UInput
+                v-model.number="form.kitchen_delivery_fee_ngn"
+                type="number"
+                min="0"
+                step="100"
+                :disabled="!isSuperAdmin"
+                class="w-full"
+              />
+            </UFormField>
+
+            <UFormField label="Priority Hot Express Surcharge (₦)">
+              <UInput
+                v-model.number="form.kitchen_express_surcharge_ngn"
+                type="number"
+                min="0"
+                step="100"
                 :disabled="!isSuperAdmin"
                 class="w-full"
               />

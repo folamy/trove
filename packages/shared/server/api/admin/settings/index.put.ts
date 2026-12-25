@@ -4,6 +4,7 @@ export default defineEventHandler(async event => {
   const body = await readBody<{
     retail_commission_percent: number
     rental_commission_percent: number
+    kitchen_commission_percent: number
     min_payout_amount: number
     verification_fee_ngn: number
     ad_daily_rate_ngn: number
@@ -16,6 +17,8 @@ export default defineEventHandler(async event => {
     delivery_interstate_ngn: number
     delivery_express_surcharge_ngn: number
     free_delivery_threshold_ngn: number
+    kitchen_delivery_fee_ngn: number
+    kitchen_express_surcharge_ngn: number
   }>(event)
 
   const freeJobsLimit = Math.max(
@@ -31,10 +34,15 @@ export default defineEventHandler(async event => {
   const expressSurcharge = Math.max(0, Number(body.delivery_express_surcharge_ngn ?? 2000))
   const freeDeliveryThreshold = Math.max(0, Number(body.free_delivery_threshold_ngn ?? 0))
 
+  const kitchenCommission = Math.max(0, Math.min(50, Number(body.kitchen_commission_percent ?? 10)))
+  const kitchenDeliveryFee = Math.max(0, Number(body.kitchen_delivery_fee_ngn ?? 1500))
+  const kitchenExpressSurcharge = Math.max(0, Number(body.kitchen_express_surcharge_ngn ?? 1000))
+
   const { error } = await admin.from('platform_settings').upsert({
     id: 1,
     retail_commission_percent: Math.max(0, Math.min(50, Number(body.retail_commission_percent))),
     rental_commission_percent: Math.max(0, Math.min(50, Number(body.rental_commission_percent))),
+    kitchen_commission_percent: kitchenCommission,
     min_payout_amount: Math.max(100, Number(body.min_payout_amount)),
     verification_fee_ngn: Math.max(0, Number(body.verification_fee_ngn)),
     ad_daily_rate_ngn: Math.max(0, Number(body.ad_daily_rate_ngn)),
@@ -47,6 +55,8 @@ export default defineEventHandler(async event => {
     delivery_interstate_ngn: interstateFee,
     delivery_express_surcharge_ngn: expressSurcharge,
     free_delivery_threshold_ngn: freeDeliveryThreshold,
+    kitchen_delivery_fee_ngn: kitchenDeliveryFee,
+    kitchen_express_surcharge_ngn: kitchenExpressSurcharge,
     updated_by: adminUser.id,
     updated_at: new Date().toISOString()
   })
@@ -61,7 +71,7 @@ export default defineEventHandler(async event => {
     actorRole: adminUser.admin_role,
     actionType: 'update_settings',
     targetId: '1',
-    summary: `Updated platform pricing & logistics (Same-City: ₦${sameCityFee.toLocaleString()}, Same-State: ₦${sameStateFee.toLocaleString()}, Interstate: ₦${interstateFee.toLocaleString()}, Express: +₦${expressSurcharge.toLocaleString()})`
+    summary: `Updated platform pricing, logistics & kitchen rates (Kitchen Comm: ${kitchenCommission}%, Hot Delivery: ₦${kitchenDeliveryFee.toLocaleString()}, Hot Express: +₦${kitchenExpressSurcharge.toLocaleString()})`
   })
 
   return { ok: true }

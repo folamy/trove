@@ -14,6 +14,13 @@ export const buyerAuthenticatedNavs = [
     to: '/users/orders'
   },
   {
+    label: 'My Kitchen Orders',
+    caption: 'Kitchen Order history & tracking',
+    ogTitle: 'Track your kitchen orders, delivery status, and order history',
+    icon: 'mdi-cart-outline',
+    to: '/users/kitchen-orders'
+  },
+  {
     label: 'Rentals (Catalog)',
     caption: 'Bookings & active timers',
     ogTitle: 'Rent cars, homes, and equipment from verified hosts',

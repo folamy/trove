@@ -15,8 +15,44 @@ const { profile } = useUserProfile()
 const mobileDrawerOpen = ref(false)
 
 const navLinks = computed(() => {
-  const base = [...sellerAuthenticatedNavs]
-  return base
+  const s = sellerProfile.value
+  const hasRetail = s?.has_retail ?? true
+  const hasRentals = s?.has_rentals ?? true
+  const hasKitchen = Boolean(s?.has_kitchen)
+
+  const filtered = sellerAuthenticatedNavs.filter(item => {
+    if (
+      !hasRetail &&
+      (item.to.startsWith('/store/products') || item.to.startsWith('/store/orders'))
+    ) {
+      return false
+    }
+    if (!hasRentals && item.to.startsWith('/store/rentals')) {
+      return false
+    }
+    return true
+  })
+
+  if (hasKitchen) {
+    const kitchenLinks = [
+      {
+        label: 'Kitchen Menu',
+        caption: 'Dishes, modifiers & packaging',
+        icon: 'i-mdi-silverware-fork-knife',
+        to: '/store/kitchen'
+      },
+      {
+        label: 'Kitchen Orders',
+        caption: 'Live prep & dispatch tracker',
+        icon: 'i-mdi-pot-steam-outline',
+        to: '/store/kitchen/orders'
+      }
+    ]
+    // Insert right after Dashboard (/store)
+    filtered.splice(1, 0, ...kitchenLinks)
+  }
+
+  return filtered
 })
 
 function isLinkActive(linkPath: string): boolean {

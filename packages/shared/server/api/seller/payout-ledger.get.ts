@@ -9,10 +9,12 @@ export default defineEventHandler(async event => {
 
   const admin = serverSupabaseServiceRole<Database>(event)
 
-  const [settingsRes, orderItemsRes, rentalsRes, payoutsRes] = await Promise.all([
+  const [settingsRes, orderItemsRes, rentalsRes, kitchenOrdersRes, payoutsRes] = await Promise.all([
     admin
       .from('platform_settings')
-      .select('retail_commission_percent, rental_commission_percent, min_payout_amount')
+      .select(
+        'retail_commission_percent, rental_commission_percent, kitchen_commission_percent, min_payout_amount'
+      )
       .eq('id', 1)
       .maybeSingle(),
     admin
@@ -25,6 +27,11 @@ export default defineEventHandler(async event => {
       .eq('seller_id', sellerId)
       .eq('payment_status', 'paid'),
     admin
+      .from('kitchen_orders')
+      .select('status, food_subtotal, packaging_total')
+      .eq('seller_id', sellerId)
+      .neq('status', 'pending'),
+    admin
       .from('seller_payouts')
       .select('*')
       .eq('seller_id', sellerId)
@@ -33,6 +40,7 @@ export default defineEventHandler(async event => {
 
   const retailRate = Number(settingsRes.data?.retail_commission_percent ?? 5)
   const rentalRate = Number(settingsRes.data?.rental_commission_percent ?? 8)
+  const kitchenRate = Number(settingsRes.data?.kitchen_commission_percent ?? 10)
   const minPayout = Number(settingsRes.data?.min_payout_amount ?? 1000)
 
   const rawOrderItems = orderItemsRes.data ?? []
@@ -70,10 +78,28 @@ export default defineEventHandler(async event => {
     0
   )
 
+  let kitchenFoodGross = 0
+  let kitchenPackagingGross = 0
+
+  for (const ko of kitchenOrdersRes.data ?? []) {
+    const foodAmt = Number(ko.food_subtotal ?? 0)
+    const packAmt = Number(ko.packaging_total ?? 0)
+    if (ko.status === 'delivered') {
+      kitchenFoodGross += foodAmt
+      kitchenPackagingGross += packAmt
+    } else if (ko.status !== 'cancelled') {
+      inEscrow += foodAmt + packAmt
+    }
+  }
+
+  const kitchenGross = kitchenFoodGross + kitchenPackagingGross
+
   const retailFee = Math.round(retailGross * (retailRate / 100) * 100) / 100
   const rentalFee = Math.round(rentalGross * (rentalRate / 100) * 100) / 100
-  const commissionDeducted = retailFee + rentalFee
-  const settledEarnings = Math.max(0, retailGross + rentalGross - commissionDeducted)
+  const kitchenFee = Math.round(kitchenFoodGross * (kitchenRate / 100) * 100) / 100
+  const commissionDeducted = retailFee + rentalFee + kitchenFee
+
+  const settledEarnings = Math.max(0, retailGross + rentalGross + kitchenGross - commissionDeducted)
 
   const payouts = payoutsRes.data ?? []
   const totalWithdrawn = payouts
@@ -89,9 +115,13 @@ export default defineEventHandler(async event => {
   return {
     retailRate,
     rentalRate,
+    kitchenRate,
     minPayout,
     retailGross,
     rentalGross,
+    kitchenGross,
+    kitchenFoodGross,
+    kitchenPackagingGross,
     commissionDeducted,
     settledEarnings,
     inEscrow,

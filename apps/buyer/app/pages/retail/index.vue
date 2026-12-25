@@ -273,6 +273,13 @@ useHead({
                 Rentals
               </NuxtLink>
               <NuxtLink
+                to="/kitchen"
+                class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold text-muted transition hover:text-primary"
+              >
+                <UIcon name="i-mdi-silverware-fork-knife" class="size-4" />
+                Kitchen
+              </NuxtLink>
+              <NuxtLink
                 to="/jobs"
                 class="inline-flex items-center gap-1.5 rounded-md px-3 py-2.5 text-sm font-semibold text-muted transition hover:text-primary"
               >
@@ -323,7 +330,8 @@ useHead({
               }
             "
           />
-          <div class="grid grid-cols-3 gap-2">
+          <!-- Change grid-cols-3 to grid-cols-4 and add the Kitchen link -->
+          <div class="grid grid-cols-4 gap-1.5">
             <NuxtLink
               to="/retail"
               class="rounded-lg bg-primary/10 py-2 text-center text-xs font-bold text-primary"
@@ -339,6 +347,13 @@ useHead({
               Rentals
             </NuxtLink>
             <NuxtLink
+              to="/kitchen"
+              class="rounded-lg bg-muted py-2 text-center text-xs font-semibold text-muted"
+              @click="mobileMenuOpen = false"
+            >
+              Kitchen
+            </NuxtLink>
+            <NuxtLink
               to="/jobs"
               class="rounded-lg bg-muted py-2 text-center text-xs font-semibold text-muted"
               @click="mobileMenuOpen = false"
@@ -346,6 +361,7 @@ useHead({
               Jobs
             </NuxtLink>
           </div>
+
           <nav class="flex flex-col divide-y divide-default text-sm">
             <a href="#categories" class="py-2.5 text-muted" @click="mobileMenuOpen = false">
               Categories
