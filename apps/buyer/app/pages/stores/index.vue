@@ -189,7 +189,7 @@ useSeoMeta({
           <img
             :src="store.banner_url || '/store/bg-1.jpg'"
             :alt="store.business_name"
-            class="size-full object-fill transition duration-500 group-hover:scale-105"
+            class="size-full aspect-video transition duration-500 group-hover:scale-105"
           />
         </div>
 

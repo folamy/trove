@@ -92,7 +92,7 @@ function handleSearch() {
             :label="item.label"
             :color="isNavActive(item.to) ? 'primary' : 'neutral'"
             :variant="isNavActive(item.to) ? 'soft' : 'ghost'"
-            size="sm"
+            size="md"
             class="rounded-full font-semibold"
           />
         </nav>

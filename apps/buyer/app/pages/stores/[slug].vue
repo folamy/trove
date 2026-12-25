@@ -180,7 +180,7 @@ function formatPrice(amount: number | null): string {
           <img
             :src="seller.banner_url || '/store/bg-1.jpg'"
             :alt="seller.business_name"
-            class="size-full object-cover"
+            class="size-full object-fill"
           />
         </div>
 

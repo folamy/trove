@@ -197,7 +197,7 @@ useSeoMeta({
         <UButton
           v-for="cat in categories"
           :key="cat.id"
-          size="xs"
+          size="sm"
           :color="String(selectedCategory) === String(cat.id) ? 'primary' : 'neutral'"
           :variant="String(selectedCategory) === String(cat.id) ? 'solid' : 'outline'"
           class="rounded-full px-3.5 font-medium"

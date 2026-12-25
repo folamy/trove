@@ -243,7 +243,7 @@ useSeoMeta({
     <div class="space-y-3 rounded-2xl border border-default bg-default p-4">
       <div class="flex flex-wrap items-center gap-2">
         <UButton
-          size="sm"
+          size="md"
           :color="selectedTrack === 'all' ? 'primary' : 'neutral'"
           :variant="selectedTrack === 'all' ? 'solid' : 'outline'"
           icon="i-mdi-briefcase-outline"
@@ -254,7 +254,7 @@ useSeoMeta({
         <UButton
           v-for="track in JOB_TRACKS"
           :key="track.value"
-          size="sm"
+          size="md"
           :color="selectedTrack === track.value ? 'primary' : 'neutral'"
           :variant="selectedTrack === track.value ? 'solid' : 'outline'"
           :icon="track.icon"
@@ -315,7 +315,7 @@ useSeoMeta({
       <!-- Department / Category Chips -->
       <div class="flex flex-wrap gap-1.5 border-t border-default pt-3">
         <UButton
-          size="xs"
+          size="sm"
           :color="selectedCategory === 'all' ? 'primary' : 'neutral'"
           :variant="selectedCategory === 'all' ? 'solid' : 'outline'"
           class="rounded-full"
@@ -326,7 +326,7 @@ useSeoMeta({
         <UButton
           v-for="cat in visibleCategoryOptions"
           :key="cat.value"
-          size="xs"
+          size="sm"
           :color="selectedCategory === cat.value ? 'primary' : 'neutral'"
           :variant="selectedCategory === cat.value ? 'solid' : 'outline'"
           class="rounded-full"
