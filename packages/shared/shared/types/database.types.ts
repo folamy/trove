@@ -235,13 +235,6 @@ export type Database = {
             referencedRelation: "items"
             referencedColumns: ["item_id"]
           },
-          {
-            foreignKeyName: "item_reviews_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "seller_public_profiles"
-            referencedColumns: ["seller_id"]
-          },
         ]
       }
       items: {
@@ -360,13 +353,6 @@ export type Database = {
             columns: ["sub_category_id"]
             isOneToOne: false
             referencedRelation: "sub_categories"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "items_seller_id_fkey"
-            columns: ["seller_id"]
-            isOneToOne: false
-            referencedRelation: "sellers"
             referencedColumns: ["id"]
           },
         ]

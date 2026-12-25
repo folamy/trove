@@ -15,6 +15,7 @@
     "build:buyer": "pnpm --filter ./apps/buyer exec nuxt build --dotenv ../../.env",
     "build:seller": "pnpm --filter ./apps/seller exec nuxt build --dotenv ../../.env",
     "prepare": "pnpm -r exec nuxt prepare --dotenv ../../.env",
+    "build": "pnpm --filter buyer build",
     "build:all": "pnpm --filter \"./apps/*\" exec nuxt build --dotenv ../../.env",
     "postinstall": "pnpm --filter ./packages/shared exec nuxi prepare",
     "typecheck": "pnpm -r typecheck",
