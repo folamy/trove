@@ -18,18 +18,23 @@ jobs:
           node-version: 22
           cache: pnpm
 
-      - name: Install workspace dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Prepare shared layer
-        run: pnpm --filter ./packages/shared exec nuxi prepare
-
-      - name: Pull Vercel Environment, Build & Deploy Seller App
+      - name: Pull Vercel Environment Variables
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_SELLER_PROJECT_ID }}
         run: |
           pnpm dlx vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+          cat apps/seller/.vercel/.env.production.local >> "$GITHUB_ENV"
+
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build & Deploy Seller App
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_SELLER_PROJECT_ID }}
+        run: |
           pnpm dlx vercel build --prod --token="$VERCEL_TOKEN"
           pnpm dlx vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
