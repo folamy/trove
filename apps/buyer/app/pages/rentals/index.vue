@@ -2,8 +2,8 @@
 const { pageTitle, setPageTitle } = usePageTitle()
 
 definePageMeta({
-  layout: 'account',
-  middleware: ['auth', 'reset-page-title']
+  // layout: 'account',
+  middleware: ['reset-page-title']
 })
 
 const route = useRoute()
@@ -173,7 +173,7 @@ watchEffect(() => {
                   color="accent"
                   variant="solid"
                   label="Book Dates"
-                  class="rounded-full test px-4 font-semibold"
+                  class="rounded-full px-4 font-semibold"
                 />
               </div>
             </div>

@@ -63,16 +63,15 @@ const discount = computed(() => (20 / 100) * cartTotal.value)
             <span class="text-muted">Items Total ({{ cartLength }})</span>
             <span class="font-semibold text-highlighted">{{ formatPrice(cartTotal) }}</span>
           </div>
-          <div class="flex items-center justify-between">
-            <span class="text-muted">20% OFF</span>
-            <span class="font-semibold text-success">-{{ formatPrice(discount) }}</span>
+          <div class="flex items-center justify-between text-xs text-info font-semibold">
+            <span>Delivery & Trove discount are calculated on checkout page</span>
           </div>
         </div>
 
         <div class="flex items-center justify-between">
           <span class="text-base font-bold text-highlighted">Subtotal</span>
           <span class="text-lg font-extrabold text-success">
-            {{ formatPrice(cartTotal - discount) }}
+            {{ formatPrice(cartTotal) }}
           </span>
         </div>
       </div>
@@ -82,7 +81,7 @@ const discount = computed(() => (20 / 100) * cartTotal.value)
         size="lg"
         color="primary"
         variant="solid"
-        :label="`Checkout - ${formatPrice(cartTotal - discount)}`"
+        :label="`Checkout - ${formatPrice(cartTotal)} + Delivery & Trove discount`"
         to="/cart/checkout"
         class="rounded-full font-bold"
       />

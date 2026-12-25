@@ -30,7 +30,7 @@ function norm(val: string | null | undefined): string {
   return String(val ?? '')
     .trim()
     .toLowerCase()
-    .replace(/\s+/g, ' ')
+    .replace(/[^a-z0-9]/g, '')
 }
 
 // oxlint-disable-next-line max-params

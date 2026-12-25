@@ -478,7 +478,17 @@ async function handleCheckoutSubmit() {
                     />
                     <div>
                       <div class="text-sm font-semibold text-highlighted">{{ opt.label }}</div>
-                      <div class="text-xs text-muted">{{ opt.caption }}</div>
+                      <div class="text-xs text-muted">
+                        {{ opt.caption }}
+                        <span v-if="deliveryDetails.state" class="font-medium text-primary">
+                          •
+                          {{
+                            (opt.value === 'express' ? expressQuote : standardQuote).perSeller
+                              .map(p => p.label)
+                              .join(', ')
+                          }}
+                        </span>
+                      </div>
                     </div>
                   </div>
                   <span class="text-xs font-bold text-success">

@@ -1841,26 +1841,16 @@ export type Database = {
         }
         Returns: boolean
       }
-      create_pending_order:
-        | {
-            Args: {
-              p_items: Json
-              p_shipping?: Json
-              p_total_paid: number
-              p_tx_ref: string
-            }
-            Returns: Json
-          }
-        | {
-            Args: {
-              p_delivery_speed?: string
-              p_items: Json
-              p_shipping?: Json
-              p_total_paid: number
-              p_tx_ref: string
-            }
-            Returns: Json
-          }
+      create_pending_order: {
+        Args: {
+          p_delivery_speed?: string
+          p_items: Json
+          p_shipping?: Json
+          p_total_paid: number
+          p_tx_ref: string
+        }
+        Returns: Json
+      }
       get_items_with_stats_by_seller: {
         Args: { page_limit: number; page_offset: number; search_term?: string }
         Returns: Json

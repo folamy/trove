@@ -436,7 +436,7 @@ useHead({
         <!-- Sponsored Picks Section -->
         <section
           v-if="sponsoredItems.length > 0 && !appliedSearch"
-          class="mx-auto my-10 max-w-7xl px-4 sm:px-6"
+          class="mx-auto my-10 max-w-full px-4 sm:px-6"
         >
           <div class="space-y-4 rounded-2xl border border-warning/30 bg-warning/5 p-4 sm:p-6">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -471,7 +471,7 @@ useHead({
         </section>
 
         <!-- Category Section -->
-        <section id="categories" class="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16">
+        <section id="categories" class="mx-auto max-w-full px-4 py-4 sm:px-6 sm:py-6 my-8">
           <div class="mb-7 flex flex-wrap items-end justify-between gap-4">
             <div>
               <p class="mb-1 text-[11px] font-extrabold tracking-widest text-primary uppercase">
@@ -524,7 +524,7 @@ useHead({
           </div>
         </section>
         <!-- Trending Products & Search Results Section -->
-        <section id="trending" class="mx-auto max-w-7xl px-4 pb-14 sm:px-6 sm:pb-20">
+        <section id="trending" class="mx-auto max-w-7xl px-4 pb-10 sm:px-6 sm:pb-20">
           <div class="mb-7 flex flex-wrap items-end justify-between gap-4">
             <div>
               <p class="mb-1 text-[11px] font-extrabold tracking-widest text-primary uppercase">
