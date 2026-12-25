@@ -28,6 +28,8 @@ const { cartLength } = storeToRefs(useUserCart())
 const { fetchActiveSponsoredAds, trackAdClick } = useSponsoredAds()
 
 const search = ref('')
+const appliedSearch = ref('')
+
 const activeCategory = ref<string | number>('All')
 const mobileMenuOpen = ref(false)
 const activeCondition = ref<string>('all')
@@ -81,6 +83,39 @@ const [{ data: retailData, status }, { data: sponsoredData }] = await Promise.al
   })
 ])
 
+const { data: searchResults, status: searchStatus } = await useAsyncData(
+  () => `retail-search-${appliedSearch.value}`,
+  async () => {
+    if (!appliedSearch.value) {
+      return [] as ItemDetailWithSeller[]
+    }
+
+    const { data, error } = await client
+      .from('items')
+      .select(ITEM_DETAIL_SELECT)
+      .eq('published', true)
+      .gt('qty_in_store', 0)
+      .ilike('name', `%${appliedSearch.value}%`)
+      .order('created_at', { ascending: false })
+      .limit(24)
+
+    if (error) {
+      toast.add({ title: error.message, color: 'error', icon: 'i-mdi-alert-circle-outline' })
+      return [] as ItemDetailWithSeller[]
+    }
+
+    return (data as unknown as ItemDetailWithSeller[] | null) ?? []
+  },
+  {
+    default: () => [],
+    watch: [appliedSearch]
+  }
+)
+
+const displayedItems = computed(() =>
+  appliedSearch.value ? searchResults.value : retailData.value.items
+)
+
 const sponsoredItems = computed(() => sponsoredData.value.sponsoredItems)
 
 const categoryCards = computed(() =>
@@ -103,9 +138,9 @@ const quickFilterTabs = computed(() => [
 ])
 
 const filteredProducts = computed(() => {
-  const term = search.value.trim().toLowerCase()
+  const term = appliedSearch.value.trim().toLowerCase()
 
-  return retailData.value.items.filter(item => {
+  return displayedItems.value.filter(item => {
     const matchesCategory =
       activeCategory.value === 'All' || String(item.category_id) === String(activeCategory.value)
     if (!matchesCategory) {
@@ -131,6 +166,13 @@ const filteredProducts = computed(() => {
     )
   })
 })
+
+function handleApplySearch(query: string) {
+  appliedSearch.value = query.trim()
+  if (appliedSearch.value) {
+    document.getElementById('trending')?.scrollIntoView({ behavior: 'smooth' })
+  }
+}
 
 useHead({
   title: 'Trove Retail — Discover more. Shop smarter.',
@@ -163,13 +205,7 @@ useHead({
           </NuxtLink>
 
           <div class="hidden max-w-lg flex-1 md:block">
-            <UInput
-              v-model="search"
-              icon="i-mdi-magnify"
-              placeholder="Search products, brands and categories..."
-              size="lg"
-              class="w-full"
-            />
+            <RetailSearchBar v-model="search" class="max-w-xl" @search="handleApplySearch" />
           </div>
 
           <div class="hidden items-center gap-1.5 md:flex">
@@ -196,7 +232,7 @@ useHead({
                 <UBadge color="primary" size="xs">{{ cartLength }}</UBadge>
               </template>
             </UButton>
-            <!-- Notification Bell -->
+
             <NotificationsBell portal="buyer" />
 
             <DarkModeSwitch color="neutral" variant="ghost" />
@@ -224,43 +260,42 @@ useHead({
             <div class="flex items-center gap-1 rounded-lg bg-muted p-1">
               <NuxtLink
                 to="/retail"
-                class="inline-flex items-center gap-1.5 rounded-md bg-default px-3 py-1.5 text-xs font-bold text-primary shadow-xs"
+                class="inline-flex items-center gap-1.5 rounded-md bg-default px-3 py-2.5 text-sm font-bold text-primary shadow-xs"
               >
                 <UIcon name="i-mdi-shopping-outline" class="size-4" />
                 Retail
               </NuxtLink>
               <NuxtLink
                 to="/rentals"
-                class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold text-muted transition hover:text-primary"
+                class="inline-flex items-center gap-1.5 rounded-md px-3 py-2.5 text-sm font-semibold text-muted transition hover:text-primary"
               >
                 <UIcon name="i-mdi-car-key" class="size-4" />
                 Rentals
               </NuxtLink>
               <NuxtLink
                 to="/jobs"
-                class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold text-muted transition hover:text-primary"
+                class="inline-flex items-center gap-1.5 rounded-md px-3 py-2.5 text-sm font-semibold text-muted transition hover:text-primary"
               >
                 <UIcon name="i-mdi-briefcase-outline" class="size-4" />
                 Jobs
               </NuxtLink>
             </div>
 
-            <nav class="flex items-center gap-6 text-xs font-medium text-muted">
+            <nav class="flex items-center gap-6 text-sm font-medium text-muted">
               <a href="#categories" class="transition hover:text-primary">Categories</a>
               <a href="#trending" class="transition hover:text-primary">Trending</a>
               <a href="#deals" class="transition hover:text-primary">Special offers</a>
               <a href="#top-sellers" class="transition hover:text-primary">Why Trove</a>
             </nav>
 
-            <!-- Right-side Seller Link + Location -->
             <div class="flex items-center gap-4">
               <NuxtLink
                 :to="sellerUrl"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="inline-flex items-center gap-1.5 text-xs font-semibold text-primary transition hover:opacity-80"
+                class="inline-flex items-center gap-1.5 text-sm font-semibold text-primary transition hover:opacity-80"
               >
-                <UIcon name="i-mdi-storefront-outline" class="size-4" />
+                <UIcon name="i-mdi-storefront-outline" class="size-6" />
                 <span>Sell on Trove</span>
               </NuxtLink>
 
@@ -279,11 +314,14 @@ useHead({
           v-if="mobileMenuOpen"
           class="space-y-3 border-t border-default bg-default px-4 py-4 md:hidden"
         >
-          <UInput
+          <RetailSearchBar
             v-model="search"
-            icon="i-mdi-magnify"
-            placeholder="Search products..."
-            class="w-full"
+            @search="
+              (q: string) => {
+                handleApplySearch(q)
+                mobileMenuOpen = false
+              }
+            "
           />
           <div class="grid grid-cols-3 gap-2">
             <NuxtLink
@@ -335,7 +373,6 @@ useHead({
           </nav>
         </div>
       </header>
-
       <main>
         <!-- Hero Section -->
         <section class="border-b border-default bg-muted/60 py-10 sm:py-16">
@@ -396,64 +433,10 @@ useHead({
           </div>
         </section>
 
-        <!-- Category Section -->
-        <section id="categories" class="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16">
-          <div class="mb-7 flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <p class="mb-1 text-[11px] font-extrabold tracking-widest text-primary uppercase">
-                EXPLORE THE MARKETPLACE
-              </p>
-              <h2 class="text-2xl font-extrabold tracking-tight text-highlighted sm:text-3xl">
-                Shop by category
-              </h2>
-              <p class="mt-1 text-sm text-muted"
-                >Everything you're looking for, all in one place.</p
-              >
-            </div>
-
-            <UButton
-              to="/shop"
-              color="neutral"
-              variant="ghost"
-              trailing-icon="i-mdi-arrow-right"
-              label="View all products"
-            />
-          </div>
-
-          <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
-            <button
-              v-for="category in categoryCards"
-              :key="category.id"
-              type="button"
-              class="flex flex-col cursor-pointer items-center justify-center gap-2.5 rounded-xl border p-4 text-center text-xs font-semibold transition"
-              :class="
-                activeCategory === category.id
-                  ? 'border-primary bg-primary/10 text-primary'
-                  : 'border-default bg-elevated/60 text-highlighted hover:border-primary/50 hover:text-primary'
-              "
-              @click="activeCategory = activeCategory === category.id ? 'All' : category.id"
-            >
-              <span class="grid size-11 place-items-center text-primary rounded-full bg-muted">
-                <UIcon
-                  :name="
-                    category.icon
-                      ? category.icon.startsWith('i-')
-                        ? category.icon
-                        : `i-mdi-${category.icon}`
-                      : 'i-mdi-tag-outline'
-                  "
-                  class="size-8"
-                />
-              </span>
-              <span class="line-clamp-1">{{ category.name }}</span>
-            </button>
-          </div>
-        </section>
-
         <!-- Sponsored Picks Section -->
         <section
-          v-if="sponsoredItems.length > 0 && !search.trim()"
-          class="mx-auto max-w-7xl px-4 pb-10 sm:px-6"
+          v-if="sponsoredItems.length > 0 && !appliedSearch"
+          class="mx-auto my-10 max-w-7xl px-4 sm:px-6"
         >
           <div class="space-y-4 rounded-2xl border border-warning/30 bg-warning/5 p-4 sm:p-6">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -481,32 +464,106 @@ useHead({
                   label="Sponsored"
                   class="absolute top-3 right-3 z-10 font-bold"
                 />
-                <ViewsItemCard :item="ad.item" />
+                <ViewsItemCard :item="ad.item" class="h-full" />
               </div>
             </div>
           </div>
         </section>
 
-        <!-- Trending Products Section -->
+        <!-- Category Section -->
+        <section id="categories" class="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16">
+          <div class="mb-7 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p class="mb-1 text-[11px] font-extrabold tracking-widest text-primary uppercase">
+                EXPLORE THE MARKETPLACE
+              </p>
+              <h2 class="text-2xl font-extrabold tracking-tight text-highlighted sm:text-3xl">
+                Shop by category
+              </h2>
+              <p class="mt-1 text-sm text-muted">
+                Everything you're looking for, all in one place.
+              </p>
+            </div>
+
+            <UButton
+              to="/shop"
+              color="accent"
+              variant="ghost"
+              trailing-icon="i-mdi-arrow-right"
+              label="View all products"
+            />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+            <button
+              v-for="category in categoryCards"
+              :key="category.id"
+              type="button"
+              class="flex cursor-pointer flex-col items-center justify-center gap-2.5 rounded-xl border p-4 text-center text-xs font-semibold transition"
+              :class="
+                activeCategory === category.id
+                  ? 'border-primary bg-primary/10 text-primary'
+                  : 'border-default bg-elevated/60 text-highlighted hover:border-primary/50 hover:text-primary'
+              "
+              @click="activeCategory = activeCategory === category.id ? 'All' : category.id"
+            >
+              <span class="grid size-11 place-items-center rounded-full bg-muted text-primary">
+                <UIcon
+                  :name="
+                    category.icon
+                      ? category.icon.startsWith('i-')
+                        ? category.icon
+                        : `i-mdi-${category.icon}`
+                      : 'i-mdi-tag-outline'
+                  "
+                  class="size-8"
+                />
+              </span>
+              <span class="line-clamp-1">{{ category.name }}</span>
+            </button>
+          </div>
+        </section>
+        <!-- Trending Products & Search Results Section -->
         <section id="trending" class="mx-auto max-w-7xl px-4 pb-14 sm:px-6 sm:pb-20">
           <div class="mb-7 flex flex-wrap items-end justify-between gap-4">
             <div>
               <p class="mb-1 text-[11px] font-extrabold tracking-widest text-primary uppercase">
-                CURATED FOR YOU
+                {{ appliedSearch ? 'SEARCH RESULTS' : 'CURATED FOR YOU' }}
               </p>
               <h2 class="text-2xl font-extrabold tracking-tight text-highlighted sm:text-3xl">
-                Trending right now
+                {{ appliedSearch ? `Results for "${appliedSearch}"` : 'Trending right now' }}
               </h2>
-              <p class="mt-1 text-sm text-muted">Products everyone's talking about.</p>
+              <p class="mt-1 text-sm text-muted">
+                {{
+                  appliedSearch
+                    ? `Showing ${filteredProducts.length} matching product(s)`
+                    : "Products everyone's talking about."
+                }}
+              </p>
             </div>
 
             <!-- Quick Filter Pills (Category + Condition) -->
             <div class="flex flex-col items-start gap-2 sm:items-end">
               <div class="flex flex-wrap gap-1.5">
                 <UButton
+                  v-if="appliedSearch"
+                  size="xs"
+                  color="warning"
+                  variant="soft"
+                  icon="i-mdi-close"
+                  label="Clear search"
+                  class="rounded-full px-3"
+                  @click="
+                    () => {
+                      search = ''
+                      appliedSearch = ''
+                    }
+                  "
+                />
+                <UButton
                   v-for="tab in quickFilterTabs"
                   :key="String(tab.value)"
-                  size="xs"
+                  size="sm"
                   :color="activeCategory === tab.value ? 'primary' : 'neutral'"
                   :variant="activeCategory === tab.value ? 'solid' : 'outline'"
                   class="rounded-full px-3.5"
@@ -534,11 +591,14 @@ useHead({
 
           <!-- Loading Skeletons -->
           <div
-            v-if="status === 'pending' && filteredProducts.length === 0"
+            v-if="
+              (status === 'pending' || searchStatus === 'pending') && filteredProducts.length === 0
+            "
             class="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4"
           >
             <USkeleton v-for="n in 8" :key="n" class="h-72 rounded-xl" />
           </div>
+
           <!-- Live Product Cards Grid -->
           <div
             v-else-if="filteredProducts.length"
@@ -562,13 +622,14 @@ useHead({
               @click="
                 () => {
                   search = ''
+                  appliedSearch = ''
                   activeCategory = 'All'
+                  activeCondition = 'all'
                 }
               "
             />
           </div>
         </section>
-
         <!-- Promotional Banner -->
         <section id="deals" class="mx-auto max-w-7xl px-4 pb-14 sm:px-6 sm:pb-20">
           <div
