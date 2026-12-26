@@ -24,7 +24,6 @@ if (!sellerProfile.value) {
   await refreshSeller()
 }
 
-// Resolve state name string cleanly whether DB currently holds a name ("Lagos") or legacy ID
 function resolveInitialStateName(raw: string | null | undefined): string {
   const val = String(raw ?? '').trim()
   if (!val) {
@@ -45,6 +44,10 @@ const form = reactive({
   supportEmail: sellerProfile.value?.support_email ?? '',
   state: resolveInitialStateName(sellerProfile.value?.state),
   city: sellerProfile.value?.city ?? '',
+  streetAddress: sellerProfile.value?.street_address ?? '',
+  latitude: sellerProfile.value?.latitude ?? null,
+  longitude: sellerProfile.value?.longitude ?? null,
+  maxDeliveryKm: Number(sellerProfile.value?.max_delivery_km ?? 25),
   isActive: sellerProfile.value?.is_active ?? true,
   hasRetail: sellerProfile.value?.has_retail ?? true,
   hasRentals: sellerProfile.value?.has_rentals ?? true,
@@ -70,6 +73,32 @@ watch(
     }
   }
 )
+
+const isLocatingGps = ref(false)
+
+function capturePickupGps() {
+  if (!import.meta.client || !('geolocation' in navigator)) {
+    notify({ message: 'GPS location is not supported in this browser', type: 'warning' })
+    return
+  }
+  isLocatingGps.value = true
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      form.latitude = Number(pos.coords.latitude.toFixed(6))
+      form.longitude = Number(pos.coords.longitude.toFixed(6))
+      isLocatingGps.value = false
+      notify({ message: 'Pickup GPS coordinates pinned!', type: 'positive' })
+    },
+    () => {
+      isLocatingGps.value = false
+      notify({
+        message: 'Could not read GPS location—please allow location permission',
+        type: 'warning'
+      })
+    },
+    { enableHighAccuracy: true, timeout: 10_000 }
+  )
+}
 
 const logoUrl = ref<string | null>(sellerProfile.value?.logo_url ?? null)
 const bannerUrl = ref<string | null>(sellerProfile.value?.banner_url ?? null)
@@ -252,6 +281,9 @@ async function handleSaveSettings() {
       price: Math.max(0, Number(p.price) || 0)
     }))
 
+  const rawRadius = Number(form.maxDeliveryKm) || 25
+  const maxDeliveryKm = Math.max(2, Math.min(150, rawRadius))
+
   const ok = await updateSellerProfile({
     business_name: form.businessName.trim(),
     slug: cleanSlug,
@@ -260,6 +292,10 @@ async function handleSaveSettings() {
     support_email: form.supportEmail.trim() || null,
     state: form.state || null,
     city: form.city.trim() || null,
+    street_address: form.streetAddress.trim() || null,
+    latitude: form.latitude,
+    longitude: form.longitude,
+    max_delivery_km: maxDeliveryKm,
     logo_url: nextLogoUrl,
     banner_url: nextBannerUrl,
     is_active: form.isActive,
@@ -298,7 +334,7 @@ useSeoMeta({
 watchEffect(() => {
   setPageTitle({
     title: 'Store Settings & Profile',
-    caption: 'Customize your public storefront branding, active verticals, and contact info'
+    caption: 'Customize your public storefront branding, active verticals, and pickup location'
   })
 })
 </script>
@@ -560,9 +596,9 @@ watchEffect(() => {
         </div>
       </div>
 
-      <!-- Contact, Location & Storefront Status -->
+      <!-- Contact, Pickup Location & Storefront Status -->
       <div class="space-y-4 rounded-2xl border border-default bg-default p-4 sm:p-5">
-        <h2 class="text-base font-bold text-highlighted">Contact & Location</h2>
+        <h2 class="text-base font-bold text-highlighted">Contact & Pickup Location</h2>
 
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <UFormField label="Support Phone *" name="supportPhone">
@@ -601,6 +637,52 @@ watchEffect(() => {
               :placeholder="form.state ? 'Search or select city / LGA' : 'Select state first'"
               :disabled="!form.state"
               :loading="locationsStatus === 'pending'"
+              class="w-full"
+            />
+          </UFormField>
+        </div>
+
+        <UFormField label="Pickup Street Address & Landmark">
+          <UInput
+            v-model="form.streetAddress"
+            icon="i-mdi-home-map-marker"
+            placeholder="Shop/Kitchen street address so Trove Riders can pick up easily"
+            class="w-full"
+          />
+        </UFormField>
+
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div class="flex items-center justify-between rounded-xl border border-default p-3.5">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-highlighted">Exact Pickup GPS Pin</div>
+              <div class="truncate text-[11px] text-muted">
+                {{
+                  form.latitude != null && form.longitude != null
+                    ? `${form.latitude}, ${form.longitude}`
+                    : 'Used for accurate per-km rider quotes'
+                }}
+              </div>
+            </div>
+            <UButton
+              type="button"
+              size="xs"
+              color="primary"
+              variant="outline"
+              icon="i-mdi-crosshairs-gps"
+              label="Pin GPS"
+              class="rounded-full"
+              :loading="isLocatingGps"
+              @click="capturePickupGps"
+            />
+          </div>
+
+          <UFormField v-if="form.hasKitchen" label="Max Hot-Food Delivery Radius (km)">
+            <UInput
+              v-model.number="form.maxDeliveryKm"
+              type="number"
+              min="2"
+              max="150"
+              icon="i-mdi-map-marker-distance"
               class="w-full"
             />
           </UFormField>

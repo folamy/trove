@@ -149,9 +149,9 @@ useHead({ title: 'My Kitchen Orders — Trove Kitchen' })
         </p>
       </div>
 
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2 w-full sm:flex-1 justify-around sm:justify-end">
         <UButton
-          size="xs"
+          size="md"
           color="neutral"
           variant="ghost"
           icon="i-mdi-refresh"
@@ -161,7 +161,7 @@ useHead({ title: 'My Kitchen Orders — Trove Kitchen' })
         />
         <UButton
           to="/kitchen"
-          size="sm"
+          size="md"
           color="primary"
           variant="solid"
           icon="i-mdi-silverware-fork-knife"
@@ -174,7 +174,7 @@ useHead({ title: 'My Kitchen Orders — Trove Kitchen' })
     <!-- Filter Tabs -->
     <div class="flex gap-1.5">
       <UButton
-        size="xs"
+        size="sm"
         :color="activeTab === 'active' ? 'primary' : 'neutral'"
         :variant="activeTab === 'active' ? 'solid' : 'outline'"
         class="rounded-full px-3.5"
@@ -183,7 +183,7 @@ useHead({ title: 'My Kitchen Orders — Trove Kitchen' })
         Active Orders ({{ activeOrders.length }})
       </UButton>
       <UButton
-        size="xs"
+        size="sm"
         :color="activeTab === 'past' ? 'primary' : 'neutral'"
         :variant="activeTab === 'past' ? 'solid' : 'outline'"
         class="rounded-full px-3.5"
@@ -192,7 +192,7 @@ useHead({ title: 'My Kitchen Orders — Trove Kitchen' })
         Past Orders ({{ pastOrders.length }})
       </UButton>
       <UButton
-        size="xs"
+        size="sm"
         :color="activeTab === 'all' ? 'primary' : 'neutral'"
         :variant="activeTab === 'all' ? 'solid' : 'outline'"
         class="rounded-full px-3.5"

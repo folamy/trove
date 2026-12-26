@@ -767,6 +767,9 @@ export type Database = {
           delivery_fee: number
           delivery_pin: string
           delivery_speed: string
+          distance_km: number | null
+          dropoff_lat: number | null
+          dropoff_lng: number | null
           flw_transaction_id: string | null
           food_subtotal: number
           id: string
@@ -790,6 +793,9 @@ export type Database = {
           delivery_fee?: number
           delivery_pin?: string
           delivery_speed?: string
+          distance_km?: number | null
+          dropoff_lat?: number | null
+          dropoff_lng?: number | null
           flw_transaction_id?: string | null
           food_subtotal?: number
           id?: string
@@ -812,6 +818,9 @@ export type Database = {
           delivery_fee?: number
           delivery_pin?: string
           delivery_speed?: string
+          distance_km?: number | null
+          dropoff_lat?: number | null
+          dropoff_lng?: number | null
           flw_transaction_id?: string | null
           food_subtotal?: number
           id?: string
@@ -863,17 +872,23 @@ export type Database = {
       ng_lgas: {
         Row: {
           id: number
+          latitude: number | null
+          longitude: number | null
           name: string
           state_id: number
         }
         ComputedFields: never
         Insert: {
           id?: number
+          latitude?: number | null
+          longitude?: number | null
           name: string
           state_id: number
         }
         Update: {
           id?: number
+          latitude?: number | null
+          longitude?: number | null
           name?: string
           state_id?: number
         }
@@ -1115,6 +1130,9 @@ export type Database = {
           delivery_speed: string
           delivery_zone: string | null
           discount_amount: number
+          distance_km: number | null
+          dropoff_lat: number | null
+          dropoff_lng: number | null
           flw_ref: string | null
           flw_transaction_id: string | null
           order_id: string
@@ -1136,6 +1154,9 @@ export type Database = {
           delivery_speed?: string
           delivery_zone?: string | null
           discount_amount?: number
+          distance_km?: number | null
+          dropoff_lat?: number | null
+          dropoff_lng?: number | null
           flw_ref?: string | null
           flw_transaction_id?: string | null
           order_id: string
@@ -1156,6 +1177,9 @@ export type Database = {
           delivery_speed?: string
           delivery_zone?: string | null
           discount_amount?: number
+          distance_km?: number | null
+          dropoff_lat?: number | null
+          dropoff_lng?: number | null
           flw_ref?: string | null
           flw_transaction_id?: string | null
           order_id?: string
@@ -1194,12 +1218,17 @@ export type Database = {
           free_active_jobs_limit: number
           free_delivery_threshold_ngn: number
           id: number
+          kitchen_base_fee_ngn: number
+          kitchen_base_km: number
           kitchen_commission_percent: number
           kitchen_delivery_fee_ngn: number
           kitchen_express_surcharge_ngn: number
+          kitchen_per_km_ngn: number
           min_payout_amount: number
           rental_commission_percent: number
           retail_commission_percent: number
+          retail_express_base_ngn: number
+          retail_express_per_km_ngn: number
           updated_at: string
           updated_by: string | null
           verification_fee_ngn: number
@@ -1219,12 +1248,17 @@ export type Database = {
           free_active_jobs_limit?: number
           free_delivery_threshold_ngn?: number
           id?: number
+          kitchen_base_fee_ngn?: number
+          kitchen_base_km?: number
           kitchen_commission_percent?: number
           kitchen_delivery_fee_ngn?: number
           kitchen_express_surcharge_ngn?: number
+          kitchen_per_km_ngn?: number
           min_payout_amount?: number
           rental_commission_percent?: number
           retail_commission_percent?: number
+          retail_express_base_ngn?: number
+          retail_express_per_km_ngn?: number
           updated_at?: string
           updated_by?: string | null
           verification_fee_ngn?: number
@@ -1243,12 +1277,17 @@ export type Database = {
           free_active_jobs_limit?: number
           free_delivery_threshold_ngn?: number
           id?: number
+          kitchen_base_fee_ngn?: number
+          kitchen_base_km?: number
           kitchen_commission_percent?: number
           kitchen_delivery_fee_ngn?: number
           kitchen_express_surcharge_ngn?: number
+          kitchen_per_km_ngn?: number
           min_payout_amount?: number
           rental_commission_percent?: number
           retail_commission_percent?: number
+          retail_express_base_ngn?: number
+          retail_express_per_km_ngn?: number
           updated_at?: string
           updated_by?: string | null
           verification_fee_ngn?: number
@@ -1651,7 +1690,10 @@ export type Database = {
           kitchen_is_open: boolean
           kitchen_mode: string
           last_sign_in: string | null
+          latitude: number | null
           logo_url: string | null
+          longitude: number | null
+          max_delivery_km: number
           packaging_options: NonNullable<Json>
           payout_account_name: string | null
           payout_account_number: string | null
@@ -1659,6 +1701,7 @@ export type Database = {
           payout_bank_name: string | null
           slug: string
           state: string | null
+          street_address: string | null
           support_email: string | null
           support_phone: string | null
           suspended_reason: string | null
@@ -1681,7 +1724,10 @@ export type Database = {
           kitchen_is_open?: boolean
           kitchen_mode?: string
           last_sign_in?: string | null
+          latitude?: number | null
           logo_url?: string | null
+          longitude?: number | null
+          max_delivery_km?: number
           packaging_options?: NonNullable<Json>
           payout_account_name?: string | null
           payout_account_number?: string | null
@@ -1689,6 +1735,7 @@ export type Database = {
           payout_bank_name?: string | null
           slug: string
           state?: string | null
+          street_address?: string | null
           support_email?: string | null
           support_phone?: string | null
           suspended_reason?: string | null
@@ -1710,7 +1757,10 @@ export type Database = {
           kitchen_is_open?: boolean
           kitchen_mode?: string
           last_sign_in?: string | null
+          latitude?: number | null
           logo_url?: string | null
+          longitude?: number | null
+          max_delivery_km?: number
           packaging_options?: NonNullable<Json>
           payout_account_name?: string | null
           payout_account_number?: string | null
@@ -1718,6 +1768,7 @@ export type Database = {
           payout_bank_name?: string | null
           slug?: string
           state?: string | null
+          street_address?: string | null
           support_email?: string | null
           support_phone?: string | null
           suspended_reason?: string | null

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+type ExpressQuoteMap = Record<string, { standardFee: number; distanceKm: number | null }>
 type DeliveryType = 'standard' | 'express'
 type SellerLocationMap = Record<string, { state: string | null; city: string | null }>
 
@@ -16,6 +17,38 @@ const { pay, closeModal } = useFlutterwave()
 
 const isProcessingPayment = ref(false)
 const longCartOpen = ref(false)
+
+const dropoffLat = ref<number | null>(null)
+const dropoffLng = ref<number | null>(null)
+const isLocatingGps = ref(false)
+
+function captureDropoffGps() {
+  if (!import.meta.client || !('geolocation' in navigator)) {
+    toast.add({ title: 'GPS location is not supported in this browser', color: 'warning' })
+    return
+  }
+  isLocatingGps.value = true
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      dropoffLat.value = Number(pos.coords.latitude.toFixed(6))
+      dropoffLng.value = Number(pos.coords.longitude.toFixed(6))
+      isLocatingGps.value = false
+      toast.add({
+        title: 'Exact delivery GPS pin captured!',
+        color: 'success',
+        icon: 'i-mdi-crosshairs-gps'
+      })
+    },
+    () => {
+      isLocatingGps.value = false
+      toast.add({
+        title: 'Could not read GPS location—please allow location permission',
+        color: 'warning'
+      })
+    },
+    { enableHighAccuracy: true, timeout: 10_000 }
+  )
+}
 
 const [, { data: ngStates, status: statesStatus }, { data: logisticsSettings }] = await Promise.all(
   [
@@ -53,7 +86,16 @@ const [, { data: ngStates, status: statesStatus }, { data: logisticsSettings }] 
   ]
 )
 
-// state and city/ng locations
+const deliveryDetails = reactive({
+  fullName: '',
+  email: '',
+  phoneNumber: '',
+  state: '',
+  city: '',
+  address: '',
+  notes: ''
+})
+
 const { data: ngLocations, status: locationsStatus } = await useGetNgLocations(
   () => deliveryDetails.state
 )
@@ -63,6 +105,8 @@ watch(
   (next, prev) => {
     if (prev && next !== prev) {
       deliveryDetails.city = ''
+      dropoffLat.value = null
+      dropoffLng.value = null
     }
   }
 )
@@ -96,16 +140,6 @@ useSeoMeta({
   ogTitle: () => 'Checkout'
 })
 
-const deliveryDetails = reactive({
-  fullName: '',
-  email: '',
-  phoneNumber: '',
-  state: '',
-  city: '',
-  address: '',
-  notes: ''
-})
-
 watch(
   profile,
   p => {
@@ -133,7 +167,6 @@ watch(
   },
   { immediate: true }
 )
-
 const sellerPackages = computed<SellerPackageInput[]>(() => {
   const grouped = new Map<string, SellerPackageInput>()
 
@@ -158,6 +191,64 @@ const sellerPackages = computed<SellerPackageInput[]>(() => {
   return [...grouped.values()]
 })
 
+// Fetch real per-km quotes for same-state Express packages
+const { data: expressDistanceQuotes } = await useAsyncData<ExpressQuoteMap>(
+  () =>
+    `retail-express-quotes-${uniqueSellerIds.value.join(',')}-${deliveryDetails.state}-${deliveryDetails.city}-${dropoffLat.value ?? ''}-${dropoffLng.value ?? ''}`,
+  async () => {
+    const result: Record<string, { standardFee: number; distanceKm: number | null }> = {}
+    if (!deliveryDetails.state || sellerPackages.value.length === 0) {
+      return result
+    }
+
+    const buyerStateNorm = deliveryDetails.state.trim().toLowerCase()
+    const sameStateSellers = sellerPackages.value.filter(
+      pkg =>
+        pkg.sellerId !== 'unknown' &&
+        (pkg.sellerState ?? '').trim().toLowerCase() === buyerStateNorm
+    )
+
+    await Promise.all(
+      sameStateSellers.map(async pkg => {
+        try {
+          const quote = await $fetch<{ standardFee: number; distanceKm: number | null }>(
+            '/api/logistics/quote',
+            {
+              method: 'POST',
+              body: {
+                vertical: 'retail_express',
+                sellerId: pkg.sellerId,
+                dropoffLat: dropoffLat.value,
+                dropoffLng: dropoffLng.value,
+                dropoffCity: deliveryDetails.city,
+                dropoffState: deliveryDetails.state
+              }
+            }
+          )
+          result[pkg.sellerId] = {
+            standardFee: quote.standardFee,
+            distanceKm: quote.distanceKm
+          }
+        } catch {
+          // Fall back to zone express calculation
+        }
+      })
+    )
+
+    return result
+  },
+  {
+    default: () => ({}) as ExpressQuoteMap,
+    watch: [
+      uniqueSellerIds,
+      () => deliveryDetails.state,
+      () => deliveryDetails.city,
+      dropoffLat,
+      dropoffLng
+    ]
+  }
+)
+
 const standardQuote = computed(() =>
   calculateTroveDeliveryFee(
     sellerPackages.value,
@@ -167,15 +258,35 @@ const standardQuote = computed(() =>
   )
 )
 
-const expressQuote = computed(() =>
-  calculateTroveDeliveryFee(
+const expressQuote = computed(() => {
+  const baseZoneQuote = calculateTroveDeliveryFee(
     sellerPackages.value,
     { state: deliveryDetails.state, city: deliveryDetails.city },
     logisticsSettings.value,
     'express'
   )
-)
 
+  let total = 0
+  for (const item of baseZoneQuote.perSeller) {
+    const distQuote = expressDistanceQuotes.value[item.sellerId]
+    total += distQuote ? distQuote.standardFee : item.fee
+  }
+
+  return {
+    ...baseZoneQuote,
+    totalDeliveryFee: total
+  }
+})
+
+const totalExpressDistanceKm = computed(() => {
+  const kms = Object.values(expressDistanceQuotes.value)
+    .map(q => q.distanceKm)
+    .filter((v): v is number => v != null)
+  if (kms.length === 0) {
+    return null
+  }
+  return Math.round(kms.reduce((sum, v) => sum + v, 0) * 10) / 10
+})
 const deliveryOpts = computed(() => [
   {
     value: 'standard' as DeliveryType,
@@ -189,7 +300,10 @@ const deliveryOpts = computed(() => [
   {
     value: 'express' as DeliveryType,
     label: 'Urgent Express Delivery',
-    caption: 'Same-Day / Priority Dispatch',
+    caption:
+      totalExpressDistanceKm.value != null
+        ? `Same-Day Road Dispatch (~${totalExpressDistanceKm.value} km)`
+        : 'Same-Day / Priority Dispatch',
     charge: expressQuote.value.totalDeliveryFee
   }
 ])
@@ -227,6 +341,7 @@ const breadcrumbs = [
   { label: 'Cart', to: '/cart' },
   { label: 'Checkout', to: '/cart/checkout' }
 ]
+
 async function handleCheckoutSubmit() {
   if (cartItems.value.length === 0) {
     toast.add({ title: 'Your cart is empty', color: 'warning', icon: 'i-mdi-cart-outline' })
@@ -254,8 +369,12 @@ async function handleCheckoutSubmit() {
       state: deliveryDetails.state,
       city: deliveryDetails.city.trim(),
       streetAddress: deliveryDetails.address.trim(),
-      notes: deliveryDetails.notes.trim()
+      notes: deliveryDetails.notes.trim(),
+      dropoffLat: dropoffLat.value,
+      dropoffLng: dropoffLng.value,
+      distanceKm: deliveryMethod.value === 'express' ? totalExpressDistanceKm.value : null
     }
+
     const pItems = cartItems.value.map(cartItem => {
       const parsed = cartItem.cart_key
         ? parseCartEntryKey(cartItem.cart_key)
@@ -290,6 +409,17 @@ async function handleCheckoutSubmit() {
     }
 
     const orderId = (data as { order_id?: string } | null)?.order_id ?? ''
+
+    if (orderId && (dropoffLat.value != null || totalExpressDistanceKm.value != null)) {
+      await client
+        .from('orders')
+        .update({
+          dropoff_lat: dropoffLat.value,
+          dropoff_lng: dropoffLng.value,
+          distance_km: deliveryMethod.value === 'express' ? totalExpressDistanceKm.value : null
+        })
+        .eq('order_id', orderId)
+    }
 
     await pay({
       amount: totalAmountToPay.value,
@@ -458,6 +588,31 @@ async function handleCheckoutSubmit() {
               />
             </UFormField>
 
+            <!-- Exact Drop-Off GPS Pin for Trove Riders -->
+            <div class="flex items-center justify-between rounded-xl border border-default p-3.5">
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-highlighted">Exact Drop-Off GPS Pin</div>
+                <div class="truncate text-[11px] text-muted">
+                  {{
+                    dropoffLat != null && dropoffLng != null
+                      ? `${dropoffLat}, ${dropoffLng}`
+                      : 'Optional — helps Trove Riders calculate exact distance & find your door'
+                  }}
+                </div>
+              </div>
+              <UButton
+                type="button"
+                size="xs"
+                color="primary"
+                variant="outline"
+                icon="i-mdi-crosshairs-gps"
+                :label="dropoffLat != null ? 'Update Pin' : 'Pin GPS'"
+                class="rounded-full"
+                :loading="isLocatingGps"
+                @click="captureDropoffGps"
+              />
+            </div>
+
             <UFormField label="Delivery Notes (Optional)" name="notes">
               <UTextarea
                 v-model="deliveryDetails.notes"
@@ -467,7 +622,6 @@ async function handleCheckoutSubmit() {
               />
             </UFormField>
           </div>
-
           <!-- Delivery & Payment Method Cards -->
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div class="space-y-3 rounded-2xl border border-default bg-default p-4 sm:p-5">
@@ -567,10 +721,6 @@ async function handleCheckoutSubmit() {
               <span class="text-muted">Items Total ({{ cartLength }})</span>
               <span class="font-semibold text-highlighted">{{ formatPrice(cartTotal) }}</span>
             </div>
-            <!-- <div class="flex items-center justify-between">
-              <span class="text-muted">{{ troveDiscount }}% OFF</span>
-              <span class="font-semibold text-success">-{{ formatPrice(discount) }}</span>
-            </div> -->
             <div class="flex items-center justify-between">
               <span class="text-muted">Delivery Fee</span>
               <span class="font-semibold text-highlighted">

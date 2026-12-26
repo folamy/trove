@@ -3,7 +3,6 @@ definePageMeta({
   middleware: 'auth'
 })
 
-const supabase = useSupabaseClient<Database>()
 const toast = useToast()
 const { profile } = useUserProfile()
 const { userEmail } = storeToRefs(useUserStore())
@@ -12,24 +11,11 @@ const formatPrice = (price: number) => usePriceFormatter(price)
 
 const { kitchenBag, clearBag, removeBagItem } = useKitchenBag()
 
+const sellerId = computed(() => kitchenBag.value[0]?.sellerId ?? '')
 const kitchenName = computed(() => kitchenBag.value[0]?.kitchenName ?? 'Trove Kitchen')
 const kitchenState = computed(() => kitchenBag.value[0]?.kitchenState ?? '')
 const kitchenCity = computed(() => kitchenBag.value[0]?.kitchenCity ?? '')
 const hasPreorderItems = computed(() => kitchenBag.value.some(i => i.orderType === 'preorder'))
-
-// Load live Trove Kitchen delivery rates from platform_settings
-const { data: logisticsRates } = await useAsyncData('kitchen-logistics-rates', async () => {
-  const { data } = await supabase
-    .from('platform_settings')
-    .select('kitchen_delivery_fee_ngn, kitchen_express_surcharge_ngn')
-    .eq('id', 1)
-    .maybeSingle()
-
-  return {
-    baseFee: Number(data?.kitchen_delivery_fee_ngn ?? 1500),
-    expressAddon: Number(data?.kitchen_express_surcharge_ngn ?? 1000)
-  }
-})
 
 const { data: ngLocations, status: locationsStatus } = await useGetNgLocations(kitchenState)
 
@@ -37,6 +23,38 @@ const deliverySpeed = ref<'standard' | 'express'>('standard')
 const scheduledDateTime = ref('')
 const isPaying = ref(false)
 const completedOrder = ref<{ orderNumber: string; deliveryPin: string } | null>(null)
+
+const dropoffLat = ref<number | null>(null)
+const dropoffLng = ref<number | null>(null)
+const isLocatingGps = ref(false)
+
+function captureDropoffGps() {
+  if (!import.meta.client || !('geolocation' in navigator)) {
+    toast.add({ title: 'GPS location is not supported in this browser', color: 'warning' })
+    return
+  }
+  isLocatingGps.value = true
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      dropoffLat.value = Number(pos.coords.latitude.toFixed(6))
+      dropoffLng.value = Number(pos.coords.longitude.toFixed(6))
+      isLocatingGps.value = false
+      toast.add({
+        title: 'Exact delivery GPS pin captured!',
+        color: 'success',
+        icon: 'i-mdi-crosshairs-gps'
+      })
+    },
+    () => {
+      isLocatingGps.value = false
+      toast.add({
+        title: 'Could not read GPS location—please allow location permission',
+        color: 'warning'
+      })
+    },
+    { enableHighAccuracy: true, timeout: 10_000 }
+  )
+}
 
 const deliveryDetails = reactive({
   fullName: profile.value?.full_name ?? '',
@@ -60,28 +78,64 @@ watch(kitchenCity, ct => {
   }
 })
 
-const norm = (val: string | null | undefined) =>
-  String(val ?? '')
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, '')
+const { data: distanceQuote, status: quoteStatus } = await useAsyncData(
+  () =>
+    `kitchen-distance-quote-${sellerId.value}-${deliveryDetails.city}-${dropoffLat.value ?? ''}-${dropoffLng.value ?? ''}`,
+  async () => {
+    if (!sellerId.value) {
+      return {
+        distanceKm: null as number | null,
+        durationMinutes: null as number | null,
+        withinRadius: true,
+        maxRadiusKm: 25,
+        standardFee: 1500,
+        expressFee: 2500
+      }
+    }
 
-const isSameCityValid = computed(() => {
-  if (!kitchenCity.value || !deliveryDetails.city) {
-    return true
+    return await $fetch<{
+      distanceKm: number | null
+      durationMinutes: number | null
+      withinRadius: boolean
+      maxRadiusKm: number
+      standardFee: number
+      expressFee: number
+    }>('/api/logistics/quote', {
+      method: 'POST',
+      body: {
+        vertical: 'kitchen',
+        sellerId: sellerId.value,
+        dropoffLat: dropoffLat.value,
+        dropoffLng: dropoffLng.value,
+        dropoffCity: deliveryDetails.city,
+        dropoffState: deliveryDetails.state
+      }
+    })
+  },
+  {
+    default: () => ({
+      distanceKm: null,
+      durationMinutes: null,
+      withinRadius: true,
+      maxRadiusKm: 25,
+      standardFee: 1500,
+      expressFee: 2500
+    }),
+    watch: [sellerId, () => deliveryDetails.city, dropoffLat, dropoffLng]
   }
-  return norm(kitchenCity.value) === norm(deliveryDetails.city)
-})
+)
+
+const isWithinDeliveryRadius = computed(() => distanceQuote.value?.withinRadius ?? true)
 
 const foodSubtotal = computed(() =>
   kitchenBag.value.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0)
 )
 const packagingTotal = computed(() => kitchenBag.value.reduce((sum, i) => sum + i.packagingFee, 0))
-const deliveryFee = computed(() => {
-  const base = logisticsRates.value?.baseFee ?? 1500
-  const addon = deliverySpeed.value === 'express' ? (logisticsRates.value?.expressAddon ?? 1000) : 0
-  return base + addon
-})
+const deliveryFee = computed(() =>
+  deliverySpeed.value === 'express'
+    ? (distanceQuote.value?.expressFee ?? 2500)
+    : (distanceQuote.value?.standardFee ?? 1500)
+)
 const totalAmountToPay = computed(
   () => foodSubtotal.value + packagingTotal.value + deliveryFee.value
 )
@@ -106,9 +160,9 @@ async function handleKitchenCheckout() {
     return
   }
 
-  if (!isSameCityValid.value) {
+  if (!isWithinDeliveryRadius.value) {
     toast.add({
-      title: `Hot meals from ${kitchenName.value} only deliver within ${kitchenCity.value}`,
+      title: `Your location (${distanceQuote.value?.distanceKm} km) exceeds ${kitchenName.value}'s ${distanceQuote.value?.maxRadiusKm} km hot-food delivery radius`,
       color: 'error',
       icon: 'i-mdi-map-marker-alert-outline'
     })
@@ -137,7 +191,6 @@ async function handleKitchenCheckout() {
       customerName: deliveryDetails.fullName,
       title: `Trove Kitchen — ${kitchenName.value}`,
       description: `Order from ${kitchenName.value}`,
-      // payment_options: 'card,banktransfer,ussd',
       onSuccess: async (response: { transaction_id?: string | number; status?: string }) => {
         try {
           const verified = await $fetch<{
@@ -150,6 +203,8 @@ async function handleKitchenCheckout() {
               transaction_id: response.transaction_id,
               tx_ref: txRef,
               delivery_speed: deliverySpeed.value,
+              dropoff_lat: dropoffLat.value,
+              dropoff_lng: dropoffLng.value,
               scheduled_for: hasPreorderItems.value
                 ? new Date(scheduledDateTime.value).toISOString()
                 : null,
@@ -277,14 +332,14 @@ useHead({ title: 'Kitchen Checkout — Trove Kitchen' })
       <!-- Left: Delivery Address & Speed (7 cols) -->
       <div class="space-y-5 lg:col-span-7">
         <div class="space-y-4 rounded-2xl border border-default bg-default p-5">
-          <div class="flex items-center justify-between">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <h1 class="text-lg font-extrabold text-highlighted">Trove Rider Delivery Details</h1>
             <UBadge
-              v-if="kitchenCity"
+              v-if="kitchenState"
               color="primary"
               variant="subtle"
-              size="xs"
-              :label="`${kitchenCity}, ${kitchenState} Only`"
+              size="sm"
+              :label="`${kitchenState} (Up to ${distanceQuote.maxRadiusKm} km)`"
             />
           </div>
 
@@ -301,14 +356,7 @@ useHead({ title: 'Kitchen Checkout — Trove Kitchen' })
               <UInput v-model="deliveryDetails.state" disabled class="w-full" />
             </UFormField>
 
-            <UFormField
-              label="City / LGA *"
-              :error="
-                !isSameCityValid
-                  ? `Must match kitchen city (${kitchenCity}) for hot-food delivery`
-                  : undefined
-              "
-            >
+            <UFormField label="City / LGA *">
               <USelectMenu
                 v-model="deliveryDetails.city"
                 :items="ngLocations.combined"
@@ -327,6 +375,31 @@ useHead({ title: 'Kitchen Checkout — Trove Kitchen' })
             />
           </UFormField>
 
+          <!-- Exact Drop-Off GPS Pin -->
+          <div class="flex items-center justify-between rounded-xl border border-default p-3.5">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-highlighted">Exact Drop-Off GPS Pin</div>
+              <div class="truncate text-[11px] text-muted">
+                {{
+                  dropoffLat != null && dropoffLng != null
+                    ? `${dropoffLat}, ${dropoffLng}`
+                    : 'Pin your exact door location for accurate road-distance pricing'
+                }}
+              </div>
+            </div>
+            <UButton
+              type="button"
+              size="xs"
+              color="primary"
+              variant="outline"
+              icon="i-mdi-crosshairs-gps"
+              :label="dropoffLat != null ? 'Update Pin' : 'Pin GPS'"
+              class="rounded-full"
+              :loading="isLocatingGps"
+              @click="captureDropoffGps"
+            />
+          </div>
+
           <UFormField v-if="hasPreorderItems" label="Scheduled Pre-Order Delivery Date & Time *">
             <UInput v-model="scheduledDateTime" type="datetime-local" class="w-full" />
           </UFormField>
@@ -340,9 +413,35 @@ useHead({ title: 'Kitchen Checkout — Trove Kitchen' })
             />
           </UFormField>
         </div>
-        <!-- Trove Rider Speed Selection -->
+        <!-- Trove Rider Speed & Live Distance Quote -->
         <div class="space-y-3 rounded-2xl border border-default bg-default p-5">
-          <h2 class="text-base font-bold text-highlighted">Trove Rider Dispatch Speed</h2>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-base font-bold text-highlighted">Trove Rider Dispatch Speed</h2>
+            <UBadge
+              v-if="quoteStatus === 'pending'"
+              color="neutral"
+              variant="subtle"
+              size="xs"
+              label="Calculating road distance..."
+            />
+            <UBadge
+              v-else-if="distanceQuote.distanceKm != null"
+              :color="isWithinDeliveryRadius ? 'info' : 'error'"
+              variant="subtle"
+              size="xs"
+              icon="i-mdi-map-marker-distance"
+              :label="`${distanceQuote.distanceKm} km${distanceQuote.durationMinutes ? ` • ~${distanceQuote.durationMinutes} mins` : ''}`"
+            />
+          </div>
+
+          <div
+            v-if="!isWithinDeliveryRadius"
+            class="rounded-xl border border-error/40 bg-error/10 p-3 text-xs text-error"
+          >
+            Your delivery location is <strong>{{ distanceQuote.distanceKm }} km</strong> away, which
+            exceeds <strong>{{ kitchenName }}</strong>'s
+            <strong>{{ distanceQuote.maxRadiusKm }} km</strong> hot-food delivery radius.
+          </div>
 
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <button
@@ -357,9 +456,9 @@ useHead({ title: 'Kitchen Checkout — Trove Kitchen' })
             >
               <div class="flex items-center justify-between text-xs font-bold">
                 <span>Standard Trove Rider</span>
-                <span>{{ formatPrice(logisticsRates?.baseFee ?? 1500) }}</span>
+                <span>{{ formatPrice(distanceQuote.standardFee) }}</span>
               </div>
-              <span class="text-[11px] text-muted">Insulated hot-box dispatch within city</span>
+              <span class="text-[11px] text-muted">Insulated hot-box road dispatch</span>
             </button>
 
             <button
@@ -374,13 +473,7 @@ useHead({ title: 'Kitchen Checkout — Trove Kitchen' })
             >
               <div class="flex items-center justify-between text-xs font-bold">
                 <span>Priority Hot Express</span>
-                <span>
-                  {{
-                    formatPrice(
-                      (logisticsRates?.baseFee ?? 1500) + (logisticsRates?.expressAddon ?? 1000)
-                    )
-                  }}
-                </span>
+                <span>{{ formatPrice(distanceQuote.expressFee) }}</span>
               </div>
               <span class="text-[11px] text-muted">Direct point-to-point priority rider</span>
             </button>
@@ -459,7 +552,12 @@ useHead({ title: 'Kitchen Checkout — Trove Kitchen' })
             <span class="font-semibold text-highlighted">{{ formatPrice(packagingTotal) }}</span>
           </div>
           <div class="flex justify-between text-muted">
-            <span>Trove Rider Delivery</span>
+            <span>
+              Trove Rider Delivery
+              <template v-if="distanceQuote.distanceKm != null">
+                ({{ distanceQuote.distanceKm }} km)
+              </template>
+            </span>
             <span class="font-semibold text-highlighted">{{ formatPrice(deliveryFee) }}</span>
           </div>
         </div>
@@ -480,7 +578,7 @@ useHead({ title: 'Kitchen Checkout — Trove Kitchen' })
           :label="`Pay ${formatPrice(totalAmountToPay)} & Order`"
           class="rounded-full font-bold"
           :loading="isPaying"
-          :disabled="!isSameCityValid || isPaying"
+          :disabled="!isWithinDeliveryRadius || isPaying"
           @click="handleKitchenCheckout"
         />
       </div>

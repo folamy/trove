@@ -584,6 +584,42 @@ useHead({
               Jobs
             </NuxtLink>
           </div>
+          <nav class="flex flex-col divide-y divide-default text-sm">
+            <NuxtLink
+              to="/users/orders/kitchen-orders"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-2 py-2.5 font-medium text-muted hover:text-primary"
+              @click="mobileMenuOpen = false"
+            >
+              <UIcon name="i-mdi-clipboard-outline" class="size-4 text-primary" />
+              <span>My Kitchen Orders</span>
+            </NuxtLink>
+            <NuxtLink
+              to="/kitchen/checkout"
+              class="inline-flex items-center gap-2 py-2.5 font-medium text-muted hover:text-primary"
+              @click="mobileMenuOpen = false"
+            >
+              <UIcon name="i-mdi-cart-outline" class="size-4 text-primary" />
+              <span>Kitchen Cart</span>
+            </NuxtLink>
+            <NuxtLink
+              :to="sellerUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-2 py-2.5 font-medium text-muted hover:text-primary"
+              @click="mobileMenuOpen = false"
+            >
+              <UIcon name="i-mdi-storefront-outline" class="size-4 text-primary" />
+              <span>Sell on Trove</span>
+            </NuxtLink>
+            <NuxtLink
+              to="/users"
+              class="py-2.5 font-semibold text-primary"
+              @click="mobileMenuOpen = false"
+            >
+              Sign in
+            </NuxtLink>
+          </nav>
         </div>
       </header>
 
@@ -632,7 +668,7 @@ useHead({
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex flex-wrap gap-1.5">
               <UButton
-                size="xs"
+                size="sm"
                 :color="activeOrderType === 'all' ? 'primary' : 'neutral'"
                 :variant="activeOrderType === 'all' ? 'solid' : 'outline'"
                 label="All Menus"
@@ -640,7 +676,7 @@ useHead({
                 @click="activeOrderType = 'all'"
               />
               <UButton
-                size="xs"
+                size="sm"
                 :color="activeOrderType === 'instant' ? 'primary' : 'neutral'"
                 :variant="activeOrderType === 'instant' ? 'solid' : 'outline'"
                 icon="i-mdi-lightning-bolt-outline"
@@ -649,7 +685,7 @@ useHead({
                 @click="activeOrderType = 'instant'"
               />
               <UButton
-                size="xs"
+                size="sm"
                 :color="activeOrderType === 'preorder' ? 'primary' : 'neutral'"
                 :variant="activeOrderType === 'preorder' ? 'solid' : 'outline'"
                 icon="i-mdi-calendar-clock-outline"
@@ -661,7 +697,7 @@ useHead({
 
             <UButton
               v-if="selectedState || selectedCity || activeCategory !== 'all' || searchQuery"
-              size="xs"
+              size="sm"
               color="neutral"
               variant="ghost"
               icon="i-mdi-close"
@@ -680,7 +716,7 @@ useHead({
 
           <div class="flex gap-2 overflow-x-auto pb-1">
             <UButton
-              size="xs"
+              size="sm"
               :color="activeCategory === 'all' ? 'secondary' : 'neutral'"
               :variant="activeCategory === 'all' ? 'soft' : 'ghost'"
               label="All Categories"
@@ -690,7 +726,7 @@ useHead({
             <UButton
               v-for="cat in KITCHEN_CATEGORIES"
               :key="cat.value"
-              size="xs"
+              size="sm"
               :color="activeCategory === cat.value ? 'secondary' : 'neutral'"
               :variant="activeCategory === cat.value ? 'soft' : 'ghost'"
               :icon="cat.icon"

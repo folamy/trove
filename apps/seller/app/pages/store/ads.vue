@@ -17,7 +17,7 @@ const launching = ref(false)
 const togglingId = ref<string | null>(null)
 
 const form = reactive({
-  targetType: 'item' as 'item' | 'rental',
+  targetType: 'item' as 'item' | 'rental' | 'kitchen',
   targetId: '',
   tier: 'standard' as 'standard' | 'featured',
   durationDays: 3
@@ -36,11 +36,12 @@ const {
         featuredRate: 3500,
         items: [],
         rentals: [],
+        kitchenItems: [],
         campaigns: []
       }
     }
 
-    const [settingsRes, itemsRes, rentalsRes, campaignsRes] = await Promise.all([
+    const [settingsRes, itemsRes, rentalsRes, kitchenRes, campaignsRes] = await Promise.all([
       supabase
         .from('platform_settings')
         .select('ad_daily_rate_ngn, ad_featured_daily_rate_ngn')
@@ -59,6 +60,12 @@ const {
         .eq('published', true)
         .order('created_at', { ascending: false }),
       supabase
+        .from('kitchen_menu_items')
+        .select('id, name, price, images')
+        .eq('seller_id', uid.value)
+        .eq('published', true)
+        .order('created_at', { ascending: false }),
+      supabase
         .from('sponsored_ads')
         .select('*')
         .eq('seller_id', uid.value)
@@ -70,6 +77,7 @@ const {
       featuredRate: Number(settingsRes.data?.ad_featured_daily_rate_ngn ?? 3500),
       items: itemsRes.data ?? [],
       rentals: rentalsRes.data ?? [],
+      kitchenItems: kitchenRes.data ?? [],
       campaigns: campaignsRes.data ?? []
     }
   },
@@ -79,10 +87,18 @@ const {
       featuredRate: 3500,
       items: [],
       rentals: [],
+      kitchenItems: [],
       campaigns: []
     }),
     watch: [uid]
   }
+)
+
+const hasAnyPromotableListing = computed(
+  () =>
+    adsData.value.items.length > 0 ||
+    adsData.value.rentals.length > 0 ||
+    adsData.value.kitchenItems.length > 0
 )
 
 const listingOptions = computed(() => {
@@ -92,9 +108,15 @@ const listingOptions = computed(() => {
       value: i.item_id
     }))
   }
-  return adsData.value.rentals.map(r => ({
-    label: `${r.title} (${formatPrice(Number(r.rate_amount))}/${r.rate_unit})`,
-    value: r.id
+  if (form.targetType === 'rental') {
+    return adsData.value.rentals.map(r => ({
+      label: `${r.title} (${formatPrice(Number(r.rate_amount))}/${r.rate_unit})`,
+      value: r.id
+    }))
+  }
+  return adsData.value.kitchenItems.map(k => ({
+    label: `${k.name} (${formatPrice(Number(k.price))})`,
+    value: k.id
   }))
 })
 
@@ -107,7 +129,12 @@ watch(
 )
 
 function openCreateModal() {
-  form.targetType = adsData.value.items.length > 0 ? 'item' : 'rental'
+  form.targetType =
+    adsData.value.items.length > 0
+      ? 'item'
+      : adsData.value.rentals.length > 0
+        ? 'rental'
+        : 'kitchen'
   const [firstOption] = listingOptions.value
   form.targetId = firstOption?.value ?? ''
   form.tier = 'standard'
@@ -127,7 +154,13 @@ function resolveCampaignTitle(ad: (typeof adsData.value.campaigns)[number]) {
   if (ad.target_type === 'item') {
     return adsData.value.items.find(i => i.item_id === ad.item_id)?.name || 'Sponsored Product'
   }
-  return adsData.value.rentals.find(r => r.id === ad.rental_id)?.title || 'Sponsored Rental'
+  if (ad.target_type === 'rental') {
+    return adsData.value.rentals.find(r => r.id === ad.rental_id)?.title || 'Sponsored Rental'
+  }
+  return (
+    adsData.value.kitchenItems.find(k => k.id === ad.kitchen_item_id)?.name ||
+    'Sponsored Kitchen Dish'
+  )
 }
 
 async function handleLaunchCampaign() {
@@ -227,7 +260,7 @@ useSeoMeta({
 watchEffect(() => {
   setPageTitle({
     title: 'Sponsored Ads',
-    caption: 'Promote your products and rentals to top positions across Trove'
+    caption: 'Promote your products, rentals, and kitchen dishes across Trove'
   })
 })
 </script>
@@ -265,7 +298,7 @@ watchEffect(() => {
           icon="i-mdi-bullhorn-outline"
           label="Promote a Listing"
           class="rounded-full font-bold"
-          :disabled="adsData.items.length === 0 && adsData.rentals.length === 0"
+          :disabled="!hasAnyPromotableListing"
           @click="openCreateModal"
         />
       </div>
@@ -279,13 +312,14 @@ watchEffect(() => {
       <UIcon name="i-mdi-bullhorn-outline" class="size-12 text-dimmed" />
       <h3 class="text-base font-bold text-highlighted">No ad campaigns yet</h3>
       <p class="max-w-md text-xs text-muted">
-        Boost any published retail product or rental listing to appear in top Sponsored slots.
+        Boost any published retail product, rental listing, or kitchen dish to appear in top
+        Sponsored slots.
       </p>
       <UButton
         color="primary"
         label="Launch Your First Ad"
         class="mt-2 rounded-full font-bold"
-        :disabled="adsData.items.length === 0 && adsData.rentals.length === 0"
+        :disabled="!hasAnyPromotableListing"
         @click="openCreateModal"
       />
     </div>
@@ -369,6 +403,7 @@ watchEffect(() => {
         </div>
       </article>
     </div>
+
     <!-- Create Sponsored Ad Modal -->
     <UModal v-model:open="showCreateModal" title="Launch Sponsored Ad Campaign">
       <template #body>
@@ -378,10 +413,11 @@ watchEffect(() => {
           class="space-y-4"
           @submit="handleLaunchCampaign"
         >
-          <div class="grid grid-cols-2 gap-2">
+          <div class="flex flex-wrap gap-2">
             <UButton
+              v-if="sellerProfile?.has_retail ?? true"
               type="button"
-              block
+              class="flex-1"
               :color="form.targetType === 'item' ? 'primary' : 'neutral'"
               :variant="form.targetType === 'item' ? 'solid' : 'outline'"
               label="Retail Product"
@@ -389,13 +425,24 @@ watchEffect(() => {
               @click="form.targetType = 'item'"
             />
             <UButton
+              v-if="sellerProfile?.has_rentals ?? true"
               type="button"
-              block
+              class="flex-1"
               :color="form.targetType === 'rental' ? 'primary' : 'neutral'"
               :variant="form.targetType === 'rental' ? 'solid' : 'outline'"
               label="Rental Listing"
               :disabled="adsData.rentals.length === 0"
               @click="form.targetType = 'rental'"
+            />
+            <UButton
+              v-if="sellerProfile?.has_kitchen"
+              type="button"
+              class="flex-1"
+              :color="form.targetType === 'kitchen' ? 'primary' : 'neutral'"
+              :variant="form.targetType === 'kitchen' ? 'solid' : 'outline'"
+              label="Kitchen Dish"
+              :disabled="adsData.kitchenItems.length === 0"
+              @click="form.targetType = 'kitchen'"
             />
           </div>
 

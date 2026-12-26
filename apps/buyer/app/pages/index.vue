@@ -1,14 +1,14 @@
 <script setup lang="ts">
-type PillarTab = 'retail' | 'rentals' | 'jobs' | 'kitchen'
+type PillarTab = 'retail' | 'kitchen' | 'rentals' | 'jobs'
 
 definePageMeta({
   layout: false
 })
 
 useSeoMeta({
-  title: 'Trove — Shop, Rent & Hire in One Ecosystem',
+  title: 'Trove — Shop, Dine, Rent & Hire in One Ecosystem',
   description:
-    'Discover quality products, rent vehicles and equipment, or apply to verified local employers — all with a single Trove account.'
+    'Order hot meals, shop verified stores, rent vehicles and equipment, or apply to verified local employers — all with a single Trove account.'
 })
 
 const sellerUrl = computed(() => useRuntimeConfig().public.sellerUrl.replace(/\/$/, ''))
@@ -19,16 +19,16 @@ const searchQuery = ref('')
 const searchScope = ref<PillarTab>('retail')
 
 const scopeOptions = [
-  { label: 'Shop', value: 'retail' },
+  { label: 'Retail Shop', value: 'retail' },
+  { label: 'Kitchen & Food', value: 'kitchen' },
   { label: 'Rentals', value: 'rentals' },
-  { label: 'Kitchen', value: 'kitchen' },
   { label: 'Jobs', value: 'jobs' }
 ]
 
 const navigation = [
   { label: 'Shop', to: '/retail', icon: 'i-mdi-shopping-outline' },
+  { label: 'Kitchen', to: '/kitchen', icon: 'i-mdi-silverware-fork-knife' },
   { label: 'Rentals', to: '/rentals', icon: 'i-mdi-car-key' },
-  { label: 'Kitchen', to: '/kitchen', icon: 'i-mdi-utensils' },
   { label: 'Jobs', to: '/jobs', icon: 'i-mdi-briefcase-outline' },
   { label: 'Stores', to: '/stores', icon: 'i-mdi-storefront-outline' }
 ]
@@ -38,10 +38,10 @@ function handleHeroSearch() {
   const basePath =
     searchScope.value === 'retail'
       ? '/shop'
-      : searchScope.value === 'rentals'
-        ? '/rentals'
-        : searchScope.value === 'kitchen'
-          ? '/kitchen'
+      : searchScope.value === 'kitchen'
+        ? '/kitchen'
+        : searchScope.value === 'rentals'
+          ? '/rentals'
           : '/jobs'
 
   navigateTo(q ? { path: basePath, query: { q } } : basePath)
@@ -58,7 +58,7 @@ const pillars = {
     highlights: [
       'Exact color & size variant selection',
       'Multi-store cart with single checkout',
-      'Verified customer ratings & reviews'
+      '6-digit PIN escrow buyer protection'
     ],
     ctaLabel: 'Explore Marketplace',
     ctaTo: '/retail',
@@ -73,6 +73,33 @@ const pillars = {
       price: '₦85,000',
       oldPrice: '₦105,000',
       actionLabel: 'View Product'
+    }
+  },
+  kitchen: {
+    badge: 'TROVE KITCHEN & CATERING',
+    color: 'warning' as const,
+    iconBg: 'bg-warning text-white',
+    title: 'Freshly cooked meals, swallows & event platters delivered hot.',
+    description:
+      'Order instant daily meals or pre-book event catering platters from verified local kitchens—customized with your favorite swallows, proteins, and takeaway packaging.',
+    highlights: [
+      'Instant hot meals & pre-order catering platters',
+      'Custom swallows, proteins & takeaway packaging',
+      'Road-distance pricing & PIN-protected Trove dispatch'
+    ],
+    ctaLabel: 'Order From Kitchen',
+    ctaTo: '/kitchen',
+    preview: {
+      tag: '25 MINS PREP',
+      tagColor: 'warning' as const,
+      iconBg: 'bg-warning text-white',
+      icon: 'i-mdi-silverware-fork-knife',
+      title: 'Smoky Party Jollof & Peppered Chicken',
+      subtitle: 'Ikeja GRA, Lagos • Custom Swallow & Pack Options',
+      meta: '4.9 ★ (112 orders) • Trove Hot Dispatch',
+      price: '₦4,500',
+      oldPrice: '₦5,200',
+      actionLabel: 'Customize Meal'
     }
   },
   rentals: {
@@ -100,34 +127,6 @@ const pillars = {
       price: '₦45,000 / day',
       oldPrice: '',
       actionLabel: 'Check Dates'
-    }
-  },
-  kitchen: {
-    badge: 'KITCHEN',
-    color: 'primary' as const,
-    iconBg: 'bg-primary text-white',
-    title: 'Freshly cooked meals, swallows, grills & event platters delivered hot by Trove Riders',
-    description:
-      'Order instant daily meals or pre-book event catering platters from verified local kitchens and home chefs—customized with your favorite swallows, add-ons, and takeaway packaging.',
-    highlights: [
-      'Instant hot meals & pre-order catering platters',
-      'Custom swallows, proteins & takeaway packaging',
-      'Verified local kitchens & PIN-protected Trove delivery'
-    ],
-
-    ctaLabel: 'Order Now',
-    ctaTo: '/kitchen',
-    preview: {
-      tag: '25 MINS PREP',
-      tagColor: 'primary' as const,
-      iconBg: 'bg-primary text-white',
-      icon: 'i-mdi-silverware-fork-knife',
-      title: 'Smoky Party Jollof & Peppered Chicken',
-      subtitle: 'Ikeja GRA, Lagos • Custom Swallow & Pack Options',
-      meta: '4.9 ★ (112 orders) • Trove Hot Dispatch',
-      price: '₦4,500',
-      oldPrice: '₦5,200',
-      actionLabel: 'Customize Meal'
     }
   },
   jobs: {
@@ -175,7 +174,6 @@ const { data: featuredJobs, status: jobsStatus } = await useAsyncData(
       .limit(4)
 
     if (error) {
-      console.error('Error loading featured jobs:', error.message)
       return []
     }
     return data ?? []
@@ -188,21 +186,27 @@ const { fetchActiveSponsoredAds, trackAdClick } = useSponsoredAds()
 const { data: landingAds } = await useAsyncData(
   'landing-sponsored-ads',
   () => fetchActiveSponsoredAds(),
-  { default: () => ({ sponsoredItems: [], sponsoredRentals: [] }) }
+  { default: () => ({ sponsoredItems: [], sponsoredRentals: [], sponsoredDishes: [] }) }
 )
 
 const featuredMarketplaceAds = computed(() => {
   const featuredItems = landingAds.value.sponsoredItems.filter(a => a.tier === 'featured')
   const featuredRentals = landingAds.value.sponsoredRentals.filter(a => a.tier === 'featured')
+  const featuredDishes = (landingAds.value.sponsoredDishes ?? []).filter(a => a.tier === 'featured')
 
   const itemsPool =
     featuredItems.length > 0 ? featuredItems : landingAds.value.sponsoredItems.slice(0, 4)
   const rentalsPool =
     featuredRentals.length > 0 ? featuredRentals : landingAds.value.sponsoredRentals.slice(0, 2)
+  const dishesPool =
+    featuredDishes.length > 0
+      ? featuredDishes
+      : (landingAds.value.sponsoredDishes ?? []).slice(0, 4)
 
   return {
     items: itemsPool.slice(0, 4),
-    rentals: rentalsPool.slice(0, 2)
+    rentals: rentalsPool.slice(0, 2),
+    dishes: dishesPool.slice(0, 4)
   }
 })
 
@@ -221,28 +225,13 @@ watch(searchScope, scope => {
   activeTab.value = scope
 })
 
-// page header
-const isHeaderVisible = ref(true)
 const isScrolled = ref(false)
-let lastScrollY = 0
 
 function handleScroll() {
-  const currentY = window.scrollY
-  isScrolled.value = currentY > 24
-
-  if (currentY <= 80) {
-    isHeaderVisible.value = true
-  } else if (currentY > lastScrollY + 6) {
-    isHeaderVisible.value = false
-  } else if (currentY < lastScrollY - 6) {
-    isHeaderVisible.value = true
-  }
-
-  lastScrollY = currentY
+  isScrolled.value = window.scrollY > 24
 }
 
 onMounted(() => {
-  lastScrollY = window.scrollY
   window.addEventListener('scroll', handleScroll, { passive: true })
 })
 
@@ -252,52 +241,19 @@ onBeforeUnmount(() => {
 
 const heroWords = ['Shop.', 'Dine.', 'Rent.', 'Hire.', 'Thrive.']
 const activeWordIndex = ref(0)
-const showDots = ref(false)
-const dotCount = ref(1)
-
-const currentHeroSlot = computed(() =>
-  showDots.value ? '.'.repeat(dotCount.value) : (heroWords[activeWordIndex.value] ?? 'Shop.')
-)
+const currentHeroWord = computed(() => heroWords[activeWordIndex.value] ?? 'Shop.')
 
 let cycleTimer: ReturnType<typeof setInterval> | null = null
-let dotStep1: ReturnType<typeof setTimeout> | null = null
-let dotStep2: ReturnType<typeof setTimeout> | null = null
-let swapWordTimer: ReturnType<typeof setTimeout> | null = null
-
-function triggerNextHeroWord() {
-  showDots.value = true
-  dotCount.value = 1
-
-  dotStep1 = setTimeout(() => {
-    dotCount.value = 2
-  }, 1000)
-
-  dotStep2 = setTimeout(() => {
-    dotCount.value = 3
-  }, 1850)
-
-  swapWordTimer = setTimeout(() => {
-    activeWordIndex.value = (activeWordIndex.value + 1) % heroWords.length
-    showDots.value = false
-  }, 2700)
-}
 
 onMounted(() => {
-  cycleTimer = setInterval(triggerNextHeroWord, 4500)
+  cycleTimer = setInterval(() => {
+    activeWordIndex.value = (activeWordIndex.value + 1) % heroWords.length
+  }, 3000)
 })
 
 onBeforeUnmount(() => {
   if (cycleTimer) {
     clearInterval(cycleTimer)
-  }
-  if (dotStep1) {
-    clearTimeout(dotStep1)
-  }
-  if (dotStep2) {
-    clearTimeout(dotStep2)
-  }
-  if (swapWordTimer) {
-    clearTimeout(swapWordTimer)
   }
 })
 </script>
@@ -305,106 +261,95 @@ onBeforeUnmount(() => {
 <template>
   <UApp>
     <PwaInstallBanner app-name="Trove e-Market" />
-    <div class="min-h-dvh overflow-x-clip bg-default text-default">
-      <!-- Frosted Glass Header -->
+    <div class="min-h-dvh overflow-x-clip bg-default pb-20 text-default md:pb-0">
+      <div
+        class="fixed inset-x-0 top-0 z-50 flex h-8 items-center justify-center gap-2 bg-slate-950 px-3 text-[11px] font-medium text-white"
+      >
+        <span class="hidden text-slate-300 sm:inline">Own a store, kitchen, or rental fleet?</span>
+        <a
+          :href="sellerUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center gap-1 font-bold text-primary transition hover:underline"
+        >
+          <UIcon name="i-mdi-storefront-outline" class="size-3.5" />
+          <span>Sell or Open a Kitchen on Trove →</span>
+        </a>
+      </div>
+
+      <!-- 2. Main Frosted Glass Header (starts cleanly at top-8 right below the strip) -->
       <header
-        class="fixed inset-x-0 top-0 z-40 h-16 transition-all duration-300"
-        :class="[
-          isHeaderVisible ? 'translate-y-0' : '-translate-y-full',
+        class="fixed inset-x-0 top-8 z-40 h-16 transition-all duration-300"
+        :class="
           isScrolled
-            ? 'border-b border-default bg-default/85 shadow-xs backdrop-blur-md'
-            : 'bg-default/35 backdrop-blur-xs'
-        ]"
+            ? 'border-b border-default bg-default/90 shadow-xs backdrop-blur-md'
+            : 'bg-default/75 backdrop-blur-md'
+        "
       >
         <div class="mx-auto flex h-full max-w-6xl items-center justify-between gap-4 px-4">
           <NuxtLink to="/" class="inline-flex shrink-0 items-center">
-            <img src="/icons/light-logo.png" alt="Trove" class="h-11 w-auto dark:hidden" />
-            <img src="/icons/dark-logo.png" alt="Trove" class="hidden h-11 w-auto dark:block" />
+            <img src="/icons/light-logo.png" alt="Trove" class="h-10 w-auto dark:hidden" />
+            <img src="/icons/dark-logo.png" alt="Trove" class="hidden h-10 w-auto dark:block" />
           </NuxtLink>
 
-          <!-- Desktop Links -->
-          <div class="hidden items-center gap-1.5 md:flex">
+          <div class="hidden items-center gap-1 md:flex">
             <UButton
               v-for="item in navigation"
               :key="item.label"
               :to="item.to"
+              size="md"
               color="neutral"
               variant="ghost"
               :icon="item.icon"
               :label="item.label"
-              class="font-medium"
+              class="font-semibold"
             />
-
             <DarkModeSwitch color="neutral" variant="ghost" />
-
-            <UButton
-              color="neutral"
-              variant="ghost"
-              label="Sign in"
-              to="/users"
-              class="rounded-full"
-            />
-
-            <UButton
-              color="primary"
-              variant="solid"
-              label="Sell on Trove"
-              target="_blank"
-              referrerpolicy="no-referrer"
-              :to="sellerUrl"
-              class="ml-1 rounded-full px-5 font-bold"
-            />
+            <BuyerAccountMenu />
           </div>
 
-          <!-- Mobile Controls -->
-          <div class="flex items-center gap-1 md:hidden">
-            <DarkModeSwitch color="neutral" variant="ghost" />
+          <div class="flex items-center gap-1.5 md:hidden">
+            <BuyerAccountMenu />
+            <DarkModeSwitch color="neutral" variant="ghost" size="md" />
             <UButton
+              size="md"
               color="neutral"
-              variant="ghost"
+              variant="outline"
               icon="i-mdi-menu"
               aria-label="Open menu"
+              class="rounded-xl"
               @click="mobileDrawerOpen = true"
             />
           </div>
         </div>
       </header>
 
-      <!-- Mobile Navigation Slideover -->
       <USlideover v-model:open="mobileDrawerOpen" title="Explore Trove" side="right">
         <template #body>
           <div class="flex h-full flex-col justify-between gap-6">
-            <nav class="flex flex-col gap-1">
+            <nav class="flex flex-col gap-2">
               <NuxtLink
                 v-for="item in navigation"
                 :key="item.label"
                 :to="item.to"
-                class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-highlighted transition hover:bg-muted"
+                class="flex min-h-12 items-center gap-3.5 rounded-2xl border border-default bg-elevated/40 px-4 py-3 text-base font-bold text-highlighted transition active:scale-[0.99]"
                 @click="mobileDrawerOpen = false"
               >
-                <UIcon :name="item.icon" class="size-5 text-primary" />
+                <UIcon :name="item.icon" class="size-6 text-primary" />
                 <span>{{ item.label }}</span>
               </NuxtLink>
             </nav>
 
-            <div class="flex flex-col gap-2.5 border-t border-default pt-4">
+            <div class="flex flex-col gap-3 border-t border-default pt-4">
+              <BuyerAccountMenu />
               <UButton
                 block
-                color="primary"
-                variant="outline"
-                label="Sign in"
-                to="/users"
-                class="rounded-full"
-                @click="mobileDrawerOpen = false"
-              />
-              <UButton
-                block
+                size="lg"
                 color="primary"
                 variant="solid"
-                label="Create Free Account"
-                to="/users"
+                label="Open a Seller / Kitchen Account"
+                :href="`${sellerUrl}/login?tab=signup`"
                 class="rounded-full font-bold"
-                @click="mobileDrawerOpen = false"
               />
             </div>
           </div>
@@ -412,237 +357,206 @@ onBeforeUnmount(() => {
       </USlideover>
 
       <main>
-        <!-- HERO SECTION -->
         <section
-          class="relative flex min-h-dvh items-center bg-cover bg-center px-4 pt-24 pb-10 sm:pt-28 sm:pb-12"
+          class="relative flex min-h-[85dvh] items-center overflow-hidden border-b border-default bg-cover bg-center pt-24 pb-12 sm:pt-32 sm:pb-16"
           style="background-image: url('/images/hero-bg.jpeg')"
         >
-          <!-- Theme-Aware Gradient Overlay -->
-          <!-- Theme-Aware Gradient Overlay (much lighter so the background photo shines through) -->
-          <!-- Theme-Aware Gradient Overlay -->
+          <!-- Theme-Aware Gradient Overlay so photo shines through while text stays crisp -->
           <div
-            class="pointer-events-none absolute inset-0 bg-linear-to-b from-slate-950/35 via-default/25 to-default dark:from-slate-950/60 dark:via-slate-950/40 dark:to-default"
+            class="pointer-events-none absolute inset-0 bg-linear-to-b from-slate-950/55 via-default/45 to-default dark:from-slate-950/75 dark:via-slate-950/55 dark:to-default"
           />
 
-          <div class="relative z-10 mx-auto w-full max-w-6xl text-center">
-            <!-- Frosted Glass Hero Copy Card -->
-            <div
-              class="mx-auto mb-7 max-w-3xl rounded-3xl border border-default/80 bg-default/40 p-6 shadow-xl backdrop-blur-[2px] sm:p-9"
-            >
-              <UBadge
-                color="secondary"
-                variant="solid"
-                class="px-3.5 py-1 text-xs font-bold tracking-wider uppercase"
-              >
-                ONE ACCOUNT • FOUR WAYS TO CONNECT
-              </UBadge>
-
-              <h1
-                class="font-display mt-3 text-4xl font-extrabold tracking-tight text-highlighted sm:text-6xl"
-              >
-                <span class="animate-hero-line-1 block">One Marketplace.</span>
-                <span
-                  class="animate-hero-line-2 mt-2 inline-flex flex-wrap items-center justify-center gap-x-2.5"
+          <div class="relative z-10 mx-auto w-full max-w-6xl px-4">
+            <div class="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">
+              <!-- Left Column: Frosted Hero Copy + Mobile-Friendly Stacked Search -->
+              <div class="space-y-5 text-left lg:col-span-7">
+                <div
+                  class="rounded-3xl border border-default/80 bg-default/75 p-5 shadow-xl backdrop-blur-md sm:p-7"
                 >
-                  <span>Built to</span>
-                  <span class="inline-flex min-h-[1.15em] min-w-[3.4ch] items-center justify-start">
-                    <span
-                      v-if="showDots"
-                      class="inline-flex translate-y-[0.16em] items-center gap-1.5 text-primary"
-                      aria-label="Loading next word"
-                    >
-                      <span
-                        v-for="n in dotCount"
-                        :key="n"
-                        class="size-2.5 rounded-full bg-current transition-all duration-200 sm:size-3"
-                      />
-                    </span>
-                    <span
-                      v-else
-                      :key="currentHeroSlot"
-                      class="hero-gradient-text animate-hero-line-1 inline-block"
-                    >
-                      {{ currentHeroSlot }}
-                    </span>
-                  </span>
-                </span>
-              </h1>
-
-              <p
-                class="animate-hero-sub mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-default sm:text-base"
-              >
-                Buy verified products with 6-digit PIN escrow, rent cars and equipment on demand, or
-                land your next role across Nigeria.
-              </p>
-            </div>
-
-            <!-- Unified Scoped Search Bar -->
-            <div
-              class="mx-auto max-w-2xl rounded-2xl border border-default bg-default/95 p-1.5 shadow-lg backdrop-blur-md"
-            >
-              <form class="flex items-center gap-1.5" @submit.prevent="handleHeroSearch">
-                <USelect
-                  v-model="searchScope"
-                  :items="scopeOptions"
-                  variant="none"
-                  class="w-28 shrink-0 font-bold"
-                />
-
-                <USeparator orientation="vertical" class="h-6" />
-
-                <UInput
-                  v-model="searchQuery"
-                  variant="none"
-                  class="flex-1"
-                  :placeholder="
-                    searchScope === 'retail'
-                      ? 'Search phones, fashion, home gear...'
-                      : searchScope === 'rentals'
-                        ? 'Search cars, motorcycles, tools...'
-                        : searchScope === 'kitchen'
-                          ? 'Search jollof, swallows, grills, catering...'
-                          : 'Search job titles, companies, roles...'
-                  "
-                />
-
-                <UButton
-                  type="submit"
-                  color="primary"
-                  variant="solid"
-                  icon="i-mdi-magnify"
-                  label="Search"
-                  class="shrink-0 rounded-xl px-4 font-bold"
-                />
-              </form>
-            </div>
-
-            <!-- 3-Pillar Interactive Quick-Switch Cards -->
-            <div class="mx-auto mt-7 grid max-w-4xl grid-cols-1 gap-3 text-left sm:grid-cols-4">
-              <button
-                type="button"
-                class="flex items-center gap-3 rounded-2xl border bg-default/95 p-4 transition duration-200 hover:-translate-y-0.5 hover:shadow-md"
-                :class="
-                  activeTab === 'retail'
-                    ? 'border-primary ring-2 ring-primary/20'
-                    : 'border-default'
-                "
-                @click="selectPillar('retail')"
-              >
-                <span
-                  class="grid size-10 shrink-0 place-items-center rounded-full bg-primary text-white"
-                >
-                  <UIcon name="i-mdi-shopping-outline" class="size-5" />
-                </span>
-                <div>
-                  <div class="text-sm font-bold text-highlighted">Shop Retail</div>
-                  <div class="text-xs text-muted">Products from verified stores</div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                class="flex items-center gap-3 rounded-2xl border bg-default/95 p-4 transition duration-200 hover:-translate-y-0.5 hover:shadow-md"
-                :class="
-                  activeTab === 'rentals'
-                    ? 'border-primary ring-2 ring-primary/20'
-                    : 'border-default'
-                "
-                @click="selectPillar('rentals')"
-              >
-                <span
-                  class="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-white"
-                >
-                  <UIcon name="i-mdi-car-key" class="size-5" />
-                </span>
-                <div>
-                  <div class="text-sm font-bold text-highlighted">Rentals</div>
-                  <div class="text-xs text-muted">Cars, bikes & equipment</div>
-                </div>
-              </button>
-              <button
-                type="button"
-                class="flex items-center gap-3 rounded-2xl border bg-default/95 p-4 transition duration-200 hover:-translate-y-0.5 hover:shadow-md"
-                :class="
-                  activeTab === 'kitchen'
-                    ? 'border-primary ring-2 ring-primary/20'
-                    : 'border-default'
-                "
-                @click="selectPillar('kitchen')"
-              >
-                <span
-                  class="grid size-10 shrink-0 place-items-center rounded-full bg-primary text-white"
-                >
-                  <UIcon name="i-mdi-silverware-fork-knife" class="size-5" />
-                </span>
-                <div>
-                  <div class="text-sm font-bold text-highlighted">Kitchen</div>
-                  <div class="text-xs text-muted"
-                    >Instant hot meals & pre-order catering platters</div
+                  <UBadge
+                    color="primary"
+                    variant="solid"
+                    size="md"
+                    class="rounded-full px-3.5 py-1 text-xs font-extrabold tracking-wider uppercase"
                   >
-                </div>
-              </button>
+                    ONE ACCOUNT • FOUR WAYS TO CONNECT
+                  </UBadge>
 
-              <button
-                type="button"
-                class="flex items-center gap-3 rounded-2xl border bg-default/95 p-4 transition duration-200 hover:-translate-y-0.5 hover:shadow-md"
-                :class="
-                  activeTab === 'jobs' ? 'border-primary ring-2 ring-primary/20' : 'border-default'
-                "
-                @click="selectPillar('jobs')"
-              >
-                <span
-                  class="grid size-10 shrink-0 place-items-center rounded-full bg-indigo-600 text-white"
-                >
-                  <UIcon name="i-mdi-briefcase-outline" class="size-5" />
-                </span>
-                <div>
-                  <div class="text-sm font-bold text-highlighted">Job Hunt</div>
-                  <div class="text-xs text-muted">Full-time & contract roles</div>
+                  <h1
+                    class="font-display mt-3 text-4xl font-extrabold tracking-tight text-highlighted sm:text-5xl lg:text-6xl"
+                  >
+                    One Ecosystem.
+                    <span class="mt-1 block">
+                      Built to
+                      <span :key="currentHeroWord" class="hero-gradient-text inline-block">
+                        {{ currentHeroWord }}
+                      </span>
+                    </span>
+                  </h1>
+
+                  <p class="mt-3 max-w-xl text-sm leading-relaxed text-default sm:text-base">
+                    Order hot meals delivered by Trove Riders, shop verified stores with 6-digit PIN
+                    escrow, rent cars & equipment, or land your next job across Nigeria.
+                  </p>
                 </div>
-              </button>
+
+                <div
+                  class="rounded-2xl border border-default bg-default/95 p-2 shadow-xl backdrop-blur-md sm:rounded-3xl sm:p-2.5"
+                >
+                  <form
+                    class="flex flex-col gap-2 sm:flex-row sm:items-center"
+                    @submit.prevent="handleHeroSearch"
+                  >
+                    <USelect
+                      v-model="searchScope"
+                      :items="scopeOptions"
+                      size="lg"
+                      variant="soft"
+                      class="w-full font-bold sm:w-40 sm:shrink-0"
+                    />
+                    <UInput
+                      v-model="searchQuery"
+                      size="lg"
+                      color="neutral"
+                      variant="outline"
+                      class="flex-1"
+                      :placeholder="
+                        searchScope === 'retail'
+                          ? 'Search phones, fashion, home gear...'
+                          : searchScope === 'kitchen'
+                            ? 'Search jollof, amala, grills, catering...'
+                            : searchScope === 'rentals'
+                              ? 'Search cars, bikes, event gear...'
+                              : 'Search job titles, companies...'
+                      "
+                    />
+                    <UButton
+                      type="submit"
+                      size="lg"
+                      color="primary"
+                      variant="solid"
+                      icon="i-mdi-magnify"
+                      label="Search"
+                      class="w-full justify-center rounded-xl px-6 font-bold sm:w-auto"
+                    />
+                  </form>
+                </div>
+              </div>
+
+              <!-- Right Column: 2x2 Bento Vertical Launcher -->
+              <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:col-span-5">
+                <NuxtLink
+                  to="/retail"
+                  class="group flex min-h-32 flex-col justify-between rounded-3xl border border-default bg-default/95 p-4 shadow-lg backdrop-blur-md transition hover:-translate-y-0.5 hover:border-primary hover:shadow-xl sm:p-5"
+                  @mouseenter="selectPillar('retail')"
+                >
+                  <span
+                    class="grid size-11 place-items-center rounded-2xl bg-primary/10 text-primary transition group-hover:bg-primary group-hover:text-white"
+                  >
+                    <UIcon name="i-mdi-shopping-outline" class="size-6" />
+                  </span>
+                  <div class="mt-4">
+                    <div class="flex items-center justify-between">
+                      <span class="text-base font-extrabold text-highlighted">Retail Shop</span>
+                      <UIcon name="i-mdi-arrow-top-right" class="size-4 text-muted" />
+                    </div>
+                    <p class="mt-0.5 text-xs text-muted">Verified stores & escrow</p>
+                  </div>
+                </NuxtLink>
+
+                <NuxtLink
+                  to="/kitchen"
+                  class="group flex min-h-32 flex-col justify-between rounded-3xl border border-default bg-default/95 p-4 shadow-lg backdrop-blur-md transition hover:-translate-y-0.5 hover:border-warning hover:shadow-xl sm:p-5"
+                  @mouseenter="selectPillar('kitchen')"
+                >
+                  <span
+                    class="grid size-11 place-items-center rounded-2xl bg-warning/15 text-warning transition group-hover:bg-warning group-hover:text-white"
+                  >
+                    <UIcon name="i-mdi-silverware-fork-knife" class="size-6" />
+                  </span>
+                  <div class="mt-4">
+                    <div class="flex items-center justify-between">
+                      <span class="text-base font-extrabold text-highlighted">Kitchen</span>
+                      <UIcon name="i-mdi-arrow-top-right" class="size-4 text-muted" />
+                    </div>
+                    <p class="mt-0.5 text-xs text-muted">Hot meals & event platters</p>
+                  </div>
+                </NuxtLink>
+
+                <NuxtLink
+                  to="/rentals"
+                  class="group flex min-h-32 flex-col justify-between rounded-3xl border border-default bg-default/95 p-4 shadow-lg backdrop-blur-md transition hover:-translate-y-0.5 hover:border-accent hover:shadow-xl sm:p-5"
+                  @mouseenter="selectPillar('rentals')"
+                >
+                  <span
+                    class="grid size-11 place-items-center rounded-2xl bg-accent/15 text-accent transition group-hover:bg-accent group-hover:text-white"
+                  >
+                    <UIcon name="i-mdi-car-key" class="size-6" />
+                  </span>
+                  <div class="mt-4">
+                    <div class="flex items-center justify-between">
+                      <span class="text-base font-extrabold text-highlighted">Rentals</span>
+                      <UIcon name="i-mdi-arrow-top-right" class="size-4 text-muted" />
+                    </div>
+                    <p class="mt-0.5 text-xs text-muted">Cars, bikes & equipment</p>
+                  </div>
+                </NuxtLink>
+
+                <NuxtLink
+                  to="/jobs"
+                  class="group flex min-h-32 flex-col justify-between rounded-3xl border border-default bg-default/95 p-4 shadow-lg backdrop-blur-md transition hover:-translate-y-0.5 hover:border-indigo-500 hover:shadow-xl sm:p-5"
+                  @mouseenter="selectPillar('jobs')"
+                >
+                  <span
+                    class="grid size-11 place-items-center rounded-2xl bg-indigo-500/10 text-indigo-600 transition group-hover:bg-indigo-600 group-hover:text-white dark:text-indigo-400"
+                  >
+                    <UIcon name="i-mdi-briefcase-outline" class="size-6" />
+                  </span>
+                  <div class="mt-4">
+                    <div class="flex items-center justify-between">
+                      <span class="text-base font-extrabold text-highlighted">Job Board</span>
+                      <UIcon name="i-mdi-arrow-top-right" class="size-4 text-muted" />
+                    </div>
+                    <p class="mt-0.5 text-xs text-muted">Full-time & contract roles</p>
+                  </div>
+                </NuxtLink>
+              </div>
             </div>
           </div>
         </section>
-
-        <!-- INTERACTIVE 4-PILLAR SHOWCASE -->
-        <section class="mx-auto max-w-6xl px-4 py-14 sm:py-20">
-          <!-- Pill Switcher -->
-          <div class="mb-8 flex justify-center">
-            <div
-              class="inline-flex flex-wrap justify-center gap-1 rounded-2xl border border-default bg-elevated/60 p-1.5"
-            >
-              <UButton
-                v-for="tab in [
-                  { key: 'retail', label: 'Retail Marketplace', icon: 'i-mdi-shopping-outline' },
-                  { key: 'rentals', label: 'Rental Services', icon: 'i-mdi-car-key' },
-                  { key: 'kitchen', label: 'Kitchen', icon: 'i-mdi-silverware-fork-knife' },
-                  { key: 'jobs', label: 'Job Board', icon: 'i-mdi-briefcase-outline' }
-                ]"
-                :key="tab.key"
-                :color="activeTab === tab.key ? 'primary' : 'neutral'"
-                :variant="activeTab === tab.key ? 'solid' : 'ghost'"
-                :icon="tab.icon"
-                :label="tab.label"
-                class="rounded-xl font-semibold"
-                @click="activeTab = tab.key as PillarTab"
-              />
-            </div>
+        <section class="mx-auto max-w-6xl px-4 py-12 sm:py-20">
+          <div class="mb-6 grid grid-cols-2 gap-2 sm:flex sm:justify-center sm:gap-2">
+            <UButton
+              v-for="tab in [
+                { key: 'retail', label: 'Retail Shop', icon: 'i-mdi-shopping-outline' },
+                { key: 'kitchen', label: 'Kitchen & Food', icon: 'i-mdi-silverware-fork-knife' },
+                { key: 'rentals', label: 'Rentals', icon: 'i-mdi-car-key' },
+                { key: 'jobs', label: 'Job Board', icon: 'i-mdi-briefcase-outline' }
+              ]"
+              :key="tab.key"
+              size="lg"
+              :color="activeTab === tab.key ? 'primary' : 'neutral'"
+              :variant="activeTab === tab.key ? 'solid' : 'outline'"
+              :icon="tab.icon"
+              :label="tab.label"
+              class="justify-center rounded-2xl font-bold"
+              @click="selectPillar(tab.key as PillarTab)"
+            />
           </div>
 
-          <!-- Active Pillar Panel -->
           <div class="rounded-3xl border border-default bg-default p-6 shadow-sm sm:p-10">
             <div class="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
-              <!-- Left Copy & Highlights -->
               <div class="space-y-4 lg:col-span-6">
                 <UBadge
                   :color="activePillar.color"
                   variant="solid"
+                  size="md"
                   class="px-3 py-1 text-xs font-bold tracking-wider"
                 >
                   {{ activePillar.badge }}
                 </UBadge>
 
-                <h2 class="text-2xl font-extrabold leading-snug text-highlighted sm:text-3xl">
+                <h2 class="text-2xl leading-snug font-extrabold text-highlighted sm:text-3xl">
                   {{ activePillar.title }}
                 </h2>
 
@@ -650,7 +564,7 @@ onBeforeUnmount(() => {
                   {{ activePillar.description }}
                 </p>
 
-                <ul class="space-y-2 pt-1">
+                <ul class="space-y-2.5 pt-1">
                   <li
                     v-for="point in activePillar.highlights"
                     :key="point"
@@ -663,27 +577,26 @@ onBeforeUnmount(() => {
 
                 <div class="pt-2">
                   <UButton
-                    size="lg"
+                    size="xl"
                     :color="activePillar.color"
                     variant="solid"
                     :label="activePillar.ctaLabel"
                     trailing-icon="i-mdi-arrow-right"
                     :to="activePillar.ctaTo"
-                    class="rounded-full px-6 font-bold"
+                    class="w-full justify-center rounded-full px-7 font-bold sm:w-auto"
                   />
                 </div>
               </div>
 
-              <!-- Right Live Listing Preview Card -->
               <div class="lg:col-span-6">
                 <div
-                  class="mx-auto max-w-md rounded-2xl border border-default bg-elevated/40 p-5 shadow-md"
+                  class="mx-auto max-w-md rounded-3xl border border-default bg-elevated/50 p-5 shadow-md sm:p-6"
                 >
                   <div class="mb-4 flex items-center justify-between">
                     <UBadge
                       :color="activePillar.preview.tagColor"
                       variant="solid"
-                      size="xs"
+                      size="sm"
                       class="font-bold"
                     >
                       {{ activePillar.preview.tag }}
@@ -725,12 +638,12 @@ onBeforeUnmount(() => {
                     </div>
 
                     <UButton
-                      size="sm"
+                      size="md"
                       :color="activePillar.preview.tagColor"
                       variant="solid"
                       :label="activePillar.preview.actionLabel"
                       :to="activePillar.ctaTo"
-                      class="rounded-full px-4 font-bold"
+                      class="rounded-full px-5 font-bold"
                     />
                   </div>
                 </div>
@@ -738,13 +651,13 @@ onBeforeUnmount(() => {
             </div>
           </div>
         </section>
-
-        <!-- FEATURED & SPONSORED SHOWCASE -->
         <section
           v-if="
-            featuredMarketplaceAds.items.length > 0 || featuredMarketplaceAds.rentals.length > 0
+            featuredMarketplaceAds.items.length > 0 ||
+            featuredMarketplaceAds.dishes.length > 0 ||
+            featuredMarketplaceAds.rentals.length > 0
           "
-          class="mx-auto max-w-6xl space-y-6 px-4 pb-16 sm:pb-20"
+          class="mx-auto max-w-6xl space-y-6 px-4 pb-14 sm:pb-20"
         >
           <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
@@ -756,37 +669,33 @@ onBeforeUnmount(() => {
                 class="mb-2 font-bold tracking-wider"
               />
               <h2 class="text-2xl font-extrabold text-highlighted sm:text-3xl">
-                Promoted Deals & Rentals
+                Promoted Deals, Meals & Rentals
               </h2>
-              <p class="mt-1 text-xs text-muted sm:text-sm">
-                Handpicked products and rentals promoted by Trove merchants
-              </p>
             </div>
 
-            <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2">
               <UButton
                 to="/retail"
                 color="neutral"
                 variant="outline"
-                size="sm"
+                size="md"
                 label="Shop All"
                 class="rounded-full"
               />
               <UButton
-                to="/rentals"
+                to="/kitchen"
                 color="neutral"
                 variant="outline"
-                size="sm"
-                label="All Rentals"
+                size="md"
+                label="Kitchen Menu"
                 class="rounded-full"
               />
             </div>
           </div>
 
-          <!-- Sponsored Products Row -->
           <div
             v-if="featuredMarketplaceAds.items.length > 0"
-            class="grid grid-cols-2 gap-4 sm:gap-5 md:grid-cols-4"
+            class="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-4"
           >
             <div
               v-for="ad in featuredMarketplaceAds.items"
@@ -805,7 +714,50 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <!-- Sponsored Rentals Row -->
+          <div
+            v-if="featuredMarketplaceAds.dishes.length > 0"
+            class="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-4"
+          >
+            <NuxtLink
+              v-for="ad in featuredMarketplaceAds.dishes"
+              :key="ad.adId"
+              to="/kitchen"
+              class="flex flex-col justify-between overflow-hidden rounded-2xl border border-warning/40 bg-default transition hover:shadow-md"
+              @click="trackAdClick(ad.adId)"
+            >
+              <div>
+                <div class="relative h-40 w-full bg-muted">
+                  <img
+                    :src="ad.dish.images?.[0] || '/store/bg-1.jpg'"
+                    :alt="ad.dish.name"
+                    class="size-full object-cover"
+                  />
+                  <UBadge
+                    color="warning"
+                    variant="solid"
+                    size="xs"
+                    label="Sponsored Meal"
+                    class="absolute top-3 left-3 font-bold"
+                  />
+                </div>
+                <div class="space-y-1 p-4">
+                  <div class="truncate text-xs font-semibold text-primary">
+                    {{ ad.dish.sellers?.business_name }}
+                  </div>
+                  <h3 class="line-clamp-1 text-sm font-bold text-highlighted">
+                    {{ ad.dish.name }}
+                  </h3>
+                </div>
+              </div>
+              <div class="flex items-center justify-between border-t border-default px-4 py-3">
+                <span class="text-sm font-extrabold text-primary">
+                  {{ usePriceFormatter(Number(ad.dish.price)) }}
+                </span>
+                <span class="text-xs font-bold text-highlighted">Order →</span>
+              </div>
+            </NuxtLink>
+          </div>
+
           <div
             v-if="featuredMarketplaceAds.rentals.length > 0"
             class="grid grid-cols-1 gap-4 md:grid-cols-2"
@@ -843,8 +795,6 @@ onBeforeUnmount(() => {
             </NuxtLink>
           </div>
         </section>
-
-        <!-- FEATURED JOBS & CAREERS SECTION -->
         <section class="mx-auto max-w-6xl space-y-5 px-4 pb-16 sm:pb-20">
           <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
@@ -858,14 +808,12 @@ onBeforeUnmount(() => {
               <h2 class="text-2xl font-extrabold text-highlighted sm:text-3xl">
                 Latest Job Openings
               </h2>
-              <p class="mt-1 text-xs text-muted sm:text-sm">
-                Explore verified full-time, remote, and contract opportunities across Nigeria
-              </p>
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
               <UButton
                 to="/users/jobs/manage/post"
+                size="md"
                 color="neutral"
                 variant="outline"
                 icon="i-mdi-plus"
@@ -874,6 +822,7 @@ onBeforeUnmount(() => {
               />
               <UButton
                 to="/jobs"
+                size="md"
                 color="primary"
                 variant="solid"
                 label="View All Jobs"
@@ -883,14 +832,8 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <!-- Loading Skeletons -->
-          <div v-if="jobsStatus === 'pending'" class="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <USkeleton v-for="n in 4" :key="n" class="h-44 rounded-2xl" />
-          </div>
-
-          <!-- Empty Fallback CTA -->
           <div
-            v-else-if="featuredJobs.length === 0"
+            v-if="featuredJobs.length === 0"
             class="flex flex-col items-center justify-center gap-2 rounded-2xl border border-default bg-default px-4 py-12 text-center"
           >
             <UIcon name="i-mdi-briefcase-plus-outline" class="size-11 text-primary" />
@@ -901,6 +844,7 @@ onBeforeUnmount(() => {
             </p>
             <UButton
               to="/users/jobs/manage/post"
+              size="md"
               color="primary"
               variant="solid"
               label="Post the First Role"
@@ -908,7 +852,6 @@ onBeforeUnmount(() => {
             />
           </div>
 
-          <!-- Featured Jobs Grid (2x2) -->
           <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-2">
             <NuxtLink
               v-for="job in featuredJobs"
@@ -924,17 +867,15 @@ onBeforeUnmount(() => {
                     size="lg"
                     class="shrink-0 rounded-xl"
                   />
-                  <div class="min-w-0 flex-1 flex justify-between items-start">
-                    <div class="">
+                  <div class="flex min-w-0 flex-1 items-start justify-between gap-2">
+                    <div class="min-w-0">
                       <h3
                         class="truncate text-base font-bold text-highlighted group-hover:text-primary"
                       >
                         {{ job.title }}
                       </h3>
-                      <div class="flex gap-1">
-                        <p class="truncate text-xs text-muted">
-                          {{ job.company_name }}
-                        </p>
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <p class="truncate text-xs text-muted">{{ job.company_name }}</p>
                         <UBadge
                           color="success"
                           variant="soft"
@@ -981,64 +922,19 @@ onBeforeUnmount(() => {
             </NuxtLink>
           </div>
         </section>
-
-        <USeparator />
-
-        <!-- WHY TROVE ECOSYSTEM STRIP -->
-        <section class="mx-auto max-w-6xl px-4 py-14 sm:py-20">
-          <div class="mb-8 text-center">
-            <p class="text-xs font-extrabold tracking-widest text-primary uppercase">WHY TROVE</p>
-            <h2 class="mt-1 text-2xl font-extrabold text-highlighted sm:text-3xl">
-              Designed around your everyday life.
-            </h2>
-          </div>
-
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div class="space-y-2 rounded-2xl border border-default bg-default p-6">
-              <UIcon name="i-mdi-account-check-outline" class="size-8 text-primary" />
-              <h3 class="text-base font-bold text-highlighted">One Unified Account</h3>
-              <p class="text-sm leading-relaxed text-muted">
-                Use a single profile to order products, reserve vehicles, and submit job
-                applications seamlessly.
-              </p>
-            </div>
-
-            <div class="space-y-2 rounded-2xl border border-default bg-default p-6">
-              <UIcon name="i-mdi-shield-check-outline" class="size-8 text-success" />
-              <h3 class="text-base font-bold text-highlighted">Verified Merchants & Employers</h3>
-              <p class="text-sm leading-relaxed text-muted">
-                Every store, fleet owner, and hiring company goes through verification so you can
-                transact with confidence.
-              </p>
-            </div>
-
-            <div class="space-y-2 rounded-2xl border border-default bg-default p-6">
-              <UIcon name="i-mdi-lightning-bolt-outline" class="size-8 text-accent" />
-              <h3 class="text-base font-bold text-highlighted">Fast Local Fulfillment</h3>
-              <p class="text-sm leading-relaxed text-muted">
-                Built for local convenience with nationwide delivery, flexible pickup, and direct
-                employer responses.
-              </p>
-            </div>
-          </div>
-        </section>
-
-        <!-- MERCHANT & EMPLOYER FLYWHEEL BANNER -->
         <section class="mx-auto max-w-6xl px-4 pb-16">
-          <div class="rounded-3xl bg-slate-800 p-6 text-white sm:p-10 dark:bg-slate-900">
+          <div class="rounded-3xl bg-slate-900 p-6 text-white sm:p-10">
             <div class="grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
               <div class="space-y-2 lg:col-span-8">
                 <UBadge color="primary" variant="subtle" class="font-bold">
-                  FOR BUSINESSES, FLEET OWNERS & EMPLOYERS
+                  FOR STORES, KITCHENS, FLEETS & EMPLOYERS
                 </UBadge>
-
                 <h2 class="text-2xl font-extrabold sm:text-3xl">
-                  Sell products, list rentals, or hire talent from one dashboard.
+                  Sell products, run a kitchen, list rentals, or hire talent in one workspace.
                 </h2>
-
                 <p class="text-sm text-slate-300 sm:text-base">
-                  Register once as a Trove Merchant to manage retail inventory, vehicle & equipment
-                  bookings, and job applicants in a single workspace.
+                  Register once as a Trove Merchant to manage orders, menus, bookings, and job
+                  applicants from a single dashboard.
                 </p>
               </div>
 
@@ -1050,7 +946,7 @@ onBeforeUnmount(() => {
                   label="Open Merchant Account"
                   trailing-icon="i-mdi-arrow-right"
                   :href="`${sellerUrl}/login?tab=signup`"
-                  class="rounded-full px-6 font-bold"
+                  class="w-full justify-center rounded-full px-6 font-bold sm:w-auto"
                 />
               </div>
             </div>
@@ -1060,60 +956,48 @@ onBeforeUnmount(() => {
 
       <USeparator />
 
-      <!-- FOOTER -->
-      <footer class="bg-default px-4 py-10">
-        <div class="mx-auto max-w-6xl">
-          <div class="grid grid-cols-2 gap-8 md:grid-cols-12">
-            <div class="col-span-2 space-y-3 md:col-span-4">
-              <img src="/icons/light-logo.png" alt="Trove" class="h-11 w-auto dark:hidden" />
-              <img src="/icons/dark-logo.png" alt="Trove" class="hidden h-11 w-auto dark:block" />
-              <p class="text-sm text-muted">
-                Your all-in-one marketplace for retail shopping, vehicle & equipment rentals, and
-                career opportunities.
-              </p>
-            </div>
+      <AppFooter />
 
-            <div class="space-y-2 text-sm md:col-span-3">
-              <div class="font-bold text-highlighted">Explore</div>
-              <div class="flex flex-col gap-1.5 text-muted">
-                <NuxtLink to="/retail" class="hover:text-primary">Shop Retail</NuxtLink>
-                <NuxtLink to="/rentals" class="hover:text-primary">Rental Services</NuxtLink>
-                <NuxtLink to="/kitchen" class="hover:text-primary">Kitchen</NuxtLink>
-                <NuxtLink to="/jobs" class="hover:text-primary">Job Board</NuxtLink>
-                <NuxtLink to="/stores" class="hover:text-primary">Verified Stores</NuxtLink>
-              </div>
-            </div>
-
-            <div class="space-y-2 text-sm md:col-span-2">
-              <div class="font-bold text-highlighted">Account</div>
-              <div class="flex flex-col gap-1.5 text-muted">
-                <NuxtLink to="/users" class="hover:text-primary">Sign In</NuxtLink>
-                <NuxtLink to="/wishlist" class="hover:text-primary">Wishlist</NuxtLink>
-                <NuxtLink to="/users/orders" class="hover:text-primary">My Orders</NuxtLink>
-              </div>
-            </div>
-
-            <div class="space-y-2 text-sm md:col-span-3">
-              <div class="font-bold text-highlighted">For Business</div>
-              <div class="flex flex-col gap-1.5 text-muted">
-                <a :href="sellerUrl" class="hover:text-primary">Trove Seller Center</a>
-                <a href="mailto:support@trove.com" class="hover:text-primary">Contact Support</a>
-              </div>
-            </div>
-          </div>
-
-          <USeparator class="my-6" />
-
-          <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-            <div>© {{ new Date().getFullYear() }} Trove. All rights reserved.</div>
-            <div class="flex items-center gap-1">
-              <UButton color="neutral" variant="ghost" icon="i-mdi-facebook" size="sm" />
-              <UButton color="neutral" variant="ghost" icon="i-mdi-instagram" size="sm" />
-              <UButton color="neutral" variant="ghost" icon="i-mdi-web" size="sm" />
-            </div>
-          </div>
-        </div>
-      </footer>
+      <nav
+        aria-label="Mobile primary navigation"
+        class="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-5 border-t border-default bg-default/95 backdrop-blur-md md:hidden"
+      >
+        <NuxtLink
+          to="/"
+          class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-primary"
+        >
+          <UIcon name="i-mdi-home" class="size-5" />
+          <span>Home</span>
+        </NuxtLink>
+        <NuxtLink
+          to="/retail"
+          class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-muted hover:text-primary"
+        >
+          <UIcon name="i-mdi-shopping-outline" class="size-5" />
+          <span>Shop</span>
+        </NuxtLink>
+        <NuxtLink
+          to="/kitchen"
+          class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-muted hover:text-primary"
+        >
+          <UIcon name="i-mdi-silverware-fork-knife" class="size-5" />
+          <span>Kitchen</span>
+        </NuxtLink>
+        <NuxtLink
+          to="/rentals"
+          class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-muted hover:text-primary"
+        >
+          <UIcon name="i-mdi-car-key" class="size-5" />
+          <span>Rentals</span>
+        </NuxtLink>
+        <NuxtLink
+          to="/jobs"
+          class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-muted hover:text-primary"
+        >
+          <UIcon name="i-mdi-briefcase-outline" class="size-5" />
+          <span>Jobs</span>
+        </NuxtLink>
+      </nav>
     </div>
   </UApp>
 </template>

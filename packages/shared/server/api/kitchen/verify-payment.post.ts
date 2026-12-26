@@ -4,6 +4,8 @@ interface VerifyKitchenPayload {
   transaction_id: string | number
   tx_ref: string
   delivery_speed?: 'standard' | 'express'
+  dropoff_lat?: number | null
+  dropoff_lng?: number | null
   scheduled_for?: string | null
   shipping: {
     fullName: string
@@ -40,7 +42,7 @@ export default defineEventHandler(async event => {
 
   const supabase = serverSupabaseServiceRole(event)
 
-  // 1. Idempotency check — if this tx_ref was already recorded, return existing order
+  // 1. Idempotency check
   const { data: existingOrder } = await supabase
     .from('kitchen_orders')
     .select('id, order_number, delivery_pin, total_amount')
@@ -74,6 +76,9 @@ export default defineEventHandler(async event => {
         id,
         state,
         city,
+        latitude,
+        longitude,
+        max_delivery_km,
         packaging_options
       )
     `
@@ -97,9 +102,11 @@ export default defineEventHandler(async event => {
   const sellerInfo = dbDishes[0]?.sellers as unknown as {
     state: string | null
     city: string | null
+    latitude: number | null
+    longitude: number | null
+    max_delivery_km: number | null
     packaging_options: { id: string; name: string; price: number }[] | null
   } | null
-
   // 3. Recompute authoritative food subtotal & packaging fees server-side
   let foodSubtotal = 0
   let packagingTotal = 0
@@ -110,7 +117,7 @@ export default defineEventHandler(async event => {
     item_name: string
     quantity: number
     unit_price: number
-    selected_modifiers: { groupTitle: string; name: string; price: number }[]
+    selected_modifiers: { groupTitle: string; name: string; price: number; quantity: number }[]
     selected_packaging: { id: string; name: string; price: number } | null
     packaging_fee: number
     special_instructions: string | null
@@ -131,8 +138,6 @@ export default defineEventHandler(async event => {
     const disc = Number(dbDish.discount_percent ?? 0)
     const baseUnit = disc > 0 && disc < 100 ? Math.round(rawPrice * (1 - disc / 100)) : rawPrice
 
-    // Validate modifier prices against DB modifier_groups
-    // Validate modifier prices & quantities against DB modifier_groups
     const dbGroups = Array.isArray(dbDish.modifier_groups)
       ? (dbDish.modifier_groups as unknown as {
           title: string
@@ -169,7 +174,6 @@ export default defineEventHandler(async event => {
     const unitPrice = baseUnit + modifierAddon
     foodSubtotal += unitPrice * qty
 
-    // Validate packaging tier
     let packObj: { id: string; name: string; price: number } | null = null
     let itemPackFee = 0
 
@@ -198,20 +202,54 @@ export default defineEventHandler(async event => {
     })
   }
 
-  // 4. Load Trove Kitchen delivery rates from platform_settings
+  // 4. Recompute authoritative road-distance Trove Kitchen delivery fee
   const { data: settings } = await supabase
     .from('platform_settings')
-    .select('kitchen_delivery_fee_ngn, kitchen_express_surcharge_ngn')
+    .select(
+      'kitchen_base_fee_ngn, kitchen_base_km, kitchen_per_km_ngn, kitchen_express_surcharge_ngn, kitchen_delivery_fee_ngn'
+    )
     .eq('id', 1)
     .maybeSingle()
 
   const speed = body.delivery_speed === 'express' ? 'express' : 'standard'
-  const baseDelivery = Number(settings?.kitchen_delivery_fee_ngn ?? 1500)
+  const baseFee = Number(settings?.kitchen_base_fee_ngn ?? 1000)
+  const baseKm = Number(settings?.kitchen_base_km ?? 3)
+  const perKmRate = Number(settings?.kitchen_per_km_ngn ?? 150)
   const expressAddon =
     speed === 'express' ? Number(settings?.kitchen_express_surcharge_ngn ?? 1000) : 0
-  const deliveryFee = baseDelivery + expressAddon
-  const expectedTotal = foodSubtotal + packagingTotal + deliveryFee
 
+  let pickupLat = sellerInfo?.latitude ?? null
+  let pickupLng = sellerInfo?.longitude ?? null
+  if (pickupLat == null || pickupLng == null) {
+    const geo = await geocodeNigerianPlace(sellerInfo?.city, sellerInfo?.state)
+    if (geo) {
+      pickupLat = geo.lat
+      pickupLng = geo.lng
+    }
+  }
+
+  let dropoffLat = body.dropoff_lat ?? null
+  let dropoffLng = body.dropoff_lng ?? null
+  if (dropoffLat == null || dropoffLng == null) {
+    const geo = await geocodeNigerianPlace(body.shipping?.city, body.shipping?.state)
+    if (geo) {
+      dropoffLat = geo.lat
+      dropoffLng = geo.lng
+    }
+  }
+
+  let distanceKm: number | null = null
+  let deliveryFee = Number(settings?.kitchen_delivery_fee_ngn ?? 1500) + expressAddon
+
+  if (pickupLat != null && pickupLng != null && dropoffLat != null && dropoffLng != null) {
+    const route = await getDrivingDistanceKm(pickupLat, pickupLng, dropoffLat, dropoffLng)
+    ;({ distanceKm } = route)
+    const extraKm = Math.max(0, (distanceKm ?? 0) - baseKm)
+    const standardFee = Math.round((baseFee + extraKm * perKmRate) / 50) * 50
+    deliveryFee = standardFee + expressAddon
+  }
+
+  const expectedTotal = foodSubtotal + packagingTotal + deliveryFee
   // 5. Verify payment directly with Flutterwave API
   const config = useRuntimeConfig()
   const flwSecret = String(config.flwSecretKey || process.env.NUXT_FLW_SECRET_KEY || '').trim()
@@ -258,6 +296,9 @@ export default defineEventHandler(async event => {
       packaging_total: packagingTotal,
       delivery_fee: deliveryFee,
       delivery_speed: speed,
+      dropoff_lat: dropoffLat,
+      dropoff_lng: dropoffLng,
+      distance_km: distanceKm,
       total_amount: expectedTotal,
       shipping_details: body.shipping,
       flw_transaction_id: txId,
