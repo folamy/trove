@@ -186,7 +186,7 @@ async function reloadInspector() {
 async function overrideOrderItem(id: string, fulfillmentStatus: 'delivered' | 'cancelled') {
   actionBusyId.value = id
   try {
-    await $fetch(`/api/admin/orders/item/${id}`, {
+    await $fetch(`/api/admin/orders/${id}`, {
       method: 'PATCH',
       body: { fulfillmentStatus }
     })
