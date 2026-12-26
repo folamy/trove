@@ -79,7 +79,7 @@ const filteredOrders = computed(() => {
 async function overrideItem(id: string, fulfillmentStatus: 'delivered' | 'cancelled') {
   busyId.value = id
   try {
-    await $fetch(`/api/admin/orders/item/${id}`, {
+    await $fetch(`/api/admin/orders/${id}`, {
       method: 'PATCH',
       body: { fulfillmentStatus }
     })
