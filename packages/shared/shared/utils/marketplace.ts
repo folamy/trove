@@ -46,7 +46,7 @@ export type SchemaKycVerify = z.output<typeof kycVerificationSchema>
 
 // 3. Sponsored Ad Campaign Launch (/store/ads)
 export const sponsoredAdSchema = z.object({
-  targetType: z.enum(['item', 'rental']),
+  targetType: z.enum(['item', 'rental', 'kitchen']),
   targetId: z.string().uuid('Please select a valid listing to promote'),
   tier: z.enum(['standard', 'featured']),
   durationDays: z

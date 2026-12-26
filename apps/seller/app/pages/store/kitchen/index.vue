@@ -91,9 +91,9 @@ watchEffect(() => {
   <div class="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
     <!-- Top Kitchen Status & Action Bar -->
     <div
-      class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-default bg-default p-4 sm:p-5"
+      class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-default bg-default p sm:p-5"
     >
-      <div class="flex items-center gap-3">
+      <div class="flex w-full sm:flex-1 items-center gap-3">
         <span class="grid size-11 place-items-center rounded-xl bg-primary/10 text-primary">
           <UIcon name="i-mdi-silverware-fork-knife" class="size-6" />
         </span>
@@ -103,7 +103,7 @@ watchEffect(() => {
             <UBadge
               :color="sellerProfile?.kitchen_is_open ? 'success' : 'warning'"
               variant="subtle"
-              size="xs"
+              size="sm"
               :label="sellerProfile?.kitchen_is_open ? 'Open for Orders' : 'Paused / Busy'"
             />
           </div>
@@ -113,11 +113,21 @@ watchEffect(() => {
         </div>
       </div>
 
-      <div class="flex items-center gap-3">
+      <div
+        class="flex w-full sm:flex-1 flex-wrap justify-around sm:justify-end items-center gap-2.5"
+      >
         <USwitch
           :model-value="Boolean(sellerProfile?.kitchen_is_open)"
           color="success"
           @update:model-value="toggleKitchenOpen"
+        />
+        <UButton
+          to="/store/kitchen/orders"
+          color="neutral"
+          variant="outline"
+          icon="i-mdi-pot-steam-outline"
+          label="Kitchen Orders"
+          class="rounded-full px-4 font-semibold"
         />
         <UButton
           to="/store/kitchen/add"
@@ -134,7 +144,7 @@ watchEffect(() => {
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div class="flex gap-1.5">
         <UButton
-          size="xs"
+          size="sm"
           :color="activeFilter === 'all' ? 'primary' : 'neutral'"
           :variant="activeFilter === 'all' ? 'solid' : 'outline'"
           class="rounded-full px-3.5"
@@ -143,7 +153,7 @@ watchEffect(() => {
           All Dishes ({{ menuItems.length }})
         </UButton>
         <UButton
-          size="xs"
+          size="sm"
           :color="activeFilter === 'instant' ? 'primary' : 'neutral'"
           :variant="activeFilter === 'instant' ? 'solid' : 'outline'"
           icon="i-mdi-lightning-bolt-outline"
@@ -153,7 +163,7 @@ watchEffect(() => {
           Instant Meals
         </UButton>
         <UButton
-          size="xs"
+          size="sm"
           :color="activeFilter === 'preorder' ? 'primary' : 'neutral'"
           :variant="activeFilter === 'preorder' ? 'solid' : 'outline'"
           icon="i-mdi-calendar-clock-outline"
@@ -164,9 +174,12 @@ watchEffect(() => {
         </UButton>
       </div>
 
-      <NuxtLink to="/store/settings" class="text-xs font-semibold text-primary hover:underline">
-        Configure Takeaway Packaging Tiers →
-      </NuxtLink>
+      <UButton
+        to="/store/settings"
+        label="Configure Takeaway Packaging Tiers →"
+        color="primary"
+        variant="none   "
+      />
     </div>
 
     <!-- Menu Grid -->
@@ -208,14 +221,14 @@ watchEffect(() => {
             <UBadge
               :color="item.order_type === 'preorder' ? 'secondary' : 'primary'"
               variant="solid"
-              size="xs"
+              size="sm"
               :label="item.order_type === 'preorder' ? 'Pre-Order' : `${item.prep_minutes} mins`"
               class="absolute top-2.5 left-2.5"
             />
             <UBadge
               :color="item.is_available ? 'success' : 'error'"
               variant="solid"
-              size="xs"
+              size="sm"
               :label="item.is_available ? 'Available' : 'Sold Out'"
               class="absolute top-2.5 right-2.5"
             />
@@ -238,14 +251,14 @@ watchEffect(() => {
                 v-if="Array.isArray(item.modifier_groups) && item.modifier_groups.length > 0"
                 color="neutral"
                 variant="subtle"
-                size="xs"
+                size="sm"
                 :label="`${item.modifier_groups.length} Add-On Group(s)`"
               />
               <UBadge
                 v-if="item.requires_packaging"
                 color="neutral"
                 variant="subtle"
-                size="xs"
+                size="sm"
                 label="Takeaway Pack"
               />
             </div>
@@ -254,7 +267,7 @@ watchEffect(() => {
 
         <div class="flex items-center justify-between border-t border-default px-4 py-2.5">
           <UButton
-            size="xs"
+            size="md"
             :color="item.is_available ? 'warning' : 'success'"
             variant="ghost"
             :label="item.is_available ? 'Mark Sold Out' : 'Mark Available'"
@@ -263,7 +276,7 @@ watchEffect(() => {
           <div class="flex items-center gap-1">
             <UButton
               :to="`/store/kitchen/add?id=${item.id}`"
-              size="xs"
+              size="md"
               color="primary"
               variant="soft"
               icon="i-mdi-pencil-outline"

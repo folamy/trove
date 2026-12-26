@@ -18,7 +18,7 @@ export const buyerAuthenticatedNavs = [
     caption: 'Kitchen Order history & tracking',
     ogTitle: 'Track your kitchen orders, delivery status, and order history',
     icon: 'mdi-cart-outline',
-    to: '/users/kitchen-orders'
+    to: '/users/orders/kitchen-orders'
   },
   {
     label: 'Rentals (Catalog)',

@@ -34,22 +34,12 @@ const navLinks = computed(() => {
   })
 
   if (hasKitchen) {
-    const kitchenLinks = [
-      {
-        label: 'Kitchen Menu',
-        caption: 'Dishes, modifiers & packaging',
-        icon: 'i-mdi-silverware-fork-knife',
-        to: '/store/kitchen'
-      },
-      {
-        label: 'Kitchen Orders',
-        caption: 'Live prep & dispatch tracker',
-        icon: 'i-mdi-pot-steam-outline',
-        to: '/store/kitchen/orders'
-      }
-    ]
-    // Insert right after Dashboard (/store)
-    filtered.splice(1, 0, ...kitchenLinks)
+    filtered.splice(1, 0, {
+      label: 'Kitchen',
+      caption: 'Menu, dishes & live orders',
+      icon: 'i-mdi-silverware-fork-knife',
+      to: '/store/kitchen'
+    })
   }
 
   return filtered

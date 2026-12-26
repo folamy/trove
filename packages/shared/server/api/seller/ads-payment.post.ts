@@ -3,7 +3,7 @@ import { serverSupabaseServiceRole, serverSupabaseUser } from '#supabase/server'
 interface CreateAdPaymentBody {
   transactionId?: string
   txRef?: string
-  targetType?: 'item' | 'rental'
+  targetType?: 'item' | 'rental' | 'kitchen'
   targetId?: string
   tier?: 'standard' | 'featured'
   durationDays?: number
@@ -25,7 +25,12 @@ export default defineEventHandler(async event => {
   // oxlint-disable-next-line unicorn/max-nested-calls
   const durationDays = Math.max(1, Math.min(90, Math.floor(Number(body?.durationDays ?? 1))))
 
-  if (!transactionId || !txRef || !targetId || (targetType !== 'item' && targetType !== 'rental')) {
+  if (
+    !transactionId ||
+    !txRef ||
+    !targetId ||
+    (targetType !== 'item' && targetType !== 'rental' && targetType !== 'kitchen')
+  ) {
     throw createError({ statusCode: 400, statusMessage: 'Invalid sponsored ad campaign payload' })
   }
 
@@ -91,6 +96,7 @@ export default defineEventHandler(async event => {
       target_type: targetType,
       item_id: targetType === 'item' ? targetId : null,
       rental_id: targetType === 'rental' ? targetId : null,
+      kitchen_item_id: targetType === 'kitchen' ? targetId : null,
       tier,
       duration_days: durationDays,
       daily_rate: dailyRate,

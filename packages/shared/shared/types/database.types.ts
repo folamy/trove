@@ -1744,6 +1744,7 @@ export type Database = {
           id: string
           impressions_count: number
           item_id: string | null
+          kitchen_item_id: string | null
           rental_id: string | null
           seller_id: string
           starts_at: string
@@ -1765,6 +1766,7 @@ export type Database = {
           id?: string
           impressions_count?: number
           item_id?: string | null
+          kitchen_item_id?: string | null
           rental_id?: string | null
           seller_id: string
           starts_at?: string
@@ -1785,6 +1787,7 @@ export type Database = {
           id?: string
           impressions_count?: number
           item_id?: string | null
+          kitchen_item_id?: string | null
           rental_id?: string | null
           seller_id?: string
           starts_at?: string
@@ -1802,6 +1805,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "items"
             referencedColumns: ["item_id"]
+          },
+          {
+            foreignKeyName: "sponsored_ads_kitchen_item_id_fkey"
+            columns: ["kitchen_item_id"]
+            isOneToOne: false
+            referencedRelation: "kitchen_menu_items"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "sponsored_ads_rental_id_fkey"

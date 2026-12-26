@@ -17,7 +17,7 @@ interface VerifyKitchenPayload {
   items: {
     dishId: string
     quantity: number
-    selectedModifiers?: { groupTitle: string; name: string; price: number }[]
+    selectedModifiers?: { groupTitle: string; name: string; price: number; quantity: number }[]
     selectedPackagingId?: string | null
     specialInstructions?: string
   }[]
@@ -25,7 +25,8 @@ interface VerifyKitchenPayload {
 
 export default defineEventHandler(async event => {
   const user = await serverSupabaseUser(event)
-  if (!user?.id) {
+  const uid = user?.sub ?? user?.id
+  if (!uid) {
     throw createError({ statusCode: 401, statusMessage: 'Unauthorized' })
   }
 
@@ -131,25 +132,37 @@ export default defineEventHandler(async event => {
     const baseUnit = disc > 0 && disc < 100 ? Math.round(rawPrice * (1 - disc / 100)) : rawPrice
 
     // Validate modifier prices against DB modifier_groups
+    // Validate modifier prices & quantities against DB modifier_groups
     const dbGroups = Array.isArray(dbDish.modifier_groups)
       ? (dbDish.modifier_groups as unknown as {
           title: string
+          maxSelect?: number
           choices: { name: string; price: number }[]
         }[])
       : []
 
     let modifierAddon = 0
-    const validatedModifiers: { groupTitle: string; name: string; price: number }[] = []
+    const validatedModifiers: {
+      groupTitle: string
+      name: string
+      price: number
+      quantity: number
+    }[] = []
 
     for (const chosen of cartItem.selectedModifiers ?? []) {
       const grp = dbGroups.find(g => g.title === chosen.groupTitle)
       const ch = grp?.choices.find(c => c.name === chosen.name)
+      const maxAllowed = Math.max(1, Number(grp?.maxSelect) || 20)
+      // oxlint-disable-next-line unicorn/max-nested-calls
+      const modQty = Math.max(1, Math.min(maxAllowed, Math.floor(Number(chosen.quantity) || 1)))
       const verifiedPrice = ch ? Math.max(0, Number(ch.price) || 0) : 0
-      modifierAddon += verifiedPrice
+
+      modifierAddon += verifiedPrice * modQty
       validatedModifiers.push({
         groupTitle: chosen.groupTitle,
         name: chosen.name,
-        price: verifiedPrice
+        price: verifiedPrice,
+        quantity: modQty
       })
     }
 
@@ -236,7 +249,7 @@ export default defineEventHandler(async event => {
     .insert({
       order_number: orderNumber,
       tx_ref: txRef,
-      buyer_id: user.id,
+      buyer_id: uid,
       seller_id: sellerId,
       order_type: hasPreorder ? 'preorder' : 'instant',
       scheduled_for: body.scheduled_for || null,

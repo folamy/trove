@@ -14,6 +14,51 @@ const SPONSORED_ITEM_SELECT = `
   )
 ` as const
 
+const SPONSORED_DISH_SELECT = `
+  *,
+  sellers (
+    id,
+    business_name,
+    slug,
+    logo_url,
+    is_verified,
+    state,
+    city,
+    kitchen_is_open,
+    packaging_options
+  )
+` as const
+
+export interface SponsoredKitchenDishWithSeller {
+  id: string
+  seller_id: string
+  name: string
+  slug: string
+  description: string | null
+  category: string
+  order_type: string
+  price: number
+  discount_percent: number
+  prep_minutes: number
+  preorder_notice_hours: number
+  min_order_qty: number
+  requires_packaging: boolean
+  modifier_groups: ModifierGroup[] | null
+  images: string[] | null
+  is_available: boolean
+  sellers: {
+    id: string
+    business_name: string
+    slug: string
+    logo_url: string | null
+    is_verified: boolean
+    state: string | null
+    city: string | null
+    kitchen_is_open: boolean
+    packaging_options: PackagingOption[] | null
+  } | null
+}
+
 export interface ActiveSponsoredItemAd {
   adId: string
   tier: 'standard' | 'featured'
@@ -25,6 +70,13 @@ export interface ActiveSponsoredRentalAd {
   tier: 'standard' | 'featured'
   rental: RentalListingWithHost
 }
+
+export interface ActiveSponsoredDishAd {
+  adId: string
+  tier: 'standard' | 'featured'
+  dish: SponsoredKitchenDishWithSeller
+}
+
 export function useSponsoredAds() {
   const client = useSupabaseClient<Database>()
 
@@ -33,12 +85,12 @@ export function useSponsoredAds() {
 
     let adQuery = client
       .from('sponsored_ads')
-      .select('id, target_type, item_id, rental_id, tier')
+      .select('id, target_type, item_id, rental_id, kitchen_item_id, tier')
       .eq('status', 'active')
       .gt('ends_at', nowIso)
       .order('tier', { ascending: true })
       .order('created_at', { ascending: false })
-      .limit(20)
+      .limit(30)
 
     if (options?.featuredOnly) {
       adQuery = adQuery.eq('tier', 'featured')
@@ -55,8 +107,15 @@ export function useSponsoredAds() {
         activeAds.filter(a => a.target_type === 'rental' && a.rental_id).map(a => a.rental_id!)
       )
     ]
+    const kitchenItemIds = [
+      ...new Set(
+        activeAds
+          .filter(a => a.target_type === 'kitchen' && a.kitchen_item_id)
+          .map(a => a.kitchen_item_id!)
+      )
+    ]
 
-    const [itemsRes, rentalsRes] = await Promise.all([
+    const [itemsRes, rentalsRes, dishesRes] = await Promise.all([
       itemIds.length > 0
         ? client
             .from('items')
@@ -71,6 +130,13 @@ export function useSponsoredAds() {
             .select('*, sellers ( id, business_name, slug, logo_url, is_verified, state )')
             .in('id', rentalIds)
             .eq('published', true)
+        : Promise.resolve({ data: [] }),
+      kitchenItemIds.length > 0
+        ? client
+            .from('kitchen_menu_items')
+            .select(SPONSORED_DISH_SELECT)
+            .in('id', kitchenItemIds)
+            .eq('published', true)
         : Promise.resolve({ data: [] })
     ])
 
@@ -80,9 +146,15 @@ export function useSponsoredAds() {
     const rentalsMap = new Map(
       ((rentalsRes.data as unknown as RentalListingWithHost[]) ?? []).map(r => [r.id, r])
     )
+    const dishesMap = new Map(
+      ((dishesRes.data as unknown as SponsoredKitchenDishWithSeller[]) ?? [])
+        .filter(d => d.sellers !== null)
+        .map(d => [d.id, d])
+    )
 
     const sponsoredItems: ActiveSponsoredItemAd[] = []
     const sponsoredRentals: ActiveSponsoredRentalAd[] = []
+    const sponsoredDishes: ActiveSponsoredDishAd[] = []
 
     for (const ad of activeAds) {
       if (ad.target_type === 'item' && ad.item_id) {
@@ -103,10 +175,19 @@ export function useSponsoredAds() {
             rental
           })
         }
+      } else if (ad.target_type === 'kitchen' && ad.kitchen_item_id) {
+        const dish = dishesMap.get(ad.kitchen_item_id)
+        if (dish) {
+          sponsoredDishes.push({
+            adId: ad.id,
+            tier: ad.tier === 'featured' ? 'featured' : 'standard',
+            dish
+          })
+        }
       }
     }
 
-    return { sponsoredItems, sponsoredRentals }
+    return { sponsoredItems, sponsoredRentals, sponsoredDishes }
   }
 
   function trackAdClick(adId: string) {

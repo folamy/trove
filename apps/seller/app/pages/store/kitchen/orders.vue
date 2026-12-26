@@ -230,15 +230,26 @@ watchEffect(() => {
         </UButton>
       </div>
 
-      <UButton
-        size="xs"
-        color="neutral"
-        variant="ghost"
-        icon="i-mdi-refresh"
-        label="Refresh Orders"
-        :loading="status === 'pending'"
-        @click="refreshOrders()"
-      />
+      <div class="flex items-center gap-2">
+        <UButton
+          to="/store/kitchen"
+          size="md"
+          color="primary"
+          variant="outline"
+          icon="i-mdi-silverware-fork-knife"
+          label="Kitchen Menu"
+          class="rounded-full px-3.5"
+        />
+        <UButton
+          size="md"
+          color="accent"
+          variant="outline"
+          icon="i-mdi-refresh"
+          label="Refresh Orders"
+          :loading="status === 'pending'"
+          @click="refreshOrders()"
+        />
+      </div>
     </div>
 
     <!-- Loading Skeletons -->
@@ -328,16 +339,26 @@ watchEffect(() => {
                 {{ item.quantity }}× {{ item.item_name }}
               </div>
               <div
-                v-if="Array.isArray(item.selected_modifiers) && item.selected_modifiers.length > 0"
-                class="text-muted"
+                v-if="groupKitchenModifiers(item.selected_modifiers).length > 0"
+                class="space-y-1.5 pt-1"
               >
-                <span class="font-semibold">Choices:</span>
-                {{
-                  (item.selected_modifiers as { groupTitle: string; name: string }[])
-                    .map(m => `${m.groupTitle}: ${m.name}`)
-                    .join(' • ')
-                }}
+                <div
+                  v-for="grp in groupKitchenModifiers(item.selected_modifiers)"
+                  :key="grp.title"
+                  class="rounded-lg border border-default/60 bg-default/70 px-2.5 py-1.5"
+                >
+                  <div class="text-[11px] font-bold text-highlighted">
+                    Choices: {{ grp.title }}
+                  </div>
+                  <ul class="mt-0.5 list-disc space-y-0.5 pl-4 text-muted">
+                    <li v-for="(mod, idx) in grp.items" :key="`${grp.title}-${idx}`">
+                      <span class="font-semibold text-highlighted">{{ mod.quantity ?? 1 }}×</span>
+                      {{ mod.name }}
+                    </li>
+                  </ul>
+                </div>
               </div>
+
               <div v-if="item.selected_packaging" class="text-muted">
                 <span class="font-semibold">Pack:</span>
                 {{ (item.selected_packaging as { name: string }).name }}

@@ -1,11 +1,8 @@
 <script setup lang="ts">
-import type { KitchenBagItem } from './index.vue'
-
 definePageMeta({
   middleware: 'auth'
 })
 
-const config = useRuntimeConfig()
 const supabase = useSupabaseClient<Database>()
 const toast = useToast()
 const { profile } = useUserProfile()
@@ -13,7 +10,7 @@ const { userEmail } = storeToRefs(useUserStore())
 const { pay, closeModal } = useFlutterwave()
 const formatPrice = (price: number) => usePriceFormatter(price)
 
-const kitchenBag = useState<KitchenBagItem[]>('trove-kitchen-bag', () => [])
+const { kitchenBag, clearBag, removeBagItem } = useKitchenBag()
 
 const kitchenName = computed(() => kitchenBag.value[0]?.kitchenName ?? 'Trove Kitchen')
 const kitchenState = computed(() => kitchenBag.value[0]?.kitchenState ?? '')
@@ -57,6 +54,12 @@ watch(kitchenState, st => {
   }
 })
 
+watch(kitchenCity, ct => {
+  if (ct && !deliveryDetails.city) {
+    deliveryDetails.city = ct
+  }
+})
+
 const norm = (val: string | null | undefined) =>
   String(val ?? '')
     .trim()
@@ -82,10 +85,6 @@ const deliveryFee = computed(() => {
 const totalAmountToPay = computed(
   () => foodSubtotal.value + packagingTotal.value + deliveryFee.value
 )
-
-function removeBagItem(bagKey: string) {
-  kitchenBag.value = kitchenBag.value.filter(i => i.bagKey !== bagKey)
-}
 
 async function handleKitchenCheckout() {
   if (kitchenBag.value.length === 0) {
@@ -174,7 +173,8 @@ async function handleKitchenCheckout() {
           })
 
           closeModal()
-          kitchenBag.value = []
+          clearBag()
+
           completedOrder.value = {
             orderNumber: verified.orderNumber,
             deliveryPin: verified.deliveryPin
@@ -407,8 +407,25 @@ useHead({ title: 'Kitchen Checkout — Trove Kitchen' })
               <div class="text-xs font-bold text-highlighted">
                 {{ item.quantity }}× {{ item.name }}
               </div>
-              <div v-if="item.selectedModifiers.length > 0" class="text-[11px] text-muted">
-                {{ item.selectedModifiers.map(m => m.name).join(', ') }}
+              <div
+                v-if="groupKitchenModifiers(item.selectedModifiers).length > 0"
+                class="space-y-1.5 pt-1"
+              >
+                <div
+                  v-for="grp in groupKitchenModifiers(item.selectedModifiers)"
+                  :key="grp.title"
+                  class="rounded-lg border border-default/60 bg-default/70 px-2.5 py-1.5"
+                >
+                  <div class="text-[11px] font-bold text-highlighted">
+                    Choices: {{ grp.title }}
+                  </div>
+                  <ul class="mt-0.5 list-disc space-y-0.5 pl-4 text-muted">
+                    <li v-for="(mod, idx) in grp.items" :key="`${grp.title}-${idx}`">
+                      <span class="font-semibold text-highlighted">{{ mod.quantity ?? 1 }}×</span>
+                      {{ mod.name }}
+                    </li>
+                  </ul>
+                </div>
               </div>
               <div v-if="item.selectedPackaging" class="text-[11px] text-muted">
                 Pack: {{ item.selectedPackaging.name }} (+{{ formatPrice(item.packagingFee) }})
@@ -420,7 +437,7 @@ useHead({ title: 'Kitchen Checkout — Trove Kitchen' })
                 {{ formatPrice(item.unitPrice * item.quantity + item.packagingFee) }}
               </span>
               <UButton
-                size="xs"
+                size="md"
                 color="error"
                 variant="ghost"
                 icon="i-mdi-close"

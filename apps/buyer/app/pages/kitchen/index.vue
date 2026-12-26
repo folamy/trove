@@ -39,24 +39,7 @@ interface KitchenDishWithSeller {
   sellers: KitchenSellerInfo | null
 }
 
-export interface KitchenBagItem {
-  bagKey: string
-  dishId: string
-  sellerId: string
-  kitchenName: string
-  kitchenState: string | null
-  kitchenCity: string | null
-  name: string
-  image: string
-  orderType: 'instant' | 'preorder'
-  quantity: number
-  unitPrice: number
-  selectedModifiers: { groupTitle: string; name: string; price: number }[]
-  selectedPackaging: PackagingOption | null
-  packagingFee: number
-  specialInstructions: string
-}
-
+const route = useRoute()
 const client = useSupabaseClient<Database>()
 const toast = useToast()
 const config = useRuntimeConfig()
@@ -67,20 +50,12 @@ const { profile } = useUserProfile()
 
 const formatPrice = (price: number) => usePriceFormatter(price)
 
-const kitchenBag = useState<KitchenBagItem[]>('trove-kitchen-bag', () => [])
-const bagItemCount = computed(() => kitchenBag.value.reduce((sum, i) => sum + i.quantity, 0))
-const bagTotalAmount = computed(() =>
-  kitchenBag.value.reduce((sum, i) => sum + i.unitPrice * i.quantity + i.packagingFee, 0)
-)
-
+const { kitchenBag, bagItemCount, bagTotalAmount } = useKitchenBag()
 const { data: ngStates } = await useGetNgState()
 
 const selectedState = ref(profile.value?.state ? String(profile.value.state) : '')
 const selectedCity = ref(profile.value?.city ?? '')
-
-const route = useRoute()
 const searchQuery = ref(String(route.query.q ?? ''))
-
 const activeOrderType = ref<'all' | 'instant' | 'preorder'>('all')
 const activeCategory = ref<string>('all')
 const mobileMenuOpen = ref(false)
@@ -179,7 +154,7 @@ function effectiveBasePrice(dish: KitchenDishWithSeller): number {
 const customizerOpen = ref(false)
 const activeDish = ref<KitchenDishWithSeller | null>(null)
 const customQty = ref(1)
-const selectedChoicesMap = ref<Record<string, ModifierChoice[]>>({})
+const selectedChoiceQtys = ref<Record<string, Record<string, number>>>({})
 const selectedPackId = ref<string>('')
 const specialNotes = ref('')
 
@@ -207,9 +182,17 @@ const customizerUnitTotal = computed(() => {
     return 0
   }
   let sum = effectiveBasePrice(activeDish.value)
-  for (const choices of Object.values(selectedChoicesMap.value)) {
-    for (const ch of choices) {
-      sum += Number(ch.price ?? 0)
+  const groups = Array.isArray(activeDish.value.modifier_groups)
+    ? activeDish.value.modifier_groups
+    : []
+
+  for (const grp of groups) {
+    const qtyMap = selectedChoiceQtys.value[grp.id] ?? {}
+    for (const ch of grp.choices) {
+      const qty = qtyMap[ch.id] ?? 0
+      if (qty > 0) {
+        sum += Number(ch.price ?? 0) * qty
+      }
     }
   }
   return sum
@@ -221,6 +204,15 @@ const customizerGrandTotal = computed(() => {
     : 0
   return customizerUnitTotal.value * customQty.value + packFee
 })
+
+function getChoiceQty(groupId: string, choiceId: string): number {
+  return selectedChoiceQtys.value[groupId]?.[choiceId] ?? 0
+}
+
+function getGroupTotalSelected(groupId: string): number {
+  const map = selectedChoiceQtys.value[groupId] ?? {}
+  return Object.values(map).reduce((sum, q) => sum + q, 0)
+}
 
 function openCustomizer(dish: KitchenDishWithSeller) {
   if (!dish.is_available || !dish.sellers?.kitchen_is_open) {
@@ -235,16 +227,13 @@ function openCustomizer(dish: KitchenDishWithSeller) {
   activeDish.value = dish
   customQty.value = Math.max(1, Number(dish.min_order_qty ?? 1))
   specialNotes.value = ''
-  selectedChoicesMap.value = {}
+  selectedChoiceQtys.value = {}
 
   const groups = Array.isArray(dish.modifier_groups) ? dish.modifier_groups : []
   for (const grp of groups) {
-    // oxlint-disable-next-line unicorn/prefer-ternary
-    if (grp.required && grp.choices.length > 0) {
-      selectedChoicesMap.value[grp.id] = [grp.choices[0]!]
-    } else {
-      selectedChoicesMap.value[grp.id] = []
-    }
+    const { choices } = grp
+    const [firstChoice] = choices
+    selectedChoiceQtys.value[grp.id] = grp.required && firstChoice ? { [firstChoice.id]: 1 } : {}
   }
 
   const packs = activeDishPackagingOptions.value
@@ -252,38 +241,72 @@ function openCustomizer(dish: KitchenDishWithSeller) {
   customizerOpen.value = true
 }
 
-function isChoiceSelected(groupId: string, choiceId: string): boolean {
-  return (selectedChoicesMap.value[groupId] ?? []).some(c => c.id === choiceId)
+const { fetchActiveSponsoredAds, trackAdClick } = useSponsoredAds()
+
+const { data: sponsoredAds } = await useAsyncData(
+  'kitchen-sponsored-ads',
+  () => fetchActiveSponsoredAds(),
+  { default: () => ({ sponsoredItems: [], sponsoredRentals: [], sponsoredDishes: [] }) }
+)
+
+const filteredSponsoredDishes = computed(() => {
+  const st = norm(selectedState.value)
+  const ct = norm(selectedCity.value)
+  return (sponsoredAds.value?.sponsoredDishes ?? []).filter(entry => {
+    if (st && norm(entry.dish.sellers?.state) !== st) {
+      return false
+    }
+    if (ct && norm(entry.dish.sellers?.city) !== ct) {
+      return false
+    }
+    return true
+  })
+})
+
+function handleSponsoredDishClick(entry: (typeof filteredSponsoredDishes.value)[number]) {
+  trackAdClick(entry.adId)
+  openCustomizer(entry.dish)
 }
 
-function toggleModifierChoice(grp: ModifierGroup, choice: ModifierChoice) {
-  const current = [...(selectedChoicesMap.value[grp.id] ?? [])]
-  const existsIdx = current.findIndex(c => c.id === choice.id)
-
-  if (existsIdx !== -1) {
-    if (grp.required && current.length === 1) {
-      return
-    }
-    current.splice(existsIdx, 1)
-    selectedChoicesMap.value[grp.id] = current
-    return
-  }
+function incrementChoice(grp: ModifierGroup, choice: ModifierChoice) {
+  const groupMap = { ...selectedChoiceQtys.value[grp.id] }
+  const currentGroupTotal = getGroupTotalSelected(grp.id)
 
   if (grp.maxSelect === 1) {
-    selectedChoicesMap.value[grp.id] = [choice]
+    selectedChoiceQtys.value[grp.id] = { [choice.id]: 1 }
     return
   }
 
-  if (current.length >= grp.maxSelect) {
+  if (grp.maxSelect > 1 && currentGroupTotal >= grp.maxSelect) {
     toast.add({
-      title: `You can select up to ${grp.maxSelect} option(s) for ${grp.title}`,
+      title: `Maximum ${grp.maxSelect} total portion(s) allowed for ${grp.title}`,
       color: 'warning'
     })
     return
   }
 
-  current.push(choice)
-  selectedChoicesMap.value[grp.id] = current
+  groupMap[choice.id] = (groupMap[choice.id] ?? 0) + 1
+  selectedChoiceQtys.value[grp.id] = groupMap
+}
+
+function decrementChoice(grp: ModifierGroup, choice: ModifierChoice) {
+  const groupMap = { ...selectedChoiceQtys.value[grp.id] }
+  const currentQty = groupMap[choice.id] ?? 0
+  if (currentQty <= 0) {
+    return
+  }
+
+  const currentGroupTotal = getGroupTotalSelected(grp.id)
+  if (grp.required && currentGroupTotal <= 1) {
+    return
+  }
+
+  if (currentQty === 1) {
+    delete groupMap[choice.id]
+  } else {
+    groupMap[choice.id] = currentQty - 1
+  }
+  selectedChoiceQtys.value[grp.id] = groupMap
 }
 
 function handleAddToKitchenBag() {
@@ -294,9 +317,9 @@ function handleAddToKitchenBag() {
 
   const groups = Array.isArray(dish.modifier_groups) ? dish.modifier_groups : []
   for (const grp of groups) {
-    if (grp.required && (selectedChoicesMap.value[grp.id]?.length ?? 0) === 0) {
+    if (grp.required && getGroupTotalSelected(grp.id) === 0) {
       toast.add({
-        title: `Please select an option for "${grp.title}"`,
+        title: `Please select at least 1 option for "${grp.title}"`,
         color: 'warning',
         icon: 'i-mdi-alert-circle-outline'
       })
@@ -314,10 +337,29 @@ function handleAddToKitchenBag() {
     })
   }
 
-  const flatModifiers: { groupTitle: string; name: string; price: number }[] = []
+  const flatModifiers: {
+    groupId: string
+    groupTitle: string
+    choiceId: string
+    name: string
+    unitPrice: number
+    quantity: number
+  }[] = []
+
   for (const grp of groups) {
-    for (const ch of selectedChoicesMap.value[grp.id] ?? []) {
-      flatModifiers.push({ groupTitle: grp.title, name: ch.name, price: Number(ch.price ?? 0) })
+    const qtyMap = selectedChoiceQtys.value[grp.id] ?? {}
+    for (const ch of grp.choices) {
+      const qty = qtyMap[ch.id] ?? 0
+      if (qty > 0) {
+        flatModifiers.push({
+          groupId: grp.id,
+          groupTitle: grp.title,
+          choiceId: ch.id,
+          name: ch.name,
+          unitPrice: Number(ch.price ?? 0),
+          quantity: qty
+        })
+      }
     }
   }
 
@@ -349,6 +391,15 @@ function handleAddToKitchenBag() {
     icon: 'i-mdi-check-circle-outline'
   })
 }
+
+onMounted(() => {
+  if (!selectedState.value && profile.value?.state) {
+    selectedState.value = String(profile.value.state)
+  }
+  if (!selectedCity.value && profile.value?.city) {
+    selectedCity.value = String(profile.value.city)
+  }
+})
 
 useHead({
   title: 'Trove Kitchen — Fresh Meals & Event Catering Delivered Hot',
@@ -385,7 +436,7 @@ useHead({
               v-model="searchQuery"
               icon="i-mdi-magnify"
               size="lg"
-              placeholder="Search jollof, pounded yam, shawarma, or kitchen..."
+              placeholder="Search jollof, amala, shawarma, or kitchen..."
               class="w-full"
             />
           </div>
@@ -650,6 +701,73 @@ useHead({
           </div>
         </section>
 
+        <!-- Sponsored Kitchen Picks -->
+        <section v-if="filteredSponsoredDishes.length > 0" class="space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <UIcon name="i-mdi-bullhorn-outline" class="size-4 text-warning" />
+              <h2 class="text-base font-extrabold text-highlighted">Sponsored Kitchen Picks</h2>
+            </div>
+            <UBadge color="warning" variant="subtle" size="xs" label="Promoted" />
+          </div>
+
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div
+              v-for="entry in filteredSponsoredDishes"
+              :key="entry.adId"
+              class="flex flex-col justify-between overflow-hidden rounded-2xl border border-warning/40 bg-warning/5 transition hover:border-warning hover:shadow-md"
+            >
+              <div>
+                <div class="relative h-40 w-full bg-muted">
+                  <img
+                    :src="entry.dish.images?.[0] || '/store/bg-1.jpg'"
+                    :alt="entry.dish.name"
+                    class="size-full object-cover"
+                  />
+                  <UBadge
+                    color="warning"
+                    variant="solid"
+                    size="xs"
+                    label="SPONSORED"
+                    class="absolute top-3 left-3 font-bold"
+                  />
+                </div>
+
+                <div class="space-y-1.5 p-4">
+                  <div class="flex items-center gap-1.5 text-[11px] text-muted">
+                    <UIcon name="i-mdi-chef-hat" class="size-3.5 text-primary" />
+                    <span class="truncate font-semibold">{{
+                      entry.dish.sellers?.business_name
+                    }}</span>
+                  </div>
+                  <h3 class="line-clamp-1 text-sm font-bold text-highlighted">{{
+                    entry.dish.name
+                  }}</h3>
+                  <p class="line-clamp-2 text-xs text-muted">
+                    {{ entry.dish.description || 'Freshly prepared to order.' }}
+                  </p>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between border-t border-warning/20 px-4 py-3">
+                <span class="text-sm font-extrabold text-primary">
+                  {{ formatPrice(effectiveBasePrice(entry.dish)) }}
+                </span>
+                <UButton
+                  size="xs"
+                  color="primary"
+                  variant="solid"
+                  icon="i-mdi-plus"
+                  label="Customize"
+                  class="rounded-full px-3.5 font-bold"
+                  :disabled="!entry.dish.is_available || !entry.dish.sellers?.kitchen_is_open"
+                  @click="handleSponsoredDishClick(entry)"
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+
         <!-- Dishes Grid -->
         <section class="pb-20">
           <div
@@ -773,7 +891,7 @@ useHead({
         />
       </div>
 
-      <!-- Dish Customizer Slideover -->
+      <!-- Dish Customizer Slideover with Per-Choice - / + Steppers -->
       <USlideover
         v-model:open="customizerOpen"
         :title="activeDish?.name || 'Customize Meal'"
@@ -791,7 +909,7 @@ useHead({
               {{ activeDish.description || 'Prepared fresh on order.' }}
             </p>
 
-            <!-- Modifier Groups -->
+            <!-- Modifier Groups with Quantity Steppers -->
             <div
               v-for="grp in activeDish.modifier_groups || []"
               :key="grp.id"
@@ -808,21 +926,47 @@ useHead({
               </div>
 
               <div class="space-y-1.5">
-                <button
+                <div
                   v-for="ch in grp.choices"
                   :key="ch.id"
-                  type="button"
-                  class="flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-xs transition"
+                  class="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs transition"
                   :class="
-                    isChoiceSelected(grp.id, ch.id)
-                      ? 'border-primary bg-primary/10 font-bold text-primary'
-                      : 'border-default text-default hover:border-primary/40'
+                    getChoiceQty(grp.id, ch.id) > 0
+                      ? 'border-primary bg-primary/10 text-highlighted'
+                      : 'border-default text-default'
                   "
-                  @click="toggleModifierChoice(grp, ch)"
                 >
-                  <span>{{ ch.name }}</span>
-                  <span>{{ ch.price > 0 ? `+${formatPrice(ch.price)}` : 'Included' }}</span>
-                </button>
+                  <div class="min-w-0 flex-1">
+                    <div class="font-semibold">{{ ch.name }}</div>
+                    <div class="text-[11px] text-muted">
+                      {{ ch.price > 0 ? `+${formatPrice(ch.price)} each` : 'Included' }}
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-1.5">
+                    <UButton
+                      type="button"
+                      size="xs"
+                      color="neutral"
+                      variant="outline"
+                      icon="i-mdi-minus"
+                      :disabled="
+                        getChoiceQty(grp.id, ch.id) === 0 ||
+                        (grp.required && getGroupTotalSelected(grp.id) <= 1)
+                      "
+                      @click="decrementChoice(grp, ch)"
+                    />
+                    <span class="w-5 text-center font-bold">{{ getChoiceQty(grp.id, ch.id) }}</span>
+                    <UButton
+                      type="button"
+                      size="xs"
+                      color="primary"
+                      variant="soft"
+                      icon="i-mdi-plus"
+                      @click="incrementChoice(grp, ch)"
+                    />
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -846,7 +990,7 @@ useHead({
                   @click="selectedPackId = pack.id"
                 >
                   <span>{{ pack.name }}</span>
-                  <span>+{{ formatPrice(Number(pack.price)) }} / portion</span>
+                  <span>+{{ formatPrice(Number(pack.price)) }} / plate</span>
                 </button>
               </div>
             </div>
@@ -861,7 +1005,7 @@ useHead({
               />
             </UFormField>
 
-            <!-- Quantity & Add to Bag -->
+            <!-- Plate Quantity & Add to Bag -->
             <div class="flex items-center justify-between gap-3 pt-2">
               <div class="flex items-center gap-2">
                 <UButton
