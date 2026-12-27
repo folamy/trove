@@ -317,21 +317,24 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="mx-auto max-w-5xl p-4 sm:p-6">
+  <div class="mx-auto max-w-5xl p-4 pb-24 sm:p-6 lg:pb-6">
     <UForm :schema="jobPostingSchema" :state="form" class="space-y-5" @submit="handleSubmit">
       <!-- Top Action Bar -->
       <div class="flex flex-wrap items-center justify-between gap-3">
         <UButton
           to="/users/jobs/manage"
+          size="md"
           color="neutral"
-          variant="ghost"
+          variant="outline"
           icon="i-mdi-arrow-left"
           label="Back to Employer Hub"
+          class="min-h-10 rounded-full px-4 font-bold"
         />
 
         <UButton
           type="submit"
-          color="primary"
+          size="lg"
+          color="secondary"
           variant="solid"
           icon="i-mdi-rocket-launch-outline"
           :label="
@@ -339,7 +342,7 @@ onMounted(() => {
               ? `Pay ${formatPrice(totalPostCost)} & Publish`
               : 'Publish Job Opening'
           "
-          class="rounded-full font-bold"
+          class="min-h-11 rounded-full px-6 font-extrabold shadow-xs"
           :loading="saving"
           :disabled="saving"
         />
@@ -348,8 +351,8 @@ onMounted(() => {
       <div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
         <!-- Left Column (8 cols): Company, Role & Description -->
         <div class="space-y-5 lg:col-span-8">
-          <div class="space-y-4 rounded-2xl border border-default bg-default p-5">
-            <h2 class="text-base font-bold text-highlighted">Company or Organization</h2>
+          <div class="space-y-4 rounded-3xl border border-default bg-default p-5 shadow-2xs sm:p-6">
+            <h2 class="text-base font-extrabold text-highlighted">Company or Organization</h2>
 
             <div class="flex flex-col gap-4 sm:flex-row sm:items-center">
               <div class="flex items-center gap-3">
@@ -368,12 +371,12 @@ onMounted(() => {
                   />
                   <UButton
                     type="button"
-                    size="xs"
-                    color="primary"
+                    size="sm"
+                    color="secondary"
                     variant="outline"
                     icon="i-mdi-upload"
                     :label="form.pendingLogoFile ? 'Change Logo' : 'Upload Logo (Optional)'"
-                    class="rounded-full"
+                    class="min-h-9 rounded-full px-4 font-bold"
                     @click="logoInputRef?.click()"
                   />
                   <p class="mt-1 text-[11px] text-muted">Square PNG or JPG recommended</p>
@@ -383,34 +386,34 @@ onMounted(() => {
               <UFormField label="Company / Business Name *" name="company_name" class="flex-1">
                 <UInput
                   v-model="form.company_name"
-                  placeholder="e.g., Lagos Logistics Ltd or Personal Household"
+                  size="lg"
+                  placeholder="e.g., Praia Logistics Ltd or Personal Household"
                   class="w-full"
                 />
               </UFormField>
             </div>
           </div>
-
-          <div class="space-y-4 rounded-2xl border border-default bg-default p-5">
-            <h2 class="text-base font-bold text-highlighted">Role Details</h2>
+          <div class="space-y-4 rounded-3xl border border-default bg-default p-5 shadow-2xs sm:p-6">
+            <h2 class="text-base font-extrabold text-highlighted">Role Details</h2>
 
             <div class="space-y-2">
-              <label class="block text-xs font-bold text-highlighted">Hiring Track *</label>
+              <label class="block text-xs font-extrabold text-highlighted">Hiring Track *</label>
               <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <button
                   v-for="track in JOB_TRACKS"
                   :key="track.value"
                   type="button"
-                  class="flex items-start gap-3 rounded-xl border p-3.5 text-left transition"
+                  class="flex cursor-pointer items-start gap-3 rounded-2xl border p-4 text-left transition"
                   :class="
                     form.job_track === track.value
-                      ? 'border-primary bg-primary/10 ring-1 ring-primary/30'
-                      : 'border-default bg-elevated/30 hover:border-primary/40'
+                      ? 'border-secondary bg-secondary/10 ring-1 ring-secondary/30'
+                      : 'border-default bg-elevated/30 hover:border-secondary/40'
                   "
                   @click="form.job_track = track.value"
                 >
-                  <UIcon :name="track.icon" class="mt-0.5 size-5 shrink-0 text-primary" />
+                  <UIcon :name="track.icon" class="mt-0.5 size-5 shrink-0 text-secondary" />
                   <div>
-                    <div class="text-sm font-bold text-highlighted">{{ track.label }}</div>
+                    <div class="text-sm font-extrabold text-highlighted">{{ track.label }}</div>
                     <p class="mt-0.5 text-xs text-muted">{{ track.description }}</p>
                   </div>
                 </button>
@@ -418,10 +421,10 @@ onMounted(() => {
             </div>
 
             <div
-              class="flex items-center justify-between gap-3 rounded-xl border border-default bg-muted/20 px-3.5 py-2.5"
+              class="flex items-center justify-between gap-3 rounded-2xl border border-default bg-elevated/35 px-4 py-3.5"
             >
               <div>
-                <div class="text-xs font-bold text-highlighted">
+                <div class="text-xs font-extrabold text-highlighted">
                   Require PDF / DOCX Resume (CV)
                 </div>
                 <p class="text-[11px] text-muted">
@@ -432,12 +435,13 @@ onMounted(() => {
                   }}
                 </p>
               </div>
-              <USwitch v-model="form.require_cv" color="primary" />
+              <USwitch v-model="form.require_cv" color="secondary" />
             </div>
 
             <UFormField label="Job Title *" name="title">
               <UInput
                 v-model="form.title"
+                size="lg"
                 :placeholder="
                   form.job_track === 'blue_collar'
                     ? 'e.g., Dispatch Rider, AC Technician, Executive Driver, Chef'
@@ -454,6 +458,7 @@ onMounted(() => {
             >
               <UInput
                 v-model.number="form.openings_count"
+                size="lg"
                 type="number"
                 min="1"
                 max="500"
@@ -466,6 +471,7 @@ onMounted(() => {
               <UFormField label="Department / Trade *" name="category">
                 <USelect
                   v-model="form.category"
+                  size="lg"
                   :items="activeCategoryOptions"
                   value-key="value"
                   class="w-full"
@@ -475,6 +481,7 @@ onMounted(() => {
               <UFormField label="Employment Type *" name="job_type">
                 <USelect
                   v-model="form.job_type"
+                  size="lg"
                   :items="[...JOB_TYPES]"
                   value-key="value"
                   class="w-full"
@@ -484,6 +491,7 @@ onMounted(() => {
               <UFormField label="Work Mode *" name="work_mode">
                 <USelect
                   v-model="form.work_mode"
+                  size="lg"
                   :items="[...WORK_MODES]"
                   value-key="value"
                   class="w-full"
@@ -494,7 +502,7 @@ onMounted(() => {
             <UFormField label="Role Description *" name="description">
               <UTextarea
                 v-model="form.description"
-                :rows="11"
+                :rows="10"
                 placeholder="Describe day-to-day responsibilities, working hours, and site/team environment..."
                 class="w-full"
               />
@@ -508,7 +516,7 @@ onMounted(() => {
               <UTextarea
                 v-model="form.requirementsText"
                 :rows="4"
-                placeholder="Minimum 2 years hands-on experience&#10;Valid driver's license / trade certificate&#10;Lives within Lekki / Victoria Island axis"
+                placeholder="Minimum 2 years hands-on experience&#10;Valid driver's license / trade certificate&#10;Lives within Praia city center"
                 class="w-full"
               />
             </UFormField>
@@ -516,12 +524,13 @@ onMounted(() => {
         </div>
         <!-- Right Column (4 cols): Location, Compensation & Direct Contact -->
         <div class="space-y-5 lg:col-span-4">
-          <div class="space-y-4 rounded-2xl border border-default bg-default p-5">
-            <h2 class="text-base font-bold text-highlighted">Location</h2>
+          <div class="space-y-4 rounded-3xl border border-default bg-default p-5 shadow-2xs">
+            <h2 class="text-base font-extrabold text-highlighted">Location</h2>
 
-            <UFormField label="State *" name="state">
+            <UFormField label="Island / State *" name="state">
               <USelect
                 v-model="form.state"
+                size="lg"
                 :items="stateItems"
                 icon="i-mdi-map-marker-outline"
                 :loading="statesStatus === 'pending'"
@@ -532,35 +541,38 @@ onMounted(() => {
             <UFormField label="City / Area *" name="city">
               <UInput
                 v-model="form.city"
-                placeholder="e.g., Ikeja, Wuse 2, Port Harcourt"
+                size="lg"
+                placeholder="e.g., Praia, Mindelo, Sal"
                 class="w-full"
               />
             </UFormField>
           </div>
 
-          <div class="space-y-4 rounded-2xl border border-default bg-default p-5">
+          <div class="space-y-4 rounded-3xl border border-default bg-default p-5 shadow-2xs">
             <div class="flex items-center justify-between">
-              <h2 class="text-base font-bold text-highlighted">Compensation (NGN)</h2>
+              <h2 class="text-base font-extrabold text-highlighted">Compensation</h2>
               <USwitch v-model="form.hide_salary" label="Hide" size="sm" />
             </div>
 
             <template v-if="!form.hide_salary">
               <div class="grid grid-cols-2 gap-2">
-                <UFormField label="Min Salary (₦)" name="salary_min">
+                <UFormField label="Min Salary" name="salary_min">
                   <UInput
                     v-model.number="form.salary_min"
+                    size="lg"
                     type="number"
                     min="0"
-                    placeholder="80000"
+                    placeholder="45000"
                     class="w-full"
                   />
                 </UFormField>
-                <UFormField label="Max Salary (₦)" name="salary_max">
+                <UFormField label="Max Salary" name="salary_max">
                   <UInput
                     v-model.number="form.salary_max"
+                    size="lg"
                     type="number"
                     min="0"
-                    placeholder="150000"
+                    placeholder="75000"
                     class="w-full"
                   />
                 </UFormField>
@@ -569,6 +581,7 @@ onMounted(() => {
               <UFormField label="Pay Period" name="salary_period">
                 <USelect
                   v-model="form.salary_period"
+                  size="lg"
                   :items="salaryPeriods"
                   value-key="value"
                   class="w-full"
@@ -580,8 +593,10 @@ onMounted(() => {
             </p>
           </div>
 
-          <div class="space-y-4 rounded-2xl border border-default bg-default p-5">
-            <h2 class="text-base font-bold text-highlighted">Direct Apply Channels (Optional)</h2>
+          <div class="space-y-4 rounded-3xl border border-default bg-default p-5 shadow-2xs">
+            <h2 class="text-base font-extrabold text-highlighted"
+              >Direct Apply Channels (Optional)</h2
+            >
             <p class="text-xs text-muted">
               In addition to Trove applications, candidates can reach you via:
             </p>
@@ -589,8 +604,9 @@ onMounted(() => {
               <UFormField label="WhatsApp Number" name="application_whatsapp">
                 <UInput
                   v-model="form.application_whatsapp"
+                  size="lg"
                   type="tel"
-                  placeholder="+234..."
+                  placeholder="+238..."
                   class="w-full"
                 />
               </UFormField>
@@ -598,6 +614,7 @@ onMounted(() => {
               <UFormField label="Application Email" name="application_email">
                 <UInput
                   v-model="form.application_email"
+                  size="lg"
                   type="email"
                   placeholder="hr@company.com"
                   class="w-full"
@@ -606,13 +623,14 @@ onMounted(() => {
             </ClientOnly>
           </div>
           <!-- Listing Tier & Featured Boost Card -->
-          <div class="space-y-4 rounded-2xl border border-default bg-default p-5">
+          <div class="space-y-4 rounded-3xl border border-default bg-default p-5 shadow-2xs">
             <div class="flex items-center justify-between gap-2">
-              <h2 class="text-base font-bold text-highlighted">Listing Visibility</h2>
+              <h2 class="text-base font-extrabold text-highlighted">Listing Visibility</h2>
               <UBadge
                 :color="requiresExtraSlotFee ? 'warning' : 'success'"
                 variant="subtle"
                 size="xs"
+                class="rounded-full font-bold"
               >
                 {{
                   requiresExtraSlotFee
@@ -623,10 +641,10 @@ onMounted(() => {
             </div>
 
             <div
-              class="flex items-start justify-between gap-3 rounded-xl border border-warning/40 bg-warning/10 p-3.5"
+              class="flex items-start justify-between gap-3 rounded-2xl border border-warning/40 bg-warning/10 p-4"
             >
               <div class="space-y-0.5">
-                <div class="flex items-center gap-1.5 text-xs font-bold text-highlighted">
+                <div class="flex items-center gap-1.5 text-xs font-extrabold text-highlighted">
                   <UIcon name="i-mdi-star-circle" class="size-4 text-warning" />
                   <span>Feature at Top of Search (14 Days)</span>
                 </div>
@@ -639,16 +657,16 @@ onMounted(() => {
               <USwitch v-model="form.is_featured" color="warning" />
             </div>
 
-            <div class="space-y-1.5 rounded-xl border border-default bg-muted/20 p-3 text-xs">
+            <div class="space-y-2 rounded-2xl border border-default bg-elevated/35 p-3.5 text-xs">
               <div class="flex justify-between text-muted">
                 <span>Standard Job Slot</span>
-                <span class="font-semibold text-highlighted">
+                <span class="font-bold text-highlighted">
                   {{ extraSlotCharge > 0 ? formatPrice(extraSlotCharge) : 'Free' }}
                 </span>
               </div>
               <div v-if="form.is_featured" class="flex justify-between text-muted">
                 <span>14-Day Featured Boost</span>
-                <span class="font-semibold text-highlighted">
+                <span class="font-bold text-highlighted">
                   {{ formatPrice(featuredCharge) }}
                 </span>
               </div>
@@ -661,6 +679,35 @@ onMounted(() => {
               </div>
             </div>
           </div>
+        </div>
+      </div>
+
+      <!-- Fixed Mobile Bottom Save Bar (< 1024px) -->
+      <div
+        class="fixed inset-x-0 bottom-16 z-30 border-t border-default bg-default/95 px-4 py-3 shadow-lg backdrop-blur-md lg:hidden"
+      >
+        <div class="mx-auto flex max-w-2xl items-center justify-between gap-3">
+          <div>
+            <div class="text-[11px] font-semibold text-muted">Listing Fee</div>
+            <div
+              class="text-base font-extrabold"
+              :class="totalPostCost > 0 ? 'text-primary' : 'text-success'"
+            >
+              {{ totalPostCost > 0 ? formatPrice(totalPostCost) : 'Free' }}
+            </div>
+          </div>
+
+          <UButton
+            type="submit"
+            size="lg"
+            color="secondary"
+            variant="solid"
+            icon="i-mdi-content-save-outline"
+            label="Save Changes"
+            class="min-h-12 rounded-full px-7 font-extrabold shadow-xs"
+            :loading="saving"
+            :disabled="saving"
+          />
         </div>
       </div>
     </UForm>

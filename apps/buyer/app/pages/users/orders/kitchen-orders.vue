@@ -1,10 +1,12 @@
 <script setup lang="ts">
 definePageMeta({
-  middleware: 'auth'
+  middleware: 'auth',
+  layout: 'account'
 })
 
 const supabase = useSupabaseClient<Database>()
 const user = useSupabaseUser()
+const toast = useToast()
 const uid = computed(() => user.value?.sub ?? user.value?.id ?? null)
 const formatPrice = (price: number) => usePriceFormatter(price)
 
@@ -107,6 +109,18 @@ function statusMeta(st: string) {
   )
 }
 
+async function copyKitchenPin(pin: string) {
+  if (!import.meta.client || !pin) {
+    return
+  }
+  await navigator.clipboard.writeText(pin)
+  toast.add({
+    title: '6-digit rider PIN copied!',
+    color: 'success',
+    icon: 'i-mdi-content-copy'
+  })
+}
+
 // Live Realtime updates whenever the kitchen advances prep or delivery status
 let realtimeChannel: ReturnType<typeof supabase.channel> | null = null
 
@@ -140,62 +154,72 @@ onBeforeUnmount(() => {
 useHead({ title: 'My Kitchen Orders — Trove Kitchen' })
 </script>
 <template>
-  <div class="mx-auto max-w-5xl space-y-6 p-4 py-6 sm:p-6">
+  <div class="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6">
+    <!-- Top Header & Quick Actions -->
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 class="text-2xl font-extrabold text-highlighted">My Kitchen Orders</h1>
-        <p class="text-xs text-muted">
+        <p class="text-[11px] font-extrabold tracking-widest text-warning uppercase">
+          LIVE MEAL TRACKER
+        </p>
+        <h1
+          class="font-display text-2xl font-extrabold tracking-tight text-highlighted sm:text-3xl"
+        >
+          My Kitchen Orders
+        </h1>
+        <p class="mt-0.5 text-xs text-muted">
           Track live meal preparation, Trove Rider dispatch, and your 6-digit delivery PIN
         </p>
       </div>
 
-      <div class="flex items-center gap-2 w-full sm:flex-1 justify-around sm:justify-end">
+      <div class="flex items-center gap-2">
         <UButton
+          round
           size="md"
           color="neutral"
-          variant="ghost"
+          variant="outline"
           icon="i-mdi-refresh"
-          label="Refresh"
+          aria-label="Refresh kitchen orders"
+          class="min-h-10 min-w-10 justify-center"
           :loading="status === 'pending'"
           @click="refreshOrders()"
         />
         <UButton
           to="/kitchen"
           size="md"
-          color="primary"
+          color="warning"
           variant="solid"
           icon="i-mdi-silverware-fork-knife"
           label="Order Food"
-          class="rounded-full px-4 font-bold"
+          class="min-h-10 rounded-full px-5 font-extrabold"
         />
       </div>
     </div>
 
-    <!-- Filter Tabs -->
-    <div class="flex gap-1.5">
+    <!-- Large Touch-Friendly Filter Pills -->
+    <div class="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
       <UButton
-        size="sm"
-        :color="activeTab === 'active' ? 'primary' : 'neutral'"
+        size="md"
+        :color="activeTab === 'active' ? 'warning' : 'neutral'"
         :variant="activeTab === 'active' ? 'solid' : 'outline'"
-        class="rounded-full px-3.5"
+        class="min-h-10 shrink-0 rounded-full px-4 font-bold"
         @click="activeTab = 'active'"
       >
         Active Orders ({{ activeOrders.length }})
       </UButton>
       <UButton
-        size="sm"
-        :color="activeTab === 'past' ? 'primary' : 'neutral'"
+        size="md"
+        :color="activeTab === 'past' ? 'warning' : 'neutral'"
         :variant="activeTab === 'past' ? 'solid' : 'outline'"
-        class="rounded-full px-3.5"
+        class="min-h-10 shrink-0 rounded-full px-4 font-bold"
         @click="activeTab = 'past'"
       >
         Past Orders ({{ pastOrders.length }})
       </UButton>
       <UButton
-        size="sm"
-        :color="activeTab === 'all' ? 'primary' : 'neutral'"
+        size="md"
+        :color="activeTab === 'all' ? 'warning' : 'neutral'"
         :variant="activeTab === 'all' ? 'solid' : 'outline'"
-        class="rounded-full px-3.5"
+        class="min-h-10 shrink-0 rounded-full px-4 font-bold"
         @click="activeTab = 'all'"
       >
         All ({{ orders.length }})
@@ -204,33 +228,36 @@ useHead({ title: 'My Kitchen Orders — Trove Kitchen' })
 
     <!-- Loading Skeletons -->
     <div v-if="status === 'pending'" class="space-y-4">
-      <USkeleton v-for="n in 3" :key="n" class="h-52 rounded-2xl" />
+      <USkeleton v-for="n in 3" :key="n" class="h-56 rounded-3xl" />
     </div>
 
     <!-- Empty State -->
     <div
       v-else-if="filteredOrders.length === 0"
-      class="flex flex-col items-center justify-center gap-2 rounded-3xl border border-default bg-default px-4 py-16 text-center"
+      class="flex flex-col items-center justify-center gap-3 rounded-3xl border border-default bg-default px-4 py-16 text-center shadow-2xs"
     >
-      <UIcon name="i-mdi-silverware-fork-knife" class="size-10 text-muted" />
-      <h2 class="text-base font-bold text-highlighted">No kitchen orders here yet</h2>
-      <p class="text-xs text-muted">
+      <span class="grid size-16 place-items-center rounded-3xl bg-warning/10 text-warning">
+        <UIcon name="i-mdi-silverware-fork-knife" class="size-8" />
+      </span>
+      <h2 class="text-lg font-extrabold text-highlighted">No kitchen orders here yet</h2>
+      <p class="max-w-sm text-xs text-muted sm:text-sm">
         Explore freshly prepared meals and catering platters from verified kitchens.
       </p>
       <UButton
         to="/kitchen"
-        color="primary"
+        size="lg"
+        color="warning"
         label="Browse Trove Kitchen"
-        class="mt-2 rounded-full px-6 font-bold"
+        class="mt-1 min-h-11 rounded-full px-6 font-extrabold"
       />
     </div>
 
     <!-- Orders Feed -->
     <div v-else class="space-y-5">
-      <div
+      <article
         v-for="order in filteredOrders"
         :key="order.id"
-        class="space-y-4 rounded-2xl border border-default bg-default p-4 sm:p-6"
+        class="space-y-4 rounded-3xl border border-default bg-default p-4 shadow-2xs sm:p-6"
       >
         <!-- Header -->
         <div class="flex flex-wrap items-start justify-between gap-3 border-b border-default pb-4">
@@ -244,6 +271,7 @@ useHead({ title: 'My Kitchen Orders — Trove Kitchen' })
                 variant="subtle"
                 size="xs"
                 :label="statusMeta(order.status).label"
+                class="rounded-full font-bold"
               />
               <UBadge
                 v-if="order.order_type === 'preorder' && order.scheduled_for"
@@ -252,12 +280,13 @@ useHead({ title: 'My Kitchen Orders — Trove Kitchen' })
                 size="xs"
                 icon="i-mdi-calendar-clock-outline"
                 :label="`Scheduled: ${new Date(order.scheduled_for).toLocaleString()}`"
+                class="rounded-full font-bold"
               />
             </div>
 
             <div class="flex items-center gap-1.5 text-xs text-muted">
-              <UIcon name="i-mdi-chef-hat" class="size-4 text-primary" />
-              <span class="font-semibold text-highlighted">
+              <UIcon name="i-mdi-chef-hat" class="size-4 text-warning" />
+              <span class="font-bold text-highlighted">
                 {{ (order.sellers as any)?.business_name || 'Trove Kitchen' }}
               </span>
               <span>• {{ new Date(order.created_at).toLocaleString() }}</span>
@@ -266,7 +295,7 @@ useHead({ title: 'My Kitchen Orders — Trove Kitchen' })
 
           <div class="text-right">
             <div class="text-xs text-muted">Total Paid</div>
-            <div class="text-base font-extrabold text-primary">
+            <div class="text-base font-extrabold text-primary sm:text-lg">
               {{ formatPrice(Number(order.total_amount)) }}
             </div>
           </div>
@@ -275,19 +304,19 @@ useHead({ title: 'My Kitchen Orders — Trove Kitchen' })
         <!-- Live 4-Stage Progress Tracker -->
         <div
           v-if="order.status !== 'cancelled'"
-          class="grid grid-cols-2 gap-2 rounded-xl border border-default bg-muted/20 p-3 sm:grid-cols-4"
+          class="grid grid-cols-2 gap-2 rounded-2xl border border-default bg-elevated/35 p-3 sm:grid-cols-4"
         >
           <div
             v-for="(step, idx) in trackingSteps"
             :key="step.key"
-            class="flex items-center gap-2 rounded-lg p-2 text-xs"
+            class="flex items-center gap-2 rounded-xl p-2.5 text-xs transition"
             :class="
               idx <= stageIndex(order.status)
-                ? 'bg-primary/10 font-bold text-primary'
+                ? 'bg-warning/15 font-extrabold text-warning'
                 : 'text-dimmed'
             "
           >
-            <UIcon :name="step.icon" class="size-4 shrink-0" />
+            <UIcon :name="step.icon" class="size-4.5 shrink-0" />
             <span class="truncate">{{ step.label }}</span>
           </div>
         </div>
@@ -295,28 +324,39 @@ useHead({ title: 'My Kitchen Orders — Trove Kitchen' })
         <!-- 6-Digit Rider PIN Banner (for active orders) -->
         <div
           v-if="order.status !== 'delivered' && order.status !== 'cancelled'"
-          class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3"
+          class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-warning/35 bg-warning/10 px-4 py-3.5"
         >
           <div class="text-xs">
-            <div class="font-bold text-highlighted">6-Digit Trove Rider Delivery PIN</div>
+            <div class="font-extrabold text-highlighted">6-Digit Trove Rider Delivery PIN</div>
             <p class="text-muted">
               Give this PIN to your rider only after your order arrives in good condition.
             </p>
           </div>
-          <span class="font-mono text-2xl font-extrabold tracking-widest text-primary">
-            {{ order.delivery_pin }}
-          </span>
+          <div class="flex items-center gap-2">
+            <span class="font-mono text-2xl font-extrabold tracking-widest text-warning">
+              {{ order.delivery_pin }}
+            </span>
+            <UButton
+              size="sm"
+              color="warning"
+              variant="soft"
+              icon="i-mdi-content-copy"
+              aria-label="Copy delivery PIN"
+              class="min-h-9 min-w-9 justify-center rounded-full"
+              @click="copyKitchenPin(order.delivery_pin)"
+            />
+          </div>
         </div>
 
         <!-- Dish Breakdown -->
-        <div class="divide-y divide-default rounded-xl border border-default px-4">
+        <div class="divide-y divide-default rounded-2xl border border-default px-4">
           <div
             v-for="item in order.kitchen_order_items || []"
             :key="item.id"
-            class="flex flex-wrap items-start justify-between gap-3 py-3 text-xs"
+            class="flex flex-wrap items-start justify-between gap-3 py-3.5 text-xs"
           >
-            <div class="space-y-0.5">
-              <div class="font-bold text-highlighted">
+            <div class="space-y-1">
+              <div class="font-extrabold text-highlighted">
                 {{ item.quantity }}× {{ item.item_name }}
               </div>
               <div
@@ -326,7 +366,7 @@ useHead({ title: 'My Kitchen Orders — Trove Kitchen' })
                 <div
                   v-for="grp in groupKitchenModifiers(item.selected_modifiers)"
                   :key="grp.title"
-                  class="rounded-lg border border-default/60 bg-default/70 px-2.5 py-1.5"
+                  class="rounded-xl border border-default/60 bg-elevated/40 px-3 py-2"
                 >
                   <div class="text-[11px] font-bold text-highlighted">
                     Choices: {{ grp.title }}
@@ -345,14 +385,14 @@ useHead({ title: 'My Kitchen Orders — Trove Kitchen' })
               </div>
             </div>
 
-            <div class="font-bold text-highlighted">
+            <div class="font-extrabold text-highlighted">
               {{
                 formatPrice(Number(item.unit_price) * item.quantity + Number(item.packaging_fee))
               }}
             </div>
           </div>
         </div>
-      </div>
+      </article>
     </div>
   </div>
 </template>

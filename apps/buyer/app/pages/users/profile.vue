@@ -88,19 +88,72 @@ watchEffect(() => {
 </script>
 
 <template>
-  <div class="mx-auto max-w-4xl p-4 sm:p-6">
-    <div class="rounded-2xl border border-default bg-default p-4 sm:p-6">
-      <div class="mb-5 border-b border-default pb-3">
-        <h2 class="text-base font-bold text-highlighted">Personal & Delivery Information</h2>
-        <p class="text-xs text-muted">
-          Saved details will automatically pre-fill during checkout
+  <div class="mx-auto max-w-4xl space-y-5 p-4 sm:p-6">
+    <section
+      class="flex flex-col justify-between gap-4 rounded-3xl border border-default bg-default p-5 shadow-2xs sm:flex-row sm:items-center sm:p-6"
+    >
+      <div class="flex min-w-0 items-center gap-4">
+        <UAvatar
+          :src="profile?.picture || user?.user_metadata?.avatar_url || undefined"
+          :alt="form.fullName || userEmail || 'Trove User'"
+          size="2xl"
+          class="shrink-0 rounded-2xl"
+        />
+        <div class="min-w-0 space-y-0.5">
+          <div class="flex items-center gap-2">
+            <h1 class="truncate text-lg font-extrabold text-highlighted sm:text-xl">
+              {{ form.fullName || 'Trove Member' }}
+            </h1>
+            <UBadge
+              color="primary"
+              variant="subtle"
+              size="xs"
+              icon="i-mdi-shield-check-outline"
+              label="Verified Account"
+              class="rounded-full font-bold"
+            />
+          </div>
+          <p class="truncate text-xs text-muted">{{ userEmail }}</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        <UButton
+          to="/users/orders"
+          size="md"
+          color="neutral"
+          variant="outline"
+          icon="i-mdi-package-variant-closed"
+          label="Orders"
+          class="min-h-10 rounded-full px-4 font-bold"
+        />
+        <UButton
+          to="/users/wishlist"
+          size="md"
+          color="neutral"
+          variant="outline"
+          icon="i-mdi-heart-outline"
+          label="Wishlist"
+          class="min-h-10 rounded-full px-4 font-bold"
+        />
+      </div>
+    </section>
+
+    <!-- Delivery Profile Form -->
+    <section class="rounded-3xl border border-default bg-default p-5 shadow-2xs sm:p-7">
+      <div class="mb-5 border-b border-default pb-4">
+        <h2 class="text-base font-extrabold text-highlighted sm:text-lg">
+          Personal & Default Delivery Address
+        </h2>
+        <p class="mt-0.5 text-xs text-muted">
+          Saved details automatically pre-fill during Retail and Kitchen checkout
         </p>
       </div>
 
       <div v-if="isLoading && !profile" class="space-y-4">
-        <USkeleton class="h-10 w-full rounded-lg" />
-        <USkeleton class="h-10 w-full rounded-lg" />
-        <USkeleton class="h-10 w-full rounded-lg" />
+        <USkeleton class="h-11 w-full rounded-2xl" />
+        <USkeleton class="h-11 w-full rounded-2xl" />
+        <USkeleton class="h-11 w-full rounded-2xl" />
       </div>
 
       <UForm
@@ -112,38 +165,46 @@ watchEffect(() => {
       >
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <UFormField label="Full Name *" name="fullName">
-            <UInput v-model="form.fullName" placeholder="Enter your full name" class="w-full" />
+            <UInput
+              v-model="form.fullName"
+              size="lg"
+              placeholder="Enter your full name"
+              class="w-full"
+            />
           </UFormField>
 
-          <UFormField label="Email Address" hint="Managed by your Google account">
-            <UInput :model-value="userEmail" disabled class="w-full" />
+          <UFormField label="Email Address" hint="Managed by Google">
+            <UInput :model-value="userEmail" size="lg" disabled class="w-full" />
           </UFormField>
 
           <UFormField label="Phone Number *" name="phoneNumber">
             <UInput
               v-model="form.phoneNumber"
+              size="lg"
               type="tel"
-              placeholder="e.g., +234 800 000 0000"
+              placeholder="+238 900 0000"
               class="w-full"
             />
           </UFormField>
 
-          <UFormField label="State *" name="state">
+          <UFormField label="Island / State *" name="state">
             <USelectMenu
               v-model="form.state"
+              size="lg"
               :items="stateItems"
-              placeholder="Select state"
+              placeholder="Select island / state"
               :loading="statesStatus === 'pending'"
               class="w-full"
             />
           </UFormField>
 
-          <UFormField label="City / LGA" name="city">
+          <UFormField label="City / Area" name="city">
             <USelectMenu
               v-model="form.city"
+              size="lg"
               :items="ngLocations.combined"
               icon="i-mdi-map-marker-outline"
-              :placeholder="form.state ? 'Search or select city / LGA' : 'Select state first'"
+              :placeholder="form.state ? 'Search or select city / area' : 'Select state first'"
               :disabled="!form.state"
               :loading="locationsStatus === 'pending'"
               class="w-full"
@@ -153,25 +214,27 @@ watchEffect(() => {
           <UFormField label="Street Address / Landmark *" name="address">
             <UInput
               v-model="form.address"
-              placeholder="Neighborhood, street, or building"
+              size="lg"
+              placeholder="Neighborhood, street, or building in Praia"
               class="w-full"
             />
           </UFormField>
         </div>
 
-        <div class="flex justify-end pt-2">
+        <div class="flex justify-end pt-3">
           <UButton
             type="submit"
+            size="lg"
             color="primary"
             variant="solid"
             icon="i-mdi-content-save-outline"
             label="Save Changes"
-            class="rounded-full px-6 font-bold"
+            class="min-h-12 w-full justify-center rounded-full px-7 font-extrabold shadow-xs sm:w-auto"
             :loading="isSaving"
             :disabled="isSaving"
           />
         </div>
       </UForm>
-    </div>
+    </section>
   </div>
 </template>

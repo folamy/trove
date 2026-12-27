@@ -390,28 +390,29 @@ watchEffect(() => {
 </script>
 
 <template>
-  <div class="mx-auto max-w-5xl p-4 sm:p-6">
+  <div class="mx-auto max-w-5xl p-4 pb-24 sm:p-6 lg:pb-6">
     <!-- Loading State -->
     <div v-if="loadStatus === 'pending'" class="space-y-4">
-      <USkeleton class="h-12 rounded-xl" />
-      <USkeleton class="h-96 rounded-2xl" />
+      <USkeleton class="h-12 rounded-2xl" />
+      <USkeleton class="h-96 rounded-3xl" />
     </div>
 
     <!-- Not Found / Unauthorized State -->
     <div
       v-else-if="!job"
-      class="flex flex-col items-center justify-center gap-3 rounded-2xl border border-default bg-default px-4 py-16 text-center"
+      class="flex flex-col items-center justify-center gap-3 rounded-3xl border border-default bg-default px-4 py-16 text-center shadow-2xs"
     >
       <UIcon name="i-mdi-briefcase-remove-outline" class="size-12 text-error" />
-      <h2 class="text-lg font-bold text-highlighted">Job posting not found</h2>
+      <h2 class="text-lg font-extrabold text-highlighted">Job posting not found</h2>
       <p class="text-xs text-muted">
         This job posting does not exist or belongs to another account.
       </p>
       <UButton
         to="/users/jobs/manage"
-        color="primary"
+        size="lg"
+        color="secondary"
         label="Back to Employer Hub"
-        class="mt-1 rounded-full"
+        class="mt-1 min-h-11 rounded-full px-6 font-extrabold"
       />
     </div>
 
@@ -421,28 +422,32 @@ watchEffect(() => {
       <div class="flex flex-wrap items-center justify-between gap-3">
         <UButton
           to="/users/jobs/manage"
+          size="md"
           color="neutral"
-          variant="ghost"
+          variant="outline"
           icon="i-mdi-arrow-left"
           label="Back to Employer Hub"
+          class="min-h-10 rounded-full px-4 font-bold"
         />
 
         <div class="flex items-center gap-2">
           <UButton
             :to="`/jobs/${job.slug}`"
+            size="md"
             color="neutral"
             variant="outline"
             icon="i-mdi-open-in-new"
             label="View Public Page"
-            class="rounded-full"
+            class="min-h-10 rounded-full px-4 font-bold"
           />
           <UButton
             type="submit"
-            color="primary"
+            size="lg"
+            color="secondary"
             variant="solid"
             icon="i-mdi-content-save-outline"
             label="Save Changes"
-            class="rounded-full font-bold"
+            class="min-h-11 rounded-full px-6 font-extrabold"
             :loading="saving"
             :disabled="saving"
           />
@@ -452,8 +457,8 @@ watchEffect(() => {
       <div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
         <!-- Left Column (8 cols): Company, Role & Description -->
         <div class="space-y-5 lg:col-span-8">
-          <div class="space-y-4 rounded-2xl border border-default bg-default p-5">
-            <h2 class="text-base font-bold text-highlighted">Company or Organization</h2>
+          <div class="space-y-4 rounded-3xl border border-default bg-default p-5 shadow-2xs sm:p-6">
+            <h2 class="text-base font-extrabold text-highlighted">Company or Organization</h2>
 
             <div class="flex flex-col gap-4 sm:flex-row sm:items-center">
               <div class="flex items-center gap-3">
@@ -473,12 +478,12 @@ watchEffect(() => {
                   />
                   <UButton
                     type="button"
-                    size="xs"
-                    color="primary"
+                    size="sm"
+                    color="secondary"
                     variant="outline"
                     icon="i-mdi-upload"
                     label="Change Logo"
-                    class="rounded-full"
+                    class="min-h-9 rounded-full px-4 font-bold"
                     @click="logoInputRef?.click()"
                   />
                   <p class="mt-1 text-[11px] text-muted">Square PNG or JPG recommended</p>
@@ -486,39 +491,40 @@ watchEffect(() => {
               </div>
 
               <UFormField label="Company / Business Name *" name="company_name" class="flex-1">
-                <UInput v-model="form.company_name" class="w-full" />
+                <UInput v-model="form.company_name" size="lg" class="w-full" />
               </UFormField>
             </div>
           </div>
-
-          <div class="space-y-4 rounded-2xl border border-default bg-default p-5">
-            <h2 class="text-base font-bold text-highlighted">Role Details</h2>
+          <div class="space-y-4 rounded-3xl border border-default bg-default p-5 shadow-2xs sm:p-6">
+            <h2 class="text-base font-extrabold text-highlighted">Role Details</h2>
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <button
                 v-for="track in JOB_TRACKS"
                 :key="track.value"
                 type="button"
-                class="flex items-start gap-3 rounded-xl border p-3.5 text-left transition"
+                class="flex cursor-pointer items-start gap-3 rounded-2xl border p-4 text-left transition"
                 :class="
                   form.job_track === track.value
-                    ? 'border-primary bg-primary/10 ring-1 ring-primary/30'
-                    : 'border-default bg-elevated/30 hover:border-primary/40'
+                    ? 'border-secondary bg-secondary/10 ring-1 ring-secondary/30'
+                    : 'border-default bg-elevated/30 hover:border-secondary/40'
                 "
                 @click="form.job_track = track.value"
               >
-                <UIcon :name="track.icon" class="mt-0.5 size-5 shrink-0 text-primary" />
+                <UIcon :name="track.icon" class="mt-0.5 size-5 shrink-0 text-secondary" />
                 <div>
-                  <div class="text-sm font-bold text-highlighted">{{ track.label }}</div>
+                  <div class="text-sm font-extrabold text-highlighted">{{ track.label }}</div>
                   <p class="mt-0.5 text-xs text-muted">{{ track.description }}</p>
                 </div>
               </button>
             </div>
 
             <div
-              class="flex items-center justify-between rounded-xl border border-default bg-muted/20 px-3.5 py-3.5"
+              class="flex items-center justify-between rounded-2xl border border-default bg-elevated/35 px-4 py-3.5"
             >
               <div>
-                <div class="text-xs font-bold text-highlighted">Require PDF / DOCX Resume (CV)</div>
+                <div class="text-xs font-extrabold text-highlighted">
+                  Require PDF / DOCX Resume (CV)
+                </div>
                 <p class="text-[11px] text-muted">
                   {{
                     form.require_cv
@@ -527,11 +533,11 @@ watchEffect(() => {
                   }}
                 </p>
               </div>
-              <USwitch v-model="form.require_cv" color="primary" />
+              <USwitch v-model="form.require_cv" color="secondary" />
             </div>
 
             <UFormField label="Job Title *" name="title">
-              <UInput v-model="form.title" class="w-full" />
+              <UInput v-model="form.title" size="lg" class="w-full" />
             </UFormField>
 
             <UFormField
@@ -541,6 +547,7 @@ watchEffect(() => {
             >
               <UInput
                 v-model.number="form.openings_count"
+                size="lg"
                 type="number"
                 min="1"
                 max="500"
@@ -553,6 +560,7 @@ watchEffect(() => {
               <UFormField label="Department / Category *" name="category">
                 <USelect
                   v-model="form.category"
+                  size="lg"
                   :items="activeCategoryOptions"
                   value-key="value"
                   class="w-full"
@@ -562,6 +570,7 @@ watchEffect(() => {
               <UFormField label="Employment Type *" name="job_type">
                 <USelect
                   v-model="form.job_type"
+                  size="lg"
                   :items="[...JOB_TYPES]"
                   value-key="value"
                   class="w-full"
@@ -571,6 +580,7 @@ watchEffect(() => {
               <UFormField label="Work Mode *" name="work_mode">
                 <USelect
                   v-model="form.work_mode"
+                  size="lg"
                   :items="[...WORK_MODES]"
                   value-key="value"
                   class="w-full"
@@ -579,7 +589,7 @@ watchEffect(() => {
             </div>
 
             <UFormField label="Role Description *" name="description">
-              <UTextarea v-model="form.description" :rows="11" class="w-full" />
+              <UTextarea v-model="form.description" :rows="10" class="w-full" />
             </UFormField>
 
             <UFormField
@@ -593,25 +603,28 @@ watchEffect(() => {
         </div>
         <!-- Right Column (4 cols): Status, Location, Salary & Contact -->
         <div class="space-y-5 lg:col-span-4">
-          <div class="space-y-3 rounded-2xl border border-default bg-default p-5">
-            <h2 class="text-base font-bold text-highlighted">Listing Status</h2>
+          <div class="space-y-3 rounded-3xl border border-default bg-default p-5 shadow-2xs">
+            <h2 class="text-base font-extrabold text-highlighted">Listing Status</h2>
             <UFormField label="Visibility" name="status">
               <USelect
                 v-model="form.status"
+                size="lg"
                 :items="statusOptions"
                 value-key="value"
                 class="w-full"
               />
             </UFormField>
           </div>
+
           <!-- Featured Promotion Card -->
-          <div class="space-y-3 rounded-2xl border border-default bg-default p-5">
+          <div class="space-y-3 rounded-3xl border border-default bg-default p-5 shadow-2xs">
             <div class="flex items-center justify-between gap-2">
-              <h2 class="text-base font-bold text-highlighted">Featured Promotion</h2>
+              <h2 class="text-base font-extrabold text-highlighted">Featured Promotion</h2>
               <UBadge
                 :color="isCurrentlyFeatured ? 'warning' : 'neutral'"
                 variant="subtle"
                 size="xs"
+                class="rounded-full font-bold"
               >
                 {{ isCurrentlyFeatured ? 'Active Boost' : 'Standard' }}
               </UBadge>
@@ -620,7 +633,7 @@ watchEffect(() => {
             <p v-if="isCurrentlyFeatured" class="text-xs text-muted">
               Pinned at the top of search until
               <strong class="text-highlighted">
-                {{ new Date(job.featured_until!).toLocaleDateString() }} </strong
+                {{ new Date(job.featured_until!).toLocaleDateString('en-GB') }} </strong
               >.
             </p>
             <template v-else>
@@ -630,11 +643,12 @@ watchEffect(() => {
               <UButton
                 type="button"
                 block
+                size="lg"
                 color="warning"
                 variant="soft"
                 icon="i-mdi-rocket-launch-outline"
                 :label="`Boost to Featured (${formatPrice(boostPricing.featuredBoostFee)})`"
-                class="rounded-full font-bold"
+                class="min-h-11 rounded-full font-extrabold"
                 :loading="boosting"
                 :disabled="form.status !== 'open'"
                 @click="handleBoostThisJob"
@@ -645,12 +659,13 @@ watchEffect(() => {
             </template>
           </div>
 
-          <div class="space-y-4 rounded-2xl border border-default bg-default p-5">
-            <h2 class="text-base font-bold text-highlighted">Location</h2>
+          <div class="space-y-4 rounded-3xl border border-default bg-default p-5 shadow-2xs">
+            <h2 class="text-base font-extrabold text-highlighted">Location</h2>
 
-            <UFormField label="State *" name="state">
+            <UFormField label="Island / State *" name="state">
               <USelect
                 v-model="form.state"
+                size="lg"
                 :items="stateItems"
                 icon="i-mdi-map-marker-outline"
                 :loading="statesStatus === 'pending'"
@@ -659,29 +674,41 @@ watchEffect(() => {
             </UFormField>
 
             <UFormField label="City / Area *" name="city">
-              <UInput v-model="form.city" class="w-full" />
+              <UInput v-model="form.city" size="lg" class="w-full" />
             </UFormField>
           </div>
-
-          <div class="space-y-4 rounded-2xl border border-default bg-default p-5">
+          <div class="space-y-4 rounded-3xl border border-default bg-default p-5 shadow-2xs">
             <div class="flex items-center justify-between">
-              <h2 class="text-base font-bold text-highlighted">Compensation (NGN)</h2>
+              <h2 class="text-base font-extrabold text-highlighted">Compensation</h2>
               <USwitch v-model="form.hide_salary" label="Hide" size="sm" />
             </div>
 
             <template v-if="!form.hide_salary">
               <div class="grid grid-cols-2 gap-2">
-                <UFormField label="Min Salary (₦)" name="salary_min">
-                  <UInput v-model.number="form.salary_min" type="number" min="0" class="w-full" />
+                <UFormField label="Min Salary" name="salary_min">
+                  <UInput
+                    v-model.number="form.salary_min"
+                    size="lg"
+                    type="number"
+                    min="0"
+                    class="w-full"
+                  />
                 </UFormField>
-                <UFormField label="Max Salary (₦)" name="salary_max">
-                  <UInput v-model.number="form.salary_max" type="number" min="0" class="w-full" />
+                <UFormField label="Max Salary" name="salary_max">
+                  <UInput
+                    v-model.number="form.salary_max"
+                    size="lg"
+                    type="number"
+                    min="0"
+                    class="w-full"
+                  />
                 </UFormField>
               </div>
 
               <UFormField label="Pay Period" name="salary_period">
                 <USelect
                   v-model="form.salary_period"
+                  size="lg"
                   :items="salaryPeriods"
                   value-key="value"
                   class="w-full"
@@ -693,17 +720,43 @@ watchEffect(() => {
             </p>
           </div>
 
-          <div class="space-y-4 rounded-2xl border border-default bg-default p-5">
-            <h2 class="text-base font-bold text-highlighted">Direct Apply Channels</h2>
+          <div class="space-y-4 rounded-3xl border border-default bg-default p-5 shadow-2xs">
+            <h2 class="text-base font-extrabold text-highlighted">Direct Apply Channels</h2>
 
             <UFormField label="WhatsApp Number" name="application_whatsapp">
-              <UInput v-model="form.application_whatsapp" type="tel" class="w-full" />
+              <UInput v-model="form.application_whatsapp" size="lg" type="tel" class="w-full" />
             </UFormField>
 
             <UFormField label="Application Email" name="application_email">
-              <UInput v-model="form.application_email" type="email" class="w-full" />
+              <UInput v-model="form.application_email" size="lg" type="email" class="w-full" />
             </UFormField>
           </div>
+        </div>
+      </div>
+
+      <!-- Fixed Mobile Bottom Save Bar (< 1024px) -->
+      <div
+        class="fixed inset-x-0 bottom-16 z-30 border-t border-default bg-default/95 px-4 py-3 shadow-lg backdrop-blur-md lg:hidden"
+      >
+        <div class="mx-auto flex max-w-2xl items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="text-[11px] font-semibold text-muted">Status</div>
+            <div class="truncate text-sm font-extrabold text-highlighted capitalize">
+              {{ form.status }}
+            </div>
+          </div>
+
+          <UButton
+            type="submit"
+            size="lg"
+            color="secondary"
+            variant="solid"
+            icon="i-mdi-content-save-outline"
+            label="Save Changes"
+            class="min-h-12 rounded-full px-7 font-extrabold shadow-xs"
+            :loading="saving"
+            :disabled="saving"
+          />
         </div>
       </div>
     </UForm>

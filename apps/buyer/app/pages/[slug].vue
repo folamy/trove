@@ -99,6 +99,7 @@ const selectedColor = ref(queryColor.value)
 const selectedSize = ref(querySize.value)
 const activeVariant = ref<ItemVariant | null>(null)
 const activeImageIdx = ref(0)
+const activeDetailTab = ref<'overview' | 'specs' | 'reviews'>('overview')
 const buyButtonsRef = ref<HTMLElement | null>(null)
 const showBuyButtons = ref(true)
 const localQty = ref(1)
@@ -194,27 +195,35 @@ watch([queryColor, querySize], ([newColor, newSize]) => {
   }
 })
 
-let observer: IntersectionObserver | null = null
-onMounted(() => {
-  if (buyButtonsRef.value && 'IntersectionObserver' in globalThis.window) {
-    observer = new IntersectionObserver(
-      entries => {
-        showBuyButtons.value = entries[0]?.isIntersecting ?? true
-      },
-      { threshold: 0.1 }
-    )
-    observer.observe(buyButtonsRef.value)
+function updateFloatingBuyBar() {
+  if (!buyButtonsRef.value || !import.meta.client) {
+    return
   }
+  const rect = buyButtonsRef.value.getBoundingClientRect()
+  const headerBottom = 96
+  const dockTop = globalThis.window.innerHeight - (globalThis.window.innerWidth < 768 ? 68 : 0)
+  showBuyButtons.value = rect.bottom > headerBottom && rect.top < dockTop
+}
+
+onMounted(() => {
+  nextTick(() => {
+    updateFloatingBuyBar()
+    setTimeout(updateFloatingBuyBar, 350)
+  })
+  globalThis.window.addEventListener('scroll', updateFloatingBuyBar, { passive: true })
+  globalThis.window.addEventListener('resize', updateFloatingBuyBar, { passive: true })
 })
+
 onBeforeUnmount(() => {
-  observer?.disconnect()
+  globalThis.window.removeEventListener('scroll', updateFloatingBuyBar)
+  globalThis.window.removeEventListener('resize', updateFloatingBuyBar)
 })
 
 const breadcrumbs = computed(() => {
   const crumbs: { label: string; to: string | { path: string; query: Record<string, string> } }[] =
     [
-      { label: 'Home', to: '/' },
-      { label: 'Shop', to: '/shop' }
+      { label: 'Retail', to: '/retail' },
+      { label: 'Catalog', to: '/shop' }
     ]
   if (item.value?.categories?.name) {
     crumbs.push({
@@ -280,6 +289,7 @@ async function handleOrderNow() {
   }
   await navigateTo('/cart')
 }
+
 const config = useRuntimeConfig()
 const buyerBaseUrl = computed(() => String(config.public.buyerUrl || '').replace(/\/$/, ''))
 
@@ -298,9 +308,11 @@ const shareTitle = computed(() => {
   const priceTag = usePriceFormatter(Number(item.value.price ?? 0))
   return `${item.value.name} (${priceTag}) | Trove`
 })
+
 if (slug.value === 'sw.js') {
   throw createError({ statusCode: 404 })
 }
+
 useSeoMeta({
   title: () => shareTitle.value,
   ogTitle: () => shareTitle.value,
@@ -318,92 +330,225 @@ useSeoMeta({
 })
 </script>
 <template>
-  <div class="mx-auto max-w-7xl px-4 py-4 pb-24 sm:px-6 lg:pb-10">
-    <UBreadcrumb :items="breadcrumbs" class="mb-4" />
+  <div class="mx-auto max-w-7xl space-y-6 px-4 py-4 pb-32 sm:px-6 lg:pb-12">
+    <!-- Top Navigation & Breadcrumb Strip -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <UBreadcrumb :items="breadcrumbs" />
 
-    <!-- HERO CARD: Gallery + Buy Box -->
-    <div class="rounded-2xl border border-default bg-default p-4 sm:p-6">
-      <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-        <!-- Left: Image Gallery & Share (6 cols) -->
-        <!-- Left: Image Gallery & Share (6 cols) -->
-        <div class="space-y-3 lg:col-span-6">
-          <div
-            class="relative mx-auto flex aspect-square max-h-115 w-full items-center justify-center overflow-hidden rounded-2xl border border-default bg-white"
-          >
-            <img
-              :src="currentImage"
-              :alt="`${item?.name} ${activeImageIdx + 1}`"
-              class="size-full object-contain transition duration-300"
-            />
+      <UButton
+        to="/shop"
+        size="md"
+        color="neutral"
+        variant="ghost"
+        icon="i-mdi-arrow-left"
+        label="Back to Catalog"
+        class="min-h-10 rounded-full px-4 font-bold"
+      />
+    </div>
 
-            <template v-if="images.length > 1">
-              <UButton
-                round
-                size="sm"
-                color="neutral"
-                variant="solid"
-                icon="i-mdi-chevron-left"
-                aria-label="Previous image"
-                class="absolute top-1/2 left-3 -translate-y-1/2 bg-white/90 text-slate-800 shadow-sm hover:bg-white"
-                @click="prevImage"
-              />
-              <UButton
-                round
-                size="sm"
-                color="neutral"
-                variant="solid"
-                icon="i-mdi-chevron-right"
-                aria-label="Next image"
-                class="absolute top-1/2 right-3 -translate-y-1/2 bg-white/90 text-slate-800 shadow-sm hover:bg-white"
-                @click="nextImage"
-              />
-            </template>
-          </div>
-
-          <!-- Thumbnail Strip -->
+    <!-- Main Asymmetric 7 / 5 Product Stage -->
+    <div class="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
+      <!-- LEFT COLUMN (7 cols): Vertical-Rail Gallery + Segmented Story Tabs -->
+      <div class="space-y-8 lg:col-span-7">
+        <!-- Editorial Gallery Showcase -->
+        <div class="flex flex-col-reverse gap-3 sm:flex-row sm:items-start">
+          <!-- Vertical Desktop / Horizontal Mobile Thumbnail Rail -->
           <div
             v-if="images.length > 1"
-            class="flex justify-center gap-2 overflow-x-auto py-1 lg:justify-start"
+            class="no-scrollbar flex gap-2.5 overflow-x-auto pb-1 sm:w-20 sm:shrink-0 sm:flex-col sm:overflow-visible sm:pb-0 [scrollbar-width:none]"
           >
             <button
               v-for="(img, index) in images"
               :key="`${img}-${index}`"
               type="button"
-              class="size-18 shrink-0 overflow-hidden rounded-xl border-2 bg-white transition hover:scale-95"
+              class="size-16 shrink-0 cursor-pointer overflow-hidden rounded-2xl border-2 bg-white transition sm:size-20"
               :class="
                 activeImageIdx === index
-                  ? 'border-primary ring-2 ring-primary/25'
-                  : 'border-default opacity-75 hover:opacity-100'
+                  ? 'border-primary shadow-sm ring-2 ring-primary/20'
+                  : 'border-default opacity-65 hover:opacity-100'
               "
               @click="activeImageIdx = index"
             >
               <img
                 :src="img"
                 :alt="`${item?.name} thumbnail ${index + 1}`"
-                class="size-full object-contain"
+                class="size-full object-contain p-1"
               />
             </button>
           </div>
-          <ViewsShareBar
-            v-if="item"
-            :title="item.name"
-            :path="`/${item.slug}`"
-            :share-text="`Check out ${item.name} (${usePriceFormatter(discountedSelectedPrice)}) on Trove:`"
-          />
+
+          <!-- Primary Framed Stage -->
+          <div
+            class="relative flex aspect-square max-h-130 flex-1 items-center justify-center overflow-hidden rounded-3xl border border-default bg-white shadow-xs"
+          >
+            <img
+              :src="currentImage"
+              :alt="`${item?.name} ${activeImageIdx + 1}`"
+              class="size-full object-contain p-4 transition duration-300"
+            />
+
+            <UBadge
+              v-if="item"
+              :color="itemCondition.color"
+              variant="solid"
+              size="sm"
+              :icon="itemCondition.icon"
+              :label="itemCondition.label"
+              class="absolute top-3.5 left-3.5 rounded-full px-3.5 font-extrabold shadow-xs"
+            />
+
+            <template v-if="images.length > 1">
+              <UButton
+                round
+                size="md"
+                color="neutral"
+                variant="solid"
+                icon="i-mdi-chevron-left"
+                aria-label="Previous image"
+                class="absolute top-1/2 left-3 min-h-10 min-w-10 -translate-y-1/2 justify-center bg-white/95 text-slate-800 shadow-md hover:bg-white"
+                @click="prevImage"
+              />
+              <UButton
+                round
+                size="md"
+                color="neutral"
+                variant="solid"
+                icon="i-mdi-chevron-right"
+                aria-label="Next image"
+                class="absolute top-1/2 right-3 min-h-10 min-w-10 -translate-y-1/2 justify-center bg-white/95 text-slate-800 shadow-md hover:bg-white"
+                @click="nextImage"
+              />
+            </template>
+          </div>
         </div>
-        <!-- Right: Buy Box (6 cols) -->
-        <div class="space-y-4 lg:col-span-6">
-          <div class="space-y-1.5">
+        <!-- Segmented Product Story Section -->
+        <section class="overflow-hidden rounded-3xl border border-default bg-default shadow-2xs">
+          <!-- Pill Tab Switcher -->
+          <div
+            class="no-scrollbar flex items-center gap-2 overflow-x-auto border-b border-default bg-elevated/40 p-3 [scrollbar-width:none]"
+          >
+            <UButton
+              size="md"
+              :color="activeDetailTab === 'overview' ? 'primary' : 'neutral'"
+              :variant="activeDetailTab === 'overview' ? 'solid' : 'ghost'"
+              icon="i-mdi-text-box-outline"
+              label="Description"
+              class="min-h-10 shrink-0 rounded-full px-5 font-bold"
+              @click="activeDetailTab = 'overview'"
+            />
+
+            <UButton
+              v-if="parsedSpecifications.length > 0"
+              size="md"
+              :color="activeDetailTab === 'specs' ? 'primary' : 'neutral'"
+              :variant="activeDetailTab === 'specs' ? 'solid' : 'ghost'"
+              icon="i-mdi-tune-variant"
+              :label="`Specifications (${parsedSpecifications.length})`"
+              class="min-h-10 shrink-0 rounded-full px-5 font-bold"
+              @click="activeDetailTab = 'specs'"
+            />
+
+            <UButton
+              size="md"
+              :color="activeDetailTab === 'reviews' ? 'primary' : 'neutral'"
+              :variant="activeDetailTab === 'reviews' ? 'solid' : 'ghost'"
+              icon="i-mdi-star-outline"
+              :label="`Reviews (${item?.review_count ?? 0})`"
+              class="min-h-10 shrink-0 rounded-full px-5 font-bold"
+              @click="activeDetailTab = 'reviews'"
+            />
+          </div>
+
+          <div class="p-5 sm:p-7">
+            <!-- Tab 1: Full Description -->
+            <div v-if="activeDetailTab === 'overview'" class="space-y-4">
+              <div
+                v-if="item?.description"
+                class="prose prose-sm max-w-none leading-relaxed text-default dark:prose-invert"
+                v-html="sanitizeRichTextHtml(item.description)"
+              />
+              <div
+                v-else-if="item?.overview"
+                class="prose prose-sm max-w-none leading-relaxed text-default dark:prose-invert"
+                v-html="sanitizeRichTextHtml(item.overview)"
+              />
+              <p v-else class="text-sm text-muted">
+                No detailed product description provided by the seller.
+              </p>
+
+              <!-- Delivery & Escrow Policy Strip -->
+              <div
+                class="mt-6 grid grid-cols-1 gap-3 rounded-2xl border border-default bg-elevated/40 p-4 text-xs sm:grid-cols-2"
+              >
+                <div class="flex items-start gap-2.5">
+                  <UIcon
+                    name="i-mdi-shield-lock-outline"
+                    class="mt-0.5 size-5 shrink-0 text-primary"
+                  />
+                  <div>
+                    <div class="font-extrabold text-highlighted">6-Digit PIN Delivery Escrow</div>
+                    <p class="mt-0.5 text-muted">
+                      Your payment stays protected until you confirm receipt with your private PIN.
+                    </p>
+                  </div>
+                </div>
+                <div class="flex items-start gap-2.5">
+                  <UIcon
+                    name="i-mdi-keyboard-return"
+                    class="mt-0.5 size-5 shrink-0 text-secondary"
+                  />
+                  <div>
+                    <div class="font-extrabold text-highlighted">7-Day Buyer Protection</div>
+                    <p class="mt-0.5 text-muted">
+                      Eligible for return or dispute resolution if the item differs from its
+                      listing.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tab 2: Technical Specifications -->
+            <div
+              v-else-if="activeDetailTab === 'specs'"
+              class="overflow-hidden rounded-2xl border border-default"
+            >
+              <table class="w-full divide-y divide-default text-left text-sm">
+                <tbody class="divide-y divide-default">
+                  <tr v-for="(spec, s) in parsedSpecifications" :key="`${spec.name}-${s}`">
+                    <th class="w-2/5 bg-muted/40 px-4 py-3 font-bold text-highlighted">
+                      {{ spec.name }}
+                    </th>
+                    <td class="px-4 py-3 text-muted">
+                      {{ spec.value }}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Tab 3: Customer Reviews -->
+            <div v-else-if="activeDetailTab === 'reviews' && item?.item_id">
+              <ViewsItemReviewsSection :item-id="item.item_id" />
+            </div>
+          </div>
+        </section>
+      </div>
+      <!-- RIGHT COLUMN (5 cols): Sticky Conversion & Merchant Capsule -->
+      <div class="space-y-4 lg:sticky lg:top-22 lg:col-span-5">
+        <div class="space-y-5 rounded-3xl border border-default bg-default p-5 shadow-md sm:p-7">
+          <!-- Category, Title & Wishlist Heart -->
+          <div class="space-y-2">
             <div class="flex items-start justify-between gap-3">
-              <div>
+              <div class="space-y-1">
                 <p
                   v-if="item?.categories?.name"
-                  class="text-xs font-extrabold tracking-wider text-primary uppercase"
+                  class="text-xs font-extrabold tracking-widest text-primary uppercase"
                 >
                   {{ item.categories.name }}
                 </p>
 
-                <h1 class="mt-0.5 text-2xl font-bold leading-snug text-highlighted sm:text-3xl">
+                <h1 class="text-2xl font-extrabold tracking-tight text-highlighted sm:text-3xl">
                   {{ item?.name }}
                 </h1>
               </div>
@@ -411,32 +556,28 @@ useSeoMeta({
               <UButton
                 v-if="item"
                 round
-                size="md"
+                size="lg"
                 :color="inWishlist ? 'error' : 'neutral'"
                 variant="soft"
                 :icon="inWishlist ? 'i-mdi-heart' : 'i-mdi-heart-outline'"
                 aria-label="Toggle wishlist"
-                class="shrink-0"
+                class="min-h-11 min-w-11 shrink-0 justify-center"
                 @click="toggleWishlist(item.item_id)"
               />
             </div>
 
-            <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm">
-              <UBadge
-                v-if="item"
-                :color="itemCondition.color"
-                variant="subtle"
-                size="sm"
-                :icon="itemCondition.icon"
-                :label="itemCondition.label"
-              />
-
-              <div v-if="makerName">
-                <span class="text-muted">Brand: </span>
-                <span class="font-medium text-highlighted">{{ makerName }}</span>
+            <!-- Brand & Star Rating Row -->
+            <div class="flex flex-wrap items-center gap-3 text-xs sm:text-sm">
+              <div v-if="makerName" class="text-muted">
+                Brand: <strong class="text-highlighted">{{ makerName }}</strong>
               </div>
 
-              <div v-if="(item?.review_count ?? 0) > 0" class="inline-flex items-center gap-1">
+              <button
+                v-if="(item?.review_count ?? 0) > 0"
+                type="button"
+                class="inline-flex cursor-pointer items-center gap-1 hover:underline"
+                @click="activeDetailTab = 'reviews'"
+              >
                 <UIcon
                   v-for="star in 5"
                   :key="star"
@@ -446,38 +587,47 @@ useSeoMeta({
                     star <= Math.round(Number(item?.rating ?? 0)) ? 'text-amber-500' : 'text-dimmed'
                   "
                 />
-                <span class="ml-1 font-bold text-highlighted">
+                <span class="ml-1 font-extrabold text-highlighted">
                   {{ Number(item?.rating ?? 0).toFixed(1) }}
                 </span>
-                <span class="text-xs text-muted">({{ item?.review_count }} reviews)</span>
-              </div>
-              <UBadge v-else color="primary" variant="subtle" size="xs" label="New Arrival" />
+                <span class="text-muted">({{ item?.review_count }})</span>
+              </button>
+              <UBadge
+                v-else
+                color="primary"
+                variant="subtle"
+                size="xs"
+                label="New Arrival"
+                class="rounded-full font-bold"
+              />
             </div>
           </div>
 
-          <USeparator />
-
-          <!-- Price & Discount -->
-          <div class="flex flex-wrap items-baseline gap-2.5">
-            <span class="text-3xl font-extrabold text-primary">
-              {{ usePriceFormatter(discountedSelectedPrice) }}
-            </span>
-            <del v-if="hasDiscount" class="text-base text-muted">
-              {{ usePriceFormatter(baseSelectedPrice) }}
-            </del>
-            <UBadge v-if="hasDiscount" color="error" variant="solid" class="font-bold">
-              Save {{ Math.round(Number(item?.discount_percent)) }}%
-            </UBadge>
+          <!-- Highlighted Price Box -->
+          <div class="rounded-2xl border border-default bg-elevated/40 p-4">
+            <div class="flex flex-wrap items-baseline gap-2.5">
+              <span class="text-3xl font-extrabold text-primary sm:text-4xl">
+                {{ usePriceFormatter(discountedSelectedPrice) }}
+              </span>
+              <del v-if="hasDiscount" class="text-base font-medium text-muted">
+                {{ usePriceFormatter(baseSelectedPrice) }}
+              </del>
+              <UBadge
+                v-if="hasDiscount"
+                color="error"
+                variant="solid"
+                size="sm"
+                class="rounded-full font-extrabold"
+              >
+                -{{ Math.round(Number(item?.discount_percent)) }}% OFF
+              </UBadge>
+            </div>
+            <div class="mt-1 text-xs font-semibold text-muted">
+              {{
+                activeStock > 0 ? `${activeStock} unit(s) ready to ship` : 'Currently out of stock'
+              }}
+            </div>
           </div>
-
-          <!-- Color & Size Variant Selector -->
-          <ViewsVariantSelector
-            v-if="parsedVariants.length > 0"
-            v-model:color="selectedColor"
-            v-model:size="selectedSize"
-            :variants="parsedVariants"
-            @change="(v: ItemVariant | null) => (activeVariant = v)"
-          />
 
           <!-- Pre-owned / Refurbished Seller Condition Note -->
           <UAlert
@@ -492,6 +642,15 @@ useSeoMeta({
             "
           />
 
+          <!-- Color & Size Variant Selector -->
+          <ViewsVariantSelector
+            v-if="parsedVariants.length > 0"
+            v-model:color="selectedColor"
+            v-model:size="selectedSize"
+            :variants="parsedVariants"
+            @change="(v: ItemVariant | null) => (activeVariant = v)"
+          />
+
           <!-- Short Overview -->
           <div
             v-if="item?.overview"
@@ -499,32 +658,30 @@ useSeoMeta({
             v-html="sanitizeRichTextHtml(item.overview)"
           />
 
-          <USeparator />
-
-          <!-- Quantity Stepper & Action Buttons -->
-          <div class="space-y-3">
-            <div class="flex items-center gap-4">
-              <span class="text-sm font-bold text-highlighted">Quantity</span>
+          <!-- Quantity & Primary CTAs -->
+          <div class="space-y-3 border-t border-default pt-4">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-extrabold text-highlighted">Quantity</span>
               <div
-                class="inline-flex items-center rounded-full border border-default bg-elevated/50"
+                class="inline-flex items-center rounded-full border border-default bg-elevated/50 p-0.5"
               >
                 <UButton
                   icon="i-mdi-minus"
                   color="neutral"
                   variant="ghost"
-                  size="sm"
-                  class="rounded-l-full"
+                  size="md"
+                  class="min-h-10 min-w-10 justify-center rounded-full"
                   @click="handleStepperMinus"
                 />
-                <span class="min-w-10 text-center text-sm font-bold text-highlighted">
+                <span class="min-w-10 text-center text-sm font-extrabold text-highlighted">
                   {{ displayedQty }}
                 </span>
                 <UButton
                   icon="i-mdi-plus"
                   color="neutral"
                   variant="ghost"
-                  size="sm"
-                  class="rounded-r-full"
+                  size="md"
+                  class="min-h-10 min-w-10 justify-center rounded-full"
                   @click="handleStepperPlus"
                 />
               </div>
@@ -533,159 +690,95 @@ useSeoMeta({
             <div ref="buyButtonsRef" class="grid grid-cols-1 gap-2.5 pt-1 sm:grid-cols-2">
               <UButton
                 block
-                size="lg"
+                size="xl"
                 color="primary"
                 variant="solid"
                 :icon="isCurrentVariantInCart ? 'i-mdi-cart-check' : 'i-mdi-cart-plus'"
-                :label="isCurrentVariantInCart ? 'View in Cart' : 'Add to Cart'"
+                :label="isCurrentVariantInCart ? 'View in Bag' : 'Add to Bag'"
                 :disabled="!canAddToCart"
-                class="rounded-full font-bold"
+                class="min-h-12 rounded-full font-extrabold shadow-sm"
                 @click="handleAddToCart"
               />
 
               <UButton
                 block
-                size="lg"
+                size="xl"
                 color="accent"
                 variant="outline"
                 icon="i-mdi-lightning-bolt"
-                :label="canAddToCart ? 'Order Now' : 'Out of Stock'"
+                :label="canAddToCart ? 'Buy Now' : 'Out of Stock'"
                 :disabled="!canAddToCart"
-                class="rounded-full font-bold"
+                class="min-h-12 rounded-full font-extrabold"
                 @click="handleOrderNow"
               />
             </div>
           </div>
 
-          <!-- Trust Badges -->
-          <div class="grid grid-cols-3 gap-2 pt-1 text-xs text-muted">
-            <div class="flex items-center gap-1.5">
-              <UIcon name="i-mdi-shield-check-outline" class="size-4 shrink-0 text-success" />
-              <span>Verified Seller</span>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <UIcon name="i-mdi-truck-fast-outline" class="size-4 shrink-0 text-primary" />
-              <span>Fast Delivery</span>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <UIcon name="i-mdi-keyboard-return" class="size-4 shrink-0 text-secondary" />
-              <span>7-Day Return</span>
-            </div>
+          <!-- Share Bar -->
+          <div class="border-t border-default pt-3">
+            <ViewsShareBar
+              v-if="item"
+              :title="item.name"
+              :path="`/${item.slug}`"
+              :share-text="`Check out ${item.name} (${usePriceFormatter(discountedSelectedPrice)}) on Trove:`"
+            />
           </div>
         </div>
-      </div>
-    </div>
-    <!-- BELOW THE FOLD: Description & Specs (8 cols) + Seller Card (4 cols) -->
-    <div class="mt-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
-      <!-- Left: Description & Technical Specifications -->
-      <div class="space-y-4 lg:col-span-8">
-        <div
-          v-if="item?.description"
-          class="rounded-2xl border border-default bg-default p-4 sm:p-6"
-        >
-          <h2 class="mb-3 text-base font-bold text-highlighted">About This Product</h2>
-          <div
-            class="prose prose-sm max-w-none leading-relaxed text-default dark:prose-invert"
-            v-html="sanitizeRichTextHtml(item.overview)"
-          />
-        </div>
 
-        <div
-          v-if="parsedSpecifications.length > 0"
-          class="rounded-2xl border border-default bg-default p-4 sm:p-6"
-        >
-          <h2 class="mb-3 text-base font-bold text-highlighted">Technical Specifications</h2>
-          <div class="overflow-hidden rounded-xl border border-default">
-            <table class="w-full divide-y divide-default text-left text-sm">
-              <tbody class="divide-y divide-default">
-                <tr v-for="(spec, s) in parsedSpecifications" :key="`${spec.name}-${s}`">
-                  <th class="w-2/5 bg-muted/40 px-4 py-2.5 font-semibold text-highlighted">
-                    {{ spec.name }}
-                  </th>
-                  <td class="px-4 py-2.5 text-muted">
-                    {{ spec.value }}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      <!-- Right: Seller Storefront Card & Delivery Policy -->
-      <div class="space-y-4 lg:col-span-4">
+        <!-- Compact Seller Storefront Card -->
         <div
           v-if="item?.sellers"
-          class="space-y-3 rounded-2xl border border-default bg-default p-4 sm:p-5"
+          class="space-y-3 rounded-3xl border border-default bg-default p-5 shadow-2xs"
         >
-          <p class="text-[11px] font-extrabold tracking-wider text-muted uppercase">Sold By</p>
+          <div class="flex items-center justify-between gap-3">
+            <NuxtLink
+              :to="`/stores/${item.sellers.slug}`"
+              class="flex min-w-0 flex-1 items-center gap-3 hover:opacity-90"
+            >
+              <img
+                :src="item.sellers.logo_url || '/icons/logo-light1.png'"
+                :alt="item.sellers.business_name"
+                class="size-12 shrink-0 rounded-2xl border border-default object-cover"
+              />
 
-          <NuxtLink
-            :to="`/stores/${item.sellers.slug}`"
-            class="flex items-center gap-3 text-inherit hover:opacity-90"
-          >
-            <img
-              :src="item.sellers.logo_url || '/icons/logo-light1.png'"
-              :alt="item.sellers.business_name"
-              class="size-13 shrink-0 rounded-full border border-default object-cover"
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1">
+                  <span class="truncate text-sm font-extrabold text-highlighted">
+                    {{ item.sellers.business_name }}
+                  </span>
+                  <UIcon
+                    v-if="item.sellers.is_verified"
+                    name="i-mdi-check-decagram"
+                    class="size-4 shrink-0 text-primary"
+                  />
+                </div>
+                <div class="truncate text-xs text-muted">
+                  {{ item.sellers.state || 'Verified Merchant' }}
+                  <template v-if="item.sellers.last_sign_in">
+                    • Active {{ formatLastActive(item.sellers.last_sign_in) }}
+                  </template>
+                </div>
+              </div>
+            </NuxtLink>
+
+            <UButton
+              size="md"
+              color="primary"
+              variant="soft"
+              label="Store"
+              trailing-icon="i-mdi-arrow-right"
+              :to="`/stores/${item.sellers.slug}`"
+              class="min-h-10 shrink-0 rounded-full px-4 font-bold"
             />
-
-            <div class="min-w-0 flex-1">
-              <div class="flex items-center gap-1">
-                <span class="truncate text-base font-bold text-highlighted">
-                  {{ item.sellers.business_name }}
-                </span>
-                <UIcon
-                  v-if="item.sellers.is_verified"
-                  name="i-mdi-check-decagram"
-                  class="size-4 shrink-0 text-primary"
-                />
-              </div>
-
-              <div
-                v-if="item.sellers.state"
-                class="mt-0.5 flex items-center gap-1 text-xs text-muted"
-              >
-                <UIcon name="i-mdi-map-marker" class="size-3.5 text-secondary" />
-                <span>{{ item.sellers.state }}</span>
-              </div>
-            </div>
-          </NuxtLink>
-
-          <USeparator />
-
-          <div class="space-y-1.5 text-sm">
-            <div v-if="item.sellers.last_sign_in" class="flex justify-between">
-              <span class="text-muted">Last Active</span>
-              <span class="font-medium text-highlighted">
-                {{ formatLastActive(item.sellers.last_sign_in) }}
-              </span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-muted">Response Rate</span>
-              <span class="font-medium text-highlighted">100%</span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-muted">Avg. Shipping Time</span>
-              <span class="font-medium text-highlighted">1–2 days</span>
-            </div>
           </div>
 
           <UButton
             block
-            color="primary"
-            variant="outline"
-            label="Visit Storefront"
-            trailing-icon="i-mdi-storefront-outline"
-            :to="`/stores/${item.sellers.slug}`"
-            class="mt-1 rounded-full"
-          />
-          <UButton
-            block
+            size="md"
             color="neutral"
-            variant="soft"
+            variant="outline"
             icon="i-mdi-headset"
-            label="Ask Trove Concierge"
+            label="Ask Trove Concierge About This Item"
             :to="{
               path: '/users/messages',
               query: {
@@ -695,26 +788,13 @@ useSeoMeta({
                 q: `Hi Trove Concierge, I'd like to confirm availability/details for '${item.name}' from ${item.sellers.business_name}.`
               }
             }"
-            class="rounded-full"
+            class="min-h-10 rounded-full font-bold"
           />
-        </div>
-
-        <!-- Delivery & Returns Card -->
-        <div class="space-y-1.5 rounded-2xl border border-default bg-default p-4 sm:p-5">
-          <h3 class="text-sm font-bold text-highlighted">Delivery & Returns</h3>
-          <p class="text-xs text-muted">
-            • Estimated delivery within 24–72 hours after seller confirmation.
-          </p>
-          <p class="text-xs text-muted">
-            • 7-day return policy if the item differs from its description.
-          </p>
         </div>
       </div>
     </div>
-
-    <!-- Customer Reviews, Sponsored Picks & Recently Viewed -->
-    <div class="mt-4 space-y-4">
-      <ViewsItemReviewsSection v-if="item?.item_id" :item-id="item?.item_id as string" />
+    <!-- Sponsored Picks & Recently Viewed -->
+    <div class="space-y-6 pt-2">
       <ViewsSponsoredStrip
         v-if="item?.item_id"
         title="Sponsored Picks You May Like"
@@ -723,34 +803,64 @@ useSeoMeta({
       <ViewsViewedItem :current-item-id="item?.item_id" />
     </div>
 
-    <!-- Sticky Mobile Bottom Buy Bar -->
+    <!-- Sticky Mobile Bottom Buy Bar (Only visible when inline buy buttons are off-screen) -->
     <div
       v-if="!showBuyButtons"
-      class="fixed inset-x-0 bottom-0 z-30 border-t border-default bg-default/95 p-2.5 backdrop-blur-md lg:hidden"
+      class="fixed inset-x-0 bottom-17 z-30 border-t border-default bg-default/95 px-3 py-2.5 shadow-lg backdrop-blur-md md:bottom-0 lg:hidden"
     >
-      <div class="grid grid-cols-2 gap-2">
-        <UButton
-          block
-          size="md"
-          color="primary"
-          variant="solid"
-          :icon="isCurrentVariantInCart ? 'i-mdi-cart-check' : 'i-mdi-cart-plus'"
-          :label="isCurrentVariantInCart ? 'View in Cart' : 'Add to Cart'"
-          :disabled="!canAddToCart"
-          class="rounded-full font-bold"
-          @click="handleAddToCart"
-        />
-        <UButton
-          block
-          size="md"
-          color="accent"
-          variant="outline"
-          icon="i-mdi-lightning-bolt"
-          :label="canAddToCart ? 'Order Now' : 'Out of Stock'"
-          :disabled="!canAddToCart"
-          class="rounded-full font-bold"
-          @click="handleOrderNow"
-        />
+      <div class="mx-auto flex max-w-2xl items-center gap-2">
+        <!-- Quantity Stepper -->
+        <div
+          class="inline-flex h-12 shrink-0 items-center rounded-full border border-default bg-elevated/60 p-0.5"
+        >
+          <UButton
+            icon="i-mdi-minus"
+            color="neutral"
+            variant="ghost"
+            size="sm"
+            aria-label="Decrease quantity"
+            class="min-h-10 min-w-10 justify-center rounded-full"
+            @click="handleStepperMinus"
+          />
+          <span class="min-w-7 text-center text-sm font-extrabold text-highlighted">
+            {{ displayedQty }}
+          </span>
+          <UButton
+            icon="i-mdi-plus"
+            color="neutral"
+            variant="ghost"
+            size="sm"
+            aria-label="Increase quantity"
+            class="min-h-10 min-w-10 justify-center rounded-full"
+            @click="handleStepperPlus"
+          />
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="grid min-w-0 flex-1 grid-cols-2 gap-2">
+          <UButton
+            block
+            size="md"
+            color="primary"
+            variant="solid"
+            :icon="isCurrentVariantInCart ? 'i-mdi-cart-check' : 'i-mdi-cart-plus'"
+            :label="isCurrentVariantInCart ? 'In Bag' : 'Add to Bag'"
+            :disabled="!canAddToCart"
+            class="min-h-12 rounded-full px-3 font-extrabold"
+            @click="handleAddToCart"
+          />
+          <UButton
+            block
+            size="md"
+            color="accent"
+            variant="outline"
+            icon="i-mdi-lightning-bolt"
+            :label="canAddToCart ? 'Buy Now' : 'Sold Out'"
+            :disabled="!canAddToCart"
+            class="min-h-12 rounded-full px-3 font-extrabold"
+            @click="handleOrderNow"
+          />
+        </div>
       </div>
     </div>
   </div>

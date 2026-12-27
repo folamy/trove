@@ -82,7 +82,7 @@ async function handleCancelBooking(bookingId: string) {
 }
 
 function formatDateTime(iso: string): string {
-  return new Intl.DateTimeFormat('en-NG', {
+  return new Intl.DateTimeFormat('en-GB', {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
@@ -200,6 +200,16 @@ const extensionExtraCost = computed(() => {
 
 const statusFilter = ref('all')
 const searchQuery = ref('')
+
+const tripMetrics = computed(() => {
+  const all = bookings.value
+  return {
+    total: all.length,
+    pending: all.filter(b => b.status === 'pending').length,
+    readyToPay: all.filter(b => b.status === 'confirmed' && b.payment_status === 'unpaid').length,
+    active: all.filter(b => b.status === 'active').length
+  }
+})
 
 const statusOptions = computed(() => {
   const all = bookings.value
@@ -394,143 +404,259 @@ onBeforeUnmount(() => {
 })
 </script>
 <template>
-  <div class="mx-auto max-w-5xl space-y-4 p-4 sm:p-6">
+  <div class="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
+    <!-- 4 Interactive Trip Stage KPI Cards -->
+    <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-4">
+      <button
+        type="button"
+        class="rounded-3xl border border-default bg-default p-4 text-left shadow-2xs transition hover:border-accent/60"
+        @click="statusFilter = 'all'"
+      >
+        <div class="flex items-center justify-between text-xs font-semibold text-muted">
+          <span>All Trips</span>
+          <UIcon name="i-mdi-car-key" class="size-4 text-accent" />
+        </div>
+        <div class="mt-1 text-xl font-extrabold text-highlighted sm:text-2xl">
+          {{ tripMetrics.total }}
+        </div>
+      </button>
+
+      <button
+        type="button"
+        class="rounded-3xl border border-default bg-default p-4 text-left shadow-2xs transition hover:border-warning/60"
+        @click="statusFilter = statusFilter === 'pending' ? 'all' : 'pending'"
+      >
+        <div class="flex items-center justify-between text-xs font-semibold text-muted">
+          <span>Pending Host</span>
+          <UIcon name="i-mdi-clock-outline" class="size-4 text-warning" />
+        </div>
+        <div class="mt-1 text-xl font-extrabold text-warning sm:text-2xl">
+          {{ tripMetrics.pending }}
+        </div>
+      </button>
+
+      <button
+        type="button"
+        class="rounded-3xl border border-default bg-default p-4 text-left shadow-2xs transition hover:border-success/60"
+        @click="statusFilter = statusFilter === 'confirmed' ? 'all' : 'confirmed'"
+      >
+        <div class="flex items-center justify-between text-xs font-semibold text-muted">
+          <span>Confirmed</span>
+          <UIcon name="i-mdi-credit-card-check-outline" class="size-4 text-success" />
+        </div>
+        <div class="mt-1 text-xl font-extrabold text-success sm:text-2xl">
+          {{ tripMetrics.readyToPay }}
+        </div>
+      </button>
+
+      <button
+        type="button"
+        class="rounded-3xl border border-default bg-default p-4 text-left shadow-2xs transition hover:border-primary/60"
+        @click="statusFilter = statusFilter === 'active' ? 'all' : 'active'"
+      >
+        <div class="flex items-center justify-between text-xs font-semibold text-muted">
+          <span>In Use</span>
+          <UIcon name="i-mdi-key-variant" class="size-4 text-primary" />
+        </div>
+        <div class="mt-1 text-xl font-extrabold text-primary sm:text-2xl">
+          {{ tripMetrics.active }}
+        </div>
+      </button>
+    </div>
+
     <!-- Status & Search Filter Bar -->
-    <div class="rounded-2xl border border-default bg-default p-3.5">
-      <div class="flex flex-col justify-between gap-3 lg:flex-row lg:items-start">
-        <div class="flex-1 space-y-2.5">
+    <div class="space-y-3 rounded-3xl border border-default bg-default p-4 shadow-2xs">
+      <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div class="flex-1">
           <UInput
             v-model="searchQuery"
+            size="lg"
             icon="i-mdi-magnify"
             placeholder="Search by booking code or item title..."
             class="w-full"
-          />
-
-          <div class="flex flex-wrap gap-1.5">
-            <UButton
-              v-for="opt in statusOptions"
-              :key="opt.value"
-              size="sm"
-              :color="statusFilter === opt.value ? 'accent' : 'neutral'"
-              :variant="statusFilter === opt.value ? 'solid' : 'outline'"
-              class="rounded-full px-3 font-medium"
-              @click="statusFilter = opt.value"
-            >
-              {{ opt.label }} ({{ opt.count }})
-            </UButton>
-          </div>
+          >
+            <template v-if="searchQuery" #trailing>
+              <UButton
+                round
+                size="sm"
+                color="neutral"
+                variant="ghost"
+                icon="i-mdi-close"
+                @click="searchQuery = ''"
+              />
+            </template>
+          </UInput>
         </div>
 
-        <div class="flex items-center justify-between gap-2 lg:justify-end">
+        <div class="flex items-center justify-between gap-2 sm:justify-end">
           <ClientOnly>
             <UButton
-              round
+              size="md"
               color="accent"
               variant="outline"
               icon="i-mdi-refresh"
               aria-label="Refresh bookings"
+              class="min-h-10 min-w-10 justify-center rounded-xl"
               :loading="status === 'pending'"
               @click="refresh()"
             />
           </ClientOnly>
 
           <UButton
+            size="md"
             color="accent"
-            variant="outline"
+            variant="solid"
+            icon="i-mdi-compass-outline"
             label="Browse Rentals"
             to="/rentals"
-            class="rounded-full px-4 font-semibold"
+            class="min-h-10 rounded-full px-5 font-extrabold"
           />
         </div>
+      </div>
+
+      <!-- Horizontal Swipeable Stage Filter Pills -->
+      <div
+        class="no-scrollbar flex items-center gap-2 overflow-x-auto border-t border-default pt-3 [scrollbar-width:none]"
+      >
+        <UButton
+          v-for="opt in statusOptions"
+          :key="opt.value"
+          size="md"
+          :color="statusFilter === opt.value ? 'accent' : 'neutral'"
+          :variant="statusFilter === opt.value ? 'solid' : 'outline'"
+          class="min-h-10 shrink-0 rounded-full px-4 font-bold"
+          @click="statusFilter = opt.value"
+        >
+          {{ opt.label }} ({{ opt.count }})
+        </UButton>
       </div>
     </div>
 
     <!-- Filtered Empty State -->
     <div
       v-if="status !== 'pending' && bookings.length > 0 && filteredBookings.length === 0"
-      class="flex flex-col items-center justify-center gap-2 rounded-2xl border border-default bg-default px-4 py-14 text-center"
+      class="flex flex-col items-center justify-center gap-2.5 rounded-3xl border border-default bg-default px-4 py-14 text-center shadow-2xs"
     >
-      <UIcon name="i-mdi-filter-off-outline" class="size-10 text-dimmed" />
-      <h3 class="text-base font-bold text-highlighted">No matching bookings found</h3>
-      <UButton color="accent" variant="ghost" label="Reset filters" @click="resetFilters" />
+      <UIcon name="i-mdi-filter-off-outline" class="size-11 text-muted" />
+      <h3 class="text-base font-extrabold text-highlighted">No matching bookings found</h3>
+      <UButton
+        size="md"
+        color="accent"
+        variant="soft"
+        label="Reset filters"
+        class="min-h-10 rounded-full px-5 font-bold"
+        @click="resetFilters"
+      />
     </div>
 
     <!-- Empty State -->
     <div
       v-if="status !== 'pending' && bookings.length === 0"
-      class="flex flex-col items-center justify-center gap-2 rounded-2xl border border-default bg-default px-4 py-16 text-center"
+      class="flex flex-col items-center justify-center gap-2.5 rounded-3xl border border-default bg-default px-4 py-16 text-center shadow-2xs"
     >
-      <UIcon name="i-mdi-calendar-blank-outline" class="size-12 text-dimmed" />
-      <h3 class="text-base font-bold text-highlighted">No rental bookings yet</h3>
+      <span class="grid size-14 place-items-center rounded-2xl bg-accent/10 text-accent">
+        <UIcon name="i-mdi-calendar-blank-outline" class="size-8" />
+      </span>
+      <h3 class="text-base font-extrabold text-highlighted">No rental bookings yet</h3>
+      <p class="max-w-xs text-xs text-muted">
+        Explore verified vehicles, stays, and equipment to book your first trip.
+      </p>
       <UButton
+        size="lg"
         color="accent"
         variant="solid"
         label="Explore Rentals"
         to="/rentals"
-        class="mt-1 rounded-full px-5 font-semibold"
+        class="mt-2 min-h-11 rounded-full px-6 font-extrabold"
       />
     </div>
-
     <!-- Bookings List -->
-    <div class="space-y-3">
+    <div class="space-y-3.5">
       <article
         v-for="booking in filteredBookings"
         :key="booking.id"
-        class="space-y-3 rounded-2xl border border-default bg-default p-4"
+        class="space-y-3.5 rounded-3xl border border-default bg-default p-4 shadow-2xs transition hover:border-accent/40 sm:p-5"
       >
-        <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-          <div class="min-w-0 space-y-1">
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="text-base font-bold text-highlighted">
-                {{ (booking.rental_listings as { title?: string } | null)?.title || 'Rental Item' }}
-              </span>
-              <UBadge color="primary" variant="outline" size="sm">{{
-                booking.booking_code
-              }}</UBadge>
-              <UBadge color="secondary" variant="solid" size="sm" class="uppercase">
-                {{ booking.status }}
-              </UBadge>
-              <UBadge
-                :color="booking.payment_status === 'paid' ? 'success' : 'warning'"
-                variant="solid"
-                size="sm"
-                class="uppercase"
-              >
-                {{ booking.payment_status }}
-              </UBadge>
+        <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div class="flex min-w-0 items-start gap-3.5">
+            <img
+              :src="
+                (booking.rental_listings as { images?: string[] | null } | null)?.images?.[0] ||
+                '/store/bg-1.jpg'
+              "
+              :alt="(booking.rental_listings as { title?: string } | null)?.title || 'Rental Item'"
+              class="size-16 shrink-0 rounded-2xl border border-default object-cover sm:size-18"
+            />
+
+            <div class="min-w-0 space-y-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <NuxtLink
+                  v-if="(booking.rental_listings as { slug?: string } | null)?.slug"
+                  :to="`/rentals/${(booking.rental_listings as { slug: string }).slug}`"
+                  class="truncate text-base font-extrabold text-highlighted hover:text-accent"
+                >
+                  {{
+                    (booking.rental_listings as { title?: string } | null)?.title || 'Rental Item'
+                  }}
+                </NuxtLink>
+                <span v-else class="truncate text-base font-extrabold text-highlighted">
+                  {{
+                    (booking.rental_listings as { title?: string } | null)?.title || 'Rental Item'
+                  }}
+                </span>
+
+                <UBadge color="primary" variant="outline" size="xs" class="font-mono font-bold">
+                  {{ booking.booking_code }}
+                </UBadge>
+                <UBadge color="secondary" variant="solid" size="xs" class="font-bold uppercase">
+                  {{ booking.status }}
+                </UBadge>
+                <UBadge
+                  :color="booking.payment_status === 'paid' ? 'success' : 'warning'"
+                  variant="solid"
+                  size="xs"
+                  class="font-bold uppercase"
+                >
+                  {{ booking.payment_status }}
+                </UBadge>
+              </div>
+
+              <p class="text-xs text-muted">
+                Pickup:
+                <strong class="text-highlighted">{{ formatDateTime(booking.start_at) }}</strong>
+                → Drop-off:
+                <strong class="text-highlighted">{{ formatDateTime(booking.end_at) }}</strong>
+              </p>
+
+              <p class="text-sm font-extrabold text-primary">
+                Total: {{ usePriceFormatter(Number(booking.total_amount)) }}
+                <span
+                  v-if="Number(booking.deposit_amount) > 0"
+                  class="text-xs font-normal text-muted"
+                >
+                  (Includes {{ usePriceFormatter(Number(booking.deposit_amount)) }} refundable
+                  deposit)
+                </span>
+              </p>
             </div>
-
-            <p class="text-xs text-muted">
-              Pickup:
-              <strong class="text-highlighted">{{ formatDateTime(booking.start_at) }}</strong>
-              → Drop-off:
-              <strong class="text-highlighted">{{ formatDateTime(booking.end_at) }}</strong>
-            </p>
-
-            <p class="text-sm font-bold text-primary">
-              Total: {{ usePriceFormatter(Number(booking.total_amount)) }}
-              <span
-                v-if="Number(booking.deposit_amount) > 0"
-                class="text-xs font-normal text-muted"
-              >
-                (Includes {{ usePriceFormatter(Number(booking.deposit_amount)) }} refundable
-                deposit)
-              </span>
-            </p>
           </div>
 
           <div class="flex flex-wrap items-center justify-end gap-2">
-            <span v-if="booking.status === 'pending'" class="text-xs text-muted">
+            <span
+              v-if="booking.status === 'pending'"
+              class="rounded-full bg-warning/10 px-3 py-1.5 text-xs font-bold text-warning"
+            >
               Awaiting host confirmation
             </span>
 
             <UButton
               v-else-if="booking.status === 'confirmed' && booking.payment_status === 'unpaid'"
+              size="md"
               color="success"
               variant="solid"
               icon="i-mdi-credit-card-check-outline"
               label="Pay Now"
-              class="rounded-full font-semibold"
+              class="min-h-11 rounded-full px-5 font-extrabold"
               :loading="payingId === booking.id"
               @click="handlePayBooking(booking)"
             />
@@ -540,11 +666,12 @@ onBeforeUnmount(() => {
                 booking.extension_status === 'approved' &&
                 booking.extension_payment_status === 'unpaid'
               "
+              size="md"
               color="success"
               variant="solid"
               icon="i-mdi-clock-check-outline"
               :label="`Pay Extension (${usePriceFormatter(Number(booking.extension_extra_amount ?? 0))})`"
-              class="rounded-full font-semibold"
+              class="min-h-11 rounded-full px-5 font-extrabold"
               :loading="payingId === booking.id"
               @click="handlePayBooking(booking, true)"
             />
@@ -554,11 +681,11 @@ onBeforeUnmount(() => {
                 (booking.status === 'pending' || booking.status === 'confirmed') &&
                 booking.payment_status === 'unpaid'
               "
-              size="sm"
+              size="md"
               color="error"
               variant="outline"
               label="Cancel Request"
-              class="rounded-full"
+              class="min-h-10 rounded-full px-4 font-bold"
               :loading="cancellingId === booking.id"
               @click="handleCancelBooking(booking.id)"
             />
@@ -567,24 +694,30 @@ onBeforeUnmount(() => {
               v-if="booking.status === 'active'"
               color="primary"
               variant="solid"
+              size="md"
               icon="i-mdi-key-variant"
               label="In Use (Active)"
+              class="rounded-full font-bold"
             />
 
             <UBadge
               v-else-if="booking.status === 'returned'"
               color="secondary"
               variant="solid"
+              size="md"
               icon="i-mdi-check-all"
               label="Returned"
+              class="rounded-full font-bold"
             />
 
             <UBadge
               v-else-if="booking.status === 'confirmed' && booking.payment_status === 'paid'"
               color="success"
               variant="solid"
+              size="md"
               icon="i-mdi-check-circle"
               label="Paid & Ready"
+              class="rounded-full font-bold"
             />
 
             <UButton
@@ -593,12 +726,12 @@ onBeforeUnmount(() => {
                 booking.extension_status !== 'pending' &&
                 booking.extension_payment_status !== 'unpaid'
               "
-              size="sm"
+              size="md"
               color="primary"
               variant="outline"
               icon="i-mdi-clock-plus-outline"
               label="Extend Time"
-              class="rounded-full"
+              class="min-h-10 rounded-full px-4 font-bold"
               @click="openExtendDialog(booking)"
             />
 
@@ -606,41 +739,45 @@ onBeforeUnmount(() => {
               v-else-if="booking.extension_status === 'pending'"
               color="info"
               variant="subtle"
+              size="md"
               label="Extension Pending Host Approval"
+              class="rounded-full font-bold"
             />
           </div>
         </div>
         <!-- Active Countdown Timer -->
-        <div v-if="booking.status === 'active'" class="border-t border-default pt-2.5">
-          <div class="flex items-center gap-1.5 text-xs font-bold text-accent">
-            <UIcon name="i-mdi-timer-sand" class="size-4" />
-            <span>Rental in progress • {{ formatRemainingTime(booking.end_at) }}</span>
-          </div>
+        <div
+          v-if="booking.status === 'active'"
+          class="flex items-center gap-2 rounded-2xl border border-accent/25 bg-accent/8 px-3.5 py-2.5 text-xs font-extrabold text-accent"
+        >
+          <UIcon name="i-mdi-timer-sand" class="size-4.5 shrink-0" />
+          <span>Rental in progress • {{ formatRemainingTime(booking.end_at) }}</span>
         </div>
 
         <!-- Collapsible Extension History -->
         <UCollapsible
           v-if="getExtensionHistory(booking.extension_history).length > 0"
-          class="rounded-xl border border-default"
+          class="rounded-2xl border border-default"
         >
           <UButton
             block
+            size="md"
             color="primary"
             variant="ghost"
             icon="i-mdi-history"
             trailing-icon="i-mdi-chevron-down"
             :label="`Extension History (${getExtensionHistory(booking.extension_history).length})`"
-            class="justify-between text-xs font-bold"
+            class="min-h-10 justify-between text-xs font-extrabold"
           />
 
           <template #content>
-            <div class="space-y-2 border-t border-default p-3 text-xs">
+            <div class="space-y-2 border-t border-default p-3.5 text-xs">
               <div
                 v-for="(entry, idx) in getExtensionHistory(booking.extension_history)"
                 :key="idx"
-                class="space-y-0.5 rounded-lg border border-default bg-muted/30 p-2.5"
+                class="space-y-0.5 rounded-xl border border-default bg-muted/30 p-3"
               >
-                <div class="flex items-center justify-between font-bold">
+                <div class="flex items-center justify-between font-extrabold">
                   <span class="text-highlighted">Extension #{{ idx + 1 }}</span>
                   <span class="text-success">
                     +{{ usePriceFormatter(Number(entry.extra_amount)) }}
@@ -679,23 +816,33 @@ onBeforeUnmount(() => {
           </p>
 
           <UFormField label="New Drop-off Date & Time">
-            <UInput v-model="newEndDateTime" type="datetime-local" class="w-full" />
+            <UInput v-model="newEndDateTime" size="xl" type="datetime-local" class="w-full" />
           </UFormField>
 
           <div
-            class="flex items-center justify-between rounded-xl border border-default bg-muted/40 p-3 text-sm"
+            class="flex items-center justify-between rounded-2xl border border-default bg-muted/40 p-3.5 text-sm"
           >
             <span class="text-muted">Estimated Extension Fee</span>
-            <span class="font-bold text-primary">{{ usePriceFormatter(extensionExtraCost) }}</span>
+            <span class="font-extrabold text-primary">
+              {{ usePriceFormatter(extensionExtraCost) }}
+            </span>
           </div>
 
-          <div class="flex justify-end gap-2 pt-1">
-            <UButton color="neutral" variant="ghost" label="Cancel" @click="extendDialog = false" />
+          <div class="grid grid-cols-2 gap-2.5 pt-1 sm:flex sm:justify-end">
             <UButton
+              size="lg"
+              color="neutral"
+              variant="outline"
+              label="Cancel"
+              class="min-h-11 justify-center rounded-2xl px-5 font-bold"
+              @click="extendDialog = false"
+            />
+            <UButton
+              size="lg"
               color="primary"
               variant="solid"
               label="Request Extension"
-              class="rounded-full px-5 font-bold"
+              class="min-h-11 justify-center rounded-2xl px-6 font-extrabold"
               :disabled="extensionExtraCost <= 0"
               :loading="submittingExtension"
               @click="submitExtensionRequest"

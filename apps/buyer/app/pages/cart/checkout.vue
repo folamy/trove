@@ -16,7 +16,7 @@ const { profile, userEmail, userId } = storeToRefs(useUserStore())
 const { pay, closeModal } = useFlutterwave()
 
 const isProcessingPayment = ref(false)
-const longCartOpen = ref(false)
+const showOrderItems = ref(false)
 
 const dropoffLat = ref<number | null>(null)
 const dropoffLng = ref<number | null>(null)
@@ -136,8 +136,8 @@ const { data: sellerLocations } = await useAsyncData<SellerLocationMap>(
 )
 
 useSeoMeta({
-  title: () => `Checkout (${cartLength.value})`,
-  ogTitle: () => 'Checkout'
+  title: () => `Checkout (${cartLength.value}) | Trove`,
+  ogTitle: () => 'Secure Checkout | Trove'
 })
 
 watch(
@@ -191,7 +191,6 @@ const sellerPackages = computed<SellerPackageInput[]>(() => {
   return [...grouped.values()]
 })
 
-// Fetch real per-km quotes for same-state Express packages
 const { data: expressDistanceQuotes } = await useAsyncData<ExpressQuoteMap>(
   () =>
     `retail-express-quotes-${uniqueSellerIds.value.join(',')}-${deliveryDetails.state}-${deliveryDetails.city}-${dropoffLat.value ?? ''}-${dropoffLng.value ?? ''}`,
@@ -287,6 +286,7 @@ const totalExpressDistanceKm = computed(() => {
   }
   return Math.round(kms.reduce((sum, v) => sum + v, 0) * 10) / 10
 })
+
 const deliveryOpts = computed(() => [
   {
     value: 'standard' as DeliveryType,
@@ -295,7 +295,8 @@ const deliveryOpts = computed(() => [
       sellerPackages.value.length > 1
         ? `2–3 Business Days (${sellerPackages.value.length} store pickups)`
         : '2–3 Business Days',
-    charge: standardQuote.value.totalDeliveryFee
+    charge: standardQuote.value.totalDeliveryFee,
+    icon: 'i-mdi-truck-delivery-outline'
   },
   {
     value: 'express' as DeliveryType,
@@ -304,7 +305,8 @@ const deliveryOpts = computed(() => [
       totalExpressDistanceKm.value != null
         ? `Same-Day Road Dispatch (~${totalExpressDistanceKm.value} km)`
         : 'Same-Day / Priority Dispatch',
-    charge: expressQuote.value.totalDeliveryFee
+    charge: expressQuote.value.totalDeliveryFee,
+    icon: 'i-mdi-moped-outline'
   }
 ])
 
@@ -312,13 +314,15 @@ const paymentOpts = [
   {
     value: 'flutterwave',
     label: 'Online Payment',
-    caption: 'Instant payment via Flutterwave',
+    caption: 'Cards, Bank Transfer & Mobile Money via Flutterwave',
+    icon: 'i-mdi-credit-card-check-outline',
     disable: false
   },
   {
     value: 'ondelivery',
     label: 'Pay on Delivery',
-    caption: 'Make payment upon delivery',
+    caption: 'Available on eligible local orders soon',
+    icon: 'i-mdi-cash-fast',
     disable: true
   }
 ]
@@ -337,14 +341,13 @@ const totalAmountToPay = computed(() => Math.max(0, cartTotal.value + deliveryCh
 const stateItems = computed(() => (ngStates.value ?? []).map((s: { state: string }) => s.state))
 
 const breadcrumbs = [
-  { label: 'Home', to: '/' },
-  { label: 'Cart', to: '/cart' },
+  { label: 'Retail', to: '/retail' },
+  { label: 'Shopping Bag', to: '/cart' },
   { label: 'Checkout', to: '/cart/checkout' }
 ]
-
 async function handleCheckoutSubmit() {
   if (cartItems.value.length === 0) {
-    toast.add({ title: 'Your cart is empty', color: 'warning', icon: 'i-mdi-cart-outline' })
+    toast.add({ title: 'Your shopping bag is empty', color: 'warning', icon: 'i-mdi-cart-outline' })
     return
   }
 
@@ -500,238 +503,336 @@ async function handleCheckoutSubmit() {
   }
 }
 </script>
-
 <template>
-  <div class="mx-auto max-w-7xl p-4 sm:p-6">
-    <!-- Loading State -->
-    <div v-if="isLoading" class="flex min-h-[60dvh] items-center justify-center">
-      <UIcon name="i-mdi-loading" class="size-12 animate-spin text-accent" />
-    </div>
-
-    <!-- Active Checkout -->
-    <div v-else-if="cartLength" class="space-y-4">
-      <div class="hidden rounded-2xl border border-default bg-default px-4 py-3 sm:block">
+  <div class="mx-auto max-w-7xl space-y-6 px-4 py-5 pb-32 sm:px-6 lg:pb-12">
+    <!-- Top Header & Back to Bag Strip -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="space-y-1">
         <UBreadcrumb :items="breadcrumbs" />
+        <h1
+          class="font-display text-2xl font-extrabold tracking-tight text-highlighted sm:text-3xl"
+        >
+          Secure Checkout
+        </h1>
       </div>
 
-      <UForm
-        :schema="checkoutFormSchema"
-        :state="deliveryDetails"
-        class="grid grid-cols-1 items-start gap-4 lg:grid-cols-12"
-        @submit="handleCheckoutSubmit"
-      >
-        <!-- Left Column: Shipping + Methods (8 cols) -->
-        <div class="space-y-4 lg:col-span-8">
-          <div class="space-y-4 rounded-2xl border border-default bg-default p-4 sm:p-6">
-            <div class="flex items-center justify-between border-b border-default pb-3">
-              <h2 class="text-base font-bold text-highlighted">Shipping Address</h2>
-              <UButton
-                type="button"
-                size="sm"
-                color="secondary"
-                variant="solid"
-                icon="i-mdi-magnify-expand"
-                label="View Cart"
-                class="rounded-full"
-                @click="longCartOpen = true"
-              />
+      <UButton
+        to="/cart"
+        size="md"
+        color="neutral"
+        variant="outline"
+        icon="i-mdi-arrow-left"
+        label="Edit Bag"
+        class="min-h-10 rounded-full px-4 font-bold"
+      />
+    </div>
+
+    <!-- Loading Skeletons -->
+    <div v-if="isLoading" class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div class="space-y-4 lg:col-span-8">
+        <USkeleton class="h-84 rounded-3xl" />
+        <USkeleton class="h-52 rounded-3xl" />
+      </div>
+      <div class="lg:col-span-4">
+        <USkeleton class="h-96 rounded-3xl" />
+      </div>
+    </div>
+
+    <!-- Active Checkout Form -->
+    <UForm
+      v-else-if="cartLength"
+      :schema="checkoutFormSchema"
+      :state="deliveryDetails"
+      class="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8"
+      @submit="handleCheckoutSubmit"
+    >
+      <!-- LEFT COLUMN (8 cols): Shipping Address + Delivery & Payment Selectors -->
+      <div class="space-y-5 lg:col-span-8">
+        <!-- Step 1: Shipping Destination Card -->
+        <section
+          class="space-y-4 rounded-3xl border border-default bg-default p-5 shadow-2xs sm:p-7"
+        >
+          <div class="flex items-center gap-3 border-b border-default pb-4">
+            <span
+              class="grid size-8 shrink-0 place-items-center rounded-full bg-primary text-xs font-extrabold text-white"
+            >
+              1
+            </span>
+            <div>
+              <h2 class="text-base font-extrabold text-highlighted sm:text-lg">
+                Delivery Destination
+              </h2>
+              <p class="text-xs text-muted">Where should Trove Riders deliver your order?</p>
             </div>
+          </div>
 
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <UFormField label="Full Name *" name="fullName">
-                <UInput
-                  v-model="deliveryDetails.fullName"
-                  placeholder="Enter full name"
-                  class="w-full"
-                />
-              </UFormField>
-
-              <UFormField label="Phone Number *" name="phoneNumber">
-                <UInput
-                  v-model="deliveryDetails.phoneNumber"
-                  type="tel"
-                  placeholder="Enter phone number"
-                  class="w-full"
-                />
-              </UFormField>
-
-              <UFormField label="State *" name="state">
-                <USelectMenu
-                  v-model="deliveryDetails.state"
-                  :items="stateItems"
-                  placeholder="Select state"
-                  :loading="statesStatus === 'pending'"
-                  class="w-full"
-                />
-              </UFormField>
-
-              <UFormField label="City / LGA *" name="city">
-                <USelectMenu
-                  v-model="deliveryDetails.city"
-                  :items="ngLocations.combined"
-                  icon="i-mdi-map-marker-outline"
-                  :placeholder="
-                    deliveryDetails.state ? 'Search or select city / LGA' : 'Select state first'
-                  "
-                  :disabled="!deliveryDetails.state"
-                  :loading="locationsStatus === 'pending'"
-                  class="w-full"
-                />
-              </UFormField>
-            </div>
-
-            <UFormField label="Street Address / Landmark *" name="address">
+          <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+            <UFormField label="Recipient Full Name *" name="fullName">
               <UInput
-                v-model="deliveryDetails.address"
-                placeholder="House number, street name, or landmark"
+                v-model="deliveryDetails.fullName"
+                size="lg"
+                placeholder="Enter full name"
                 class="w-full"
               />
             </UFormField>
 
-            <!-- Exact Drop-Off GPS Pin for Trove Riders -->
-            <div class="flex items-center justify-between rounded-xl border border-default p-3.5">
+            <UFormField label="Phone Number *" name="phoneNumber">
+              <UInput
+                v-model="deliveryDetails.phoneNumber"
+                size="lg"
+                type="tel"
+                placeholder="+238..."
+                class="w-full"
+              />
+            </UFormField>
+
+            <UFormField label="Island / State *" name="state">
+              <USelectMenu
+                v-model="deliveryDetails.state"
+                size="lg"
+                :items="stateItems"
+                placeholder="Select island / state"
+                :loading="statesStatus === 'pending'"
+                class="w-full"
+              />
+            </UFormField>
+
+            <UFormField label="City / Area *" name="city">
+              <USelectMenu
+                v-model="deliveryDetails.city"
+                size="lg"
+                :items="ngLocations.combined"
+                icon="i-mdi-map-marker-outline"
+                :placeholder="
+                  deliveryDetails.state ? 'Search or select city / area' : 'Select state first'
+                "
+                :disabled="!deliveryDetails.state"
+                :loading="locationsStatus === 'pending'"
+                class="w-full"
+              />
+            </UFormField>
+          </div>
+
+          <UFormField label="Street Address / Landmark *" name="address">
+            <UInput
+              v-model="deliveryDetails.address"
+              size="lg"
+              placeholder="House number, street name, or landmark in Praia..."
+              class="w-full"
+            />
+          </UFormField>
+
+          <!-- Exact Drop-Off GPS Pin Module -->
+          <div
+            class="flex flex-col justify-between gap-3 rounded-2xl border border-default bg-elevated/40 p-4 sm:flex-row sm:items-center"
+          >
+            <div class="flex min-w-0 items-center gap-3">
+              <span
+                class="grid size-10 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary"
+              >
+                <UIcon name="i-mdi-crosshairs-gps" class="size-5" />
+              </span>
               <div class="min-w-0">
-                <div class="text-xs font-bold text-highlighted">Exact Drop-Off GPS Pin</div>
+                <div class="text-xs font-extrabold text-highlighted">Exact Drop-Off GPS Pin</div>
                 <div class="truncate text-[11px] text-muted">
                   {{
                     dropoffLat != null && dropoffLng != null
-                      ? `${dropoffLat}, ${dropoffLng}`
-                      : 'Optional — helps Trove Riders calculate exact distance & find your door'
+                      ? `Pinned: ${dropoffLat}, ${dropoffLng}`
+                      : 'Optional — helps Trove Riders calculate exact road distance & find your door'
                   }}
                 </div>
               </div>
-              <UButton
-                type="button"
-                size="xs"
-                color="primary"
-                variant="outline"
-                icon="i-mdi-crosshairs-gps"
-                :label="dropoffLat != null ? 'Update Pin' : 'Pin GPS'"
-                class="rounded-full"
-                :loading="isLocatingGps"
-                @click="captureDropoffGps"
-              />
             </div>
 
-            <UFormField label="Delivery Notes (Optional)" name="notes">
-              <UTextarea
-                v-model="deliveryDetails.notes"
-                :rows="2"
-                placeholder="Any special delivery instructions..."
-                class="w-full"
-              />
-            </UFormField>
+            <UButton
+              type="button"
+              size="md"
+              color="primary"
+              variant="soft"
+              icon="i-mdi-map-marker-radius-outline"
+              :label="dropoffLat != null ? 'Update GPS Pin' : 'Capture GPS Pin'"
+              class="min-h-10 shrink-0 rounded-full px-4 font-bold"
+              :loading="isLocatingGps"
+              @click="captureDropoffGps"
+            />
           </div>
-          <!-- Delivery & Payment Method Cards -->
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div class="space-y-3 rounded-2xl border border-default bg-default p-4 sm:p-5">
-              <h3 class="text-base font-bold text-highlighted">Delivery Method</h3>
 
-              <div class="space-y-2.5">
-                <button
-                  v-for="opt in deliveryOpts"
-                  :key="opt.value"
-                  type="button"
-                  class="flex w-full items-center justify-between gap-3 rounded-xl border p-3.5 text-left transition"
-                  :class="
-                    deliveryMethod === opt.value
-                      ? 'border-primary bg-primary/10'
-                      : 'border-default hover:border-primary/40'
-                  "
-                  @click="deliveryMethod = opt.value"
-                >
-                  <div class="flex items-center gap-3">
-                    <UIcon
-                      :name="
-                        deliveryMethod === opt.value
-                          ? 'i-mdi-radiobox-marked'
-                          : 'i-mdi-radiobox-blank'
-                      "
-                      class="size-5 shrink-0"
-                      :class="deliveryMethod === opt.value ? 'text-primary' : 'text-muted'"
-                    />
-                    <div>
-                      <div class="text-sm font-semibold text-highlighted">{{ opt.label }}</div>
-                      <div class="text-xs text-muted">
-                        {{ opt.caption }}
-                        <span v-if="deliveryDetails.state" class="font-medium text-primary">
-                          •
-                          {{
-                            (opt.value === 'express' ? expressQuote : standardQuote).perSeller
-                              .map(p => p.label)
-                              .join(', ')
-                          }}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                  <span class="text-xs font-bold text-success">
-                    {{ opt.charge === 0 ? 'Free' : formatPrice(opt.charge) }}
-                  </span>
-                </button>
-              </div>
+          <UFormField label="Delivery Instructions (Optional)" name="notes">
+            <UTextarea
+              v-model="deliveryDetails.notes"
+              :rows="2"
+              placeholder="Gate code, floor number, or call instructions..."
+              class="w-full"
+            />
+          </UFormField>
+        </section>
+        <!-- Step 2 & 3: Delivery Speed & Payment Method -->
+        <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+          <!-- Delivery Method -->
+          <section class="space-y-3.5 rounded-3xl border border-default bg-default p-5 shadow-2xs">
+            <div class="flex items-center gap-2.5">
+              <span
+                class="grid size-7 shrink-0 place-items-center rounded-full bg-primary text-xs font-extrabold text-white"
+              >
+                2
+              </span>
+              <h3 class="text-base font-extrabold text-highlighted">Delivery Speed</h3>
             </div>
 
-            <div class="space-y-3 rounded-2xl border border-default bg-default p-4 sm:p-5">
-              <h3 class="text-base font-bold text-highlighted">Payment Method</h3>
-
-              <div class="space-y-2.5">
-                <button
-                  v-for="opt in paymentOpts"
-                  :key="opt.value"
-                  type="button"
-                  :disabled="opt.disable"
-                  class="flex w-full items-center gap-3 rounded-xl border p-3.5 text-left transition"
-                  :class="
-                    paymentMethod === opt.value
-                      ? 'border-muted/30 bg-muted'
-                      : opt.disable
-                        ? 'border-muted/30 cursor-not-allowed!'
-                        : 'hover:border-muted/40'
-                  "
-                  @click="paymentMethod = opt.value"
-                >
+            <div class="space-y-2.5">
+              <button
+                v-for="opt in deliveryOpts"
+                :key="opt.value"
+                type="button"
+                class="flex min-h-16 w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border p-4 text-left transition"
+                :class="
+                  deliveryMethod === opt.value
+                    ? 'border-primary bg-primary/10 shadow-2xs'
+                    : 'border-default hover:border-primary/40'
+                "
+                @click="deliveryMethod = opt.value"
+              >
+                <div class="flex min-w-0 items-center gap-3">
                   <UIcon
                     :name="
-                      paymentMethod === opt.value ? 'i-mdi-radiobox-marked' : 'i-mdi-radiobox-blank'
+                      deliveryMethod === opt.value
+                        ? 'i-mdi-radiobox-marked'
+                        : 'i-mdi-radiobox-blank'
                     "
                     class="size-5 shrink-0"
-                    :class="paymentMethod === opt.value ? 'text-primary' : 'text-muted'"
+                    :class="deliveryMethod === opt.value ? 'text-primary' : 'text-muted'"
                   />
-                  <div>
-                    <div class="text-sm font-semibold text-highlighted">{{ opt.label }}</div>
-                    <div class="text-xs text-muted">{{ opt.caption }}</div>
+                  <div class="min-w-0">
+                    <div class="text-sm font-extrabold text-highlighted">{{ opt.label }}</div>
+                    <div class="text-xs text-muted">
+                      {{ opt.caption }}
+                      <span v-if="deliveryDetails.state" class="font-bold text-primary">
+                        •
+                        {{
+                          (opt.value === 'express' ? expressQuote : standardQuote).perSeller
+                            .map(p => p.label)
+                            .join(', ')
+                        }}
+                      </span>
+                    </div>
                   </div>
-                </button>
+                </div>
+
+                <span class="shrink-0 text-xs font-extrabold text-success">
+                  {{ opt.charge === 0 ? 'Free' : formatPrice(opt.charge) }}
+                </span>
+              </button>
+            </div>
+          </section>
+
+          <!-- Payment Method -->
+          <section class="space-y-3.5 rounded-3xl border border-default bg-default p-5 shadow-2xs">
+            <div class="flex items-center gap-2.5">
+              <span
+                class="grid size-7 shrink-0 place-items-center rounded-full bg-primary text-xs font-extrabold text-white"
+              >
+                3
+              </span>
+              <h3 class="text-base font-extrabold text-highlighted">Payment Method</h3>
+            </div>
+
+            <div class="space-y-2.5">
+              <button
+                v-for="opt in paymentOpts"
+                :key="opt.value"
+                type="button"
+                :disabled="opt.disable"
+                class="flex min-h-16 w-full items-center gap-3 rounded-2xl border p-4 text-left transition"
+                :class="
+                  paymentMethod === opt.value
+                    ? 'border-primary bg-primary/10 shadow-2xs'
+                    : opt.disable
+                      ? 'cursor-not-allowed border-default opacity-55'
+                      : 'cursor-pointer border-default hover:border-primary/40'
+                "
+                @click="!opt.disable && (paymentMethod = opt.value)"
+              >
+                <UIcon
+                  :name="
+                    paymentMethod === opt.value ? 'i-mdi-radiobox-marked' : 'i-mdi-radiobox-blank'
+                  "
+                  class="size-5 shrink-0"
+                  :class="paymentMethod === opt.value ? 'text-primary' : 'text-muted'"
+                />
+                <div class="min-w-0">
+                  <div class="text-sm font-extrabold text-highlighted">{{ opt.label }}</div>
+                  <div class="text-xs text-muted">{{ opt.caption }}</div>
+                </div>
+              </button>
+            </div>
+          </section>
+        </div>
+      </div>
+      <!-- RIGHT COLUMN (4 cols): Sticky Payment Summary & Inline Items Preview -->
+      <aside class="lg:sticky lg:top-22 lg:col-span-4">
+        <div class="space-y-5 rounded-3xl border border-default bg-default p-6 shadow-md sm:p-7">
+          <div class="flex items-center justify-between border-b border-default pb-4">
+            <h2 class="text-lg font-extrabold text-highlighted">Order Summary</h2>
+            <UButton
+              type="button"
+              size="xs"
+              color="primary"
+              variant="soft"
+              :icon="showOrderItems ? 'i-mdi-chevron-up' : 'i-mdi-chevron-down'"
+              :label="`${cartLength} ${cartLength === 1 ? 'item' : 'items'}`"
+              class="min-h-8 rounded-full px-3 font-extrabold"
+              @click="showOrderItems = !showOrderItems"
+            />
+          </div>
+
+          <!-- Inline Collapsible Cart Preview (No modal needed) -->
+          <div
+            v-if="showOrderItems"
+            class="max-h-56 space-y-2.5 overflow-y-auto rounded-2xl border border-default bg-elevated/35 p-3"
+          >
+            <div
+              v-for="cItem in cartItems"
+              :key="cItem.cart_key || cItem.item_id"
+              class="flex items-center gap-2.5 text-xs"
+            >
+              <img
+                :src="cItem.images?.[0] || '/store/bg-1.jpg'"
+                :alt="cItem.name"
+                class="size-10 shrink-0 rounded-xl border border-default bg-white object-contain p-0.5"
+              />
+              <div class="min-w-0 flex-1">
+                <div class="truncate font-bold text-highlighted">{{ cItem.name }}</div>
+                <div class="text-[11px] text-muted">
+                  {{ cItem.qty }} × {{ formatPrice(cItem.price) }}
+                </div>
               </div>
+              <span class="shrink-0 font-extrabold text-highlighted">
+                {{ formatPrice(cItem.price * cItem.qty) }}
+              </span>
             </div>
           </div>
-        </div>
 
-        <!-- Right Column: Payment Summary (4 cols) -->
-        <div
-          class="space-y-4 rounded-2xl border border-default bg-default p-4 sm:p-6 lg:sticky lg:top-20 lg:col-span-4"
-        >
-          <h2 class="border-b border-default pb-3 text-base font-bold text-highlighted">
-            Payment Details
-          </h2>
-
-          <div class="space-y-2.5 border-b border-default pb-4 text-sm">
+          <div class="space-y-3 text-sm">
             <div class="flex items-center justify-between">
-              <span class="text-muted">Items Total ({{ cartLength }})</span>
-              <span class="font-semibold text-highlighted">{{ formatPrice(cartTotal) }}</span>
+              <span class="text-muted">Items Subtotal ({{ cartLength }})</span>
+              <span class="font-bold text-highlighted">{{ formatPrice(cartTotal) }}</span>
             </div>
+
             <div class="flex items-center justify-between">
-              <span class="text-muted">Delivery Fee</span>
-              <span class="font-semibold text-highlighted">
+              <span class="text-muted">
+                {{ deliveryMethod === 'express' ? 'Express Delivery' : 'Standard Delivery' }}
+              </span>
+              <span class="font-bold text-highlighted">
                 {{ deliveryCharge === 0 ? 'Free' : formatPrice(deliveryCharge) }}
               </span>
             </div>
           </div>
 
-          <div class="flex items-center justify-between">
-            <span class="text-base font-bold text-highlighted">Total to Pay</span>
-            <span class="text-xl font-extrabold text-success">
+          <USeparator />
+
+          <div class="flex items-baseline justify-between">
+            <span class="text-base font-extrabold text-highlighted">Total to Pay</span>
+            <span class="text-2xl font-extrabold text-primary">
               {{ formatPrice(totalAmountToPay) }}
             </span>
           </div>
@@ -739,6 +840,36 @@ async function handleCheckoutSubmit() {
           <UButton
             type="submit"
             block
+            size="xl"
+            color="primary"
+            variant="solid"
+            icon="i-mdi-shield-lock"
+            :label="`Pay ${formatPrice(totalAmountToPay)}`"
+            :loading="isProcessingPayment"
+            :disabled="isProcessingPayment"
+            class="min-h-13 rounded-full font-extrabold shadow-sm"
+          />
+
+          <div class="flex items-center gap-2 rounded-2xl bg-elevated/40 p-3.5 text-xs text-muted">
+            <UIcon name="i-mdi-shield-check-outline" class="size-4 shrink-0 text-primary" />
+            <span>Protected by 6-digit PIN delivery escrow</span>
+          </div>
+        </div>
+      </aside>
+      <!-- Fixed Mobile Bottom Pay Dock (Positioned cleanly above the h-17 mobile nav dock) -->
+      <div
+        class="fixed inset-x-0 bottom-17 z-30 border-t border-default bg-default/95 px-4 py-3 shadow-lg backdrop-blur-md md:bottom-0 lg:hidden"
+      >
+        <div class="mx-auto flex max-w-2xl items-center justify-between gap-3">
+          <div>
+            <div class="text-[11px] font-semibold text-muted">Total to Pay</div>
+            <div class="text-lg font-extrabold text-primary">{{
+              formatPrice(totalAmountToPay)
+            }}</div>
+          </div>
+
+          <UButton
+            type="submit"
             size="lg"
             color="primary"
             variant="solid"
@@ -746,22 +877,13 @@ async function handleCheckoutSubmit() {
             :label="`Pay ${formatPrice(totalAmountToPay)}`"
             :loading="isProcessingPayment"
             :disabled="isProcessingPayment"
-            class="rounded-full font-bold"
+            class="min-h-12 rounded-full px-6 font-extrabold shadow-xs"
           />
         </div>
-      </UForm>
-
-      <LazyViewsViewedItem />
-    </div>
+      </div>
+    </UForm>
 
     <!-- Empty Cart Fallback -->
     <LazyCartsEmptyCart v-else-if="cartLength === 0" />
-
-    <!-- Expanded Cart Modal -->
-    <UModal v-model:open="longCartOpen" :title="`Cart (${cartLength})`">
-      <template #body>
-        <LazyCartsViewLongCart @close="longCartOpen = false" />
-      </template>
-    </UModal>
   </div>
 </template>

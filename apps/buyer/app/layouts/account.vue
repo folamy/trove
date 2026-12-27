@@ -18,7 +18,12 @@ const isLinkActive = (linkPath?: string) => {
   const current = route.path.replace(/\/$/, '') || '/'
   const target = linkPath.replace(/\/$/, '') || '/'
 
-  if (target === '/store' || target === '/' || target === '/account') {
+  if (
+    target === '/store' ||
+    target === '/' ||
+    target === '/account' ||
+    target === '/users/orders'
+  ) {
     return current === target
   }
   return current === target || current.startsWith(`${target}/`)

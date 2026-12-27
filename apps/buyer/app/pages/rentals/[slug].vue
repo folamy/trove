@@ -45,6 +45,11 @@ if (!rental.value) {
   })
 }
 
+const activeImageIndex = ref(0)
+const galleryImages = computed(() =>
+  rental.value?.images?.length ? rental.value.images : ['/store/bg-1.jpg']
+)
+
 const isLongTermLease = computed(
   () => rental.value?.rate_unit === 'year' || rental.value?.rate_unit === 'month'
 )
@@ -134,7 +139,6 @@ const effectiveDropoffTimestamp = computed<Date | null>(() => {
   }
   return dropoffTimestamp.value
 })
-
 function formatSlotWindow(iso: string): string {
   return new Intl.DateTimeFormat('en-GB', {
     day: '2-digit',
@@ -340,6 +344,31 @@ const rentalShareDesc = computed(
     `Rent ${rental.value?.title || 'verified vehicles, equipment & spaces'} on Trove Rentals.`
 )
 
+async function handleShareRental() {
+  if (!import.meta.client || !rental.value) {
+    return
+  }
+  const shareUrl = `${buyerBaseUrl.value || globalThis.window.location.origin}/rentals/${rental.value.slug}`
+  if (navigator.share) {
+    try {
+      await navigator.share({
+        title: rental.value.title,
+        text: rentalShareDesc.value,
+        url: shareUrl
+      })
+      return
+    } catch {
+      // Fallback to clipboard
+    }
+  }
+  await navigator.clipboard.writeText(shareUrl)
+  toast.add({
+    title: 'Rental link copied to clipboard',
+    color: 'success',
+    icon: 'i-mdi-content-copy'
+  })
+}
+
 useSeoMeta({
   title: () => rentalShareTitle.value,
   ogTitle: () => rentalShareTitle.value,
@@ -353,33 +382,124 @@ useSeoMeta({
   twitterImage: () => rentalShareImage.value
 })
 </script>
-
 <template>
-  <div v-if="rental" class="mx-auto max-w-6xl p-4 sm:p-6">
+  <div v-if="rental" class="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
+    <!-- Top Breadcrumb & Share Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <UButton
+        to="/rentals"
+        size="md"
+        color="neutral"
+        variant="outline"
+        icon="i-mdi-arrow-left"
+        label="Back to Rentals"
+        class="min-h-10 rounded-full px-4 font-bold"
+      />
+
+      <UButton
+        size="md"
+        color="neutral"
+        variant="ghost"
+        icon="i-mdi-share-variant-outline"
+        label="Share Listing"
+        class="min-h-10 rounded-full px-4 font-bold"
+        @click="handleShareRental"
+      />
+    </div>
+
     <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-      <!-- Left: Media, Description & Specifications -->
+      <!-- Left: Interactive Media Gallery, Host Card & Specifications (7 cols) -->
       <div class="space-y-4 lg:col-span-7">
-        <div class="aspect-16/10 overflow-hidden rounded-2xl border border-default bg-muted">
-          <img
-            :src="rental.images?.[0] || '/store/bg-1.jpg'"
-            :alt="rental.title"
-            class="size-full object-cover"
-          />
+        <div class="space-y-2.5">
+          <div
+            class="aspect-16/10 overflow-hidden rounded-3xl border border-default bg-muted shadow-xs"
+          >
+            <img
+              :src="galleryImages[activeImageIndex] || '/store/bg-1.jpg'"
+              :alt="rental.title"
+              class="size-full object-cover transition duration-300"
+            />
+          </div>
+
+          <div
+            v-if="galleryImages.length > 1"
+            class="no-scrollbar flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]"
+          >
+            <button
+              v-for="(img, idx) in galleryImages"
+              :key="idx"
+              type="button"
+              class="size-16 shrink-0 cursor-pointer overflow-hidden rounded-2xl border-2 transition sm:size-20"
+              :class="
+                activeImageIndex === idx
+                  ? 'border-accent shadow-xs'
+                  : 'border-transparent opacity-70 hover:opacity-100'
+              "
+              @click="activeImageIndex = idx"
+            >
+              <img :src="img" :alt="`${rental.title} ${idx + 1}`" class="size-full object-cover" />
+            </button>
+          </div>
         </div>
+        <div class="space-y-4 rounded-3xl border border-default bg-default p-5 shadow-2xs sm:p-6">
+          <div class="flex flex-wrap items-center gap-2">
+            <UBadge
+              color="accent"
+              variant="solid"
+              size="sm"
+              class="rounded-full px-3.5 font-extrabold uppercase"
+            >
+              {{ rental.category.replace('_', ' ') }}
+            </UBadge>
+            <UBadge
+              color="primary"
+              variant="subtle"
+              size="sm"
+              icon="i-mdi-shield-check-outline"
+              label="Escrow Protected"
+              class="rounded-full font-bold"
+            />
+          </div>
 
-        <div class="space-y-3 rounded-2xl border border-default bg-default p-4 sm:p-6">
-          <UBadge color="accent" variant="solid" class="font-bold uppercase">
-            {{ rental.category.replace('_', ' ') }}
-          </UBadge>
+          <h1 class="text-2xl font-extrabold tracking-tight text-highlighted sm:text-3xl">
+            {{ rental.title }}
+          </h1>
 
-          <h1 class="text-2xl font-bold text-highlighted">{{ rental.title }}</h1>
-
-          <p class="flex items-center gap-1.5 text-xs text-muted">
-            <UIcon name="i-mdi-map-marker" class="size-4 text-accent" />
+          <p class="flex items-center gap-1.5 text-xs font-semibold text-muted sm:text-sm">
+            <UIcon name="i-mdi-map-marker" class="size-4.5 shrink-0 text-accent" />
             <span>
               {{ [rental.pickup_address, rental.city, rental.state].filter(Boolean).join(', ') }}
             </span>
           </p>
+
+          <!-- Verified Host Card -->
+          <NuxtLink
+            v-if="rental.sellers?.slug"
+            :to="`/stores/${rental.sellers.slug}`"
+            class="flex items-center justify-between gap-3 rounded-2xl border border-default bg-elevated/40 p-3.5 transition hover:border-accent/50"
+          >
+            <div class="flex min-w-0 items-center gap-3">
+              <img
+                :src="rental.sellers.logo_url || '/icons/logo-light1.png'"
+                :alt="rental.sellers.business_name"
+                class="size-11 shrink-0 rounded-xl border border-default bg-default object-cover"
+              />
+              <div class="min-w-0">
+                <div class="flex items-center gap-1">
+                  <span class="truncate text-sm font-extrabold text-highlighted">
+                    {{ rental.sellers.business_name }}
+                  </span>
+                  <UIcon
+                    v-if="rental.sellers.is_verified"
+                    name="i-mdi-check-decagram"
+                    class="size-4 shrink-0 text-primary"
+                  />
+                </div>
+                <div class="text-xs text-muted">Hosted on Trove • View storefront</div>
+              </div>
+            </div>
+            <UIcon name="i-mdi-chevron-right" class="size-5 shrink-0 text-muted" />
+          </NuxtLink>
 
           <USeparator />
 
@@ -387,24 +507,25 @@ useSeoMeta({
             {{ rental.description }}
           </p>
 
-          <div v-if="parsedSpecifications.length > 0" class="pt-2">
-            <h2 class="mb-2 text-sm font-bold text-highlighted">Specifications</h2>
-            <div class="overflow-hidden rounded-xl border border-default">
+          <div v-if="parsedSpecifications.length > 0" class="pt-1">
+            <h2 class="mb-2.5 text-sm font-extrabold text-highlighted">Specifications</h2>
+            <div class="overflow-hidden rounded-2xl border border-default">
               <table class="w-full divide-y divide-default text-left text-xs">
                 <tbody class="divide-y divide-default">
                   <tr v-for="(spec, idx) in parsedSpecifications" :key="idx">
-                    <th class="w-2/5 bg-muted/40 px-3 py-2 font-semibold text-highlighted">
+                    <th class="w-2/5 bg-muted/40 px-3.5 py-2.5 font-bold text-highlighted">
                       {{ spec.name }}
                     </th>
-                    <td class="px-3 py-2 text-muted">{{ spec.value }}</td>
+                    <td class="px-3.5 py-2.5 text-muted">{{ spec.value }}</td>
                   </tr>
                 </tbody>
               </table>
             </div>
           </div>
+
           <UButton
             block
-            size="md"
+            size="lg"
             color="neutral"
             variant="soft"
             icon="i-mdi-headset"
@@ -418,28 +539,44 @@ useSeoMeta({
                 q: `Hi Trove Concierge, can you confirm if '${rental.title}' is available for my dates?`
               }
             }"
-            class="rounded-full"
+            class="min-h-11 rounded-full font-bold"
           />
         </div>
       </div>
-      <!-- Right: Date-Range Booking Card -->
+      <!-- Right: Sticky Date-Range Booking Card (5 cols) -->
       <UForm
         :schema="rentalBookingSchema"
         :state="bookingForm"
-        class="space-y-4 rounded-2xl border border-default bg-default p-4 sm:p-6 lg:col-span-5"
+        class="space-y-4 rounded-3xl border border-default bg-default p-5 shadow-md sm:p-6 lg:sticky lg:top-20 lg:col-span-5"
         @submit="handleRequestBooking"
       >
-        <div>
-          <span class="text-2xl font-extrabold text-primary">
-            {{ usePriceFormatter(Number(rental.rate_amount)) }}
-          </span>
-          <span class="text-xs text-muted"> / {{ rental.rate_unit }}</span>
+        <div class="flex items-baseline justify-between border-b border-default pb-3.5">
+          <div>
+            <span class="text-2xl font-extrabold text-primary sm:text-3xl">
+              {{ usePriceFormatter(Number(rental.rate_amount)) }}
+            </span>
+            <span class="text-xs font-semibold text-muted"> / {{ rental.rate_unit }}</span>
+          </div>
+
+          <UBadge
+            color="accent"
+            variant="subtle"
+            size="xs"
+            label="Instant Request"
+            class="rounded-full font-bold"
+          />
         </div>
 
         <!-- Long-term Lease Inputs -->
         <div v-if="isLongTermLease" class="space-y-3">
           <UFormField label="Preferred Move-In Date *" name="moveInDate">
-            <UInput v-model="bookingForm.moveInDate" type="date" :min="todayStr" class="w-full" />
+            <UInput
+              v-model="bookingForm.moveInDate"
+              size="xl"
+              type="date"
+              :min="todayStr"
+              class="w-full"
+            />
           </UFormField>
 
           <UFormField
@@ -448,6 +585,7 @@ useSeoMeta({
           >
             <USelect
               v-model="bookingForm.leaseTermCount"
+              size="xl"
               class="w-full"
               :items="
                 [1, 2, 3, 4, 5, 6].map(n => ({
@@ -462,7 +600,7 @@ useSeoMeta({
             Lease end date:
             <strong class="text-highlighted">
               {{
-                effectiveDropoffTimestamp.toLocaleDateString('en-NG', {
+                effectiveDropoffTimestamp.toLocaleDateString('en-GB', {
                   day: '2-digit',
                   month: 'short',
                   year: 'numeric'
@@ -505,9 +643,9 @@ useSeoMeta({
           <!-- Booked Slots Notice -->
           <div
             v-if="blockedBookings.length > 0"
-            class="space-y-1 rounded-xl border border-default bg-muted/40 p-3 text-xs text-muted"
+            class="space-y-1 rounded-2xl border border-default bg-muted/40 p-3.5 text-xs text-muted"
           >
-            <div class="font-bold text-highlighted">Currently Booked Windows:</div>
+            <div class="font-extrabold text-highlighted">Currently Booked Windows:</div>
             <div v-for="(slot, idx) in blockedBookings" :key="idx">
               • {{ formatSlotWindow(slot.start_at) }} → {{ formatSlotWindow(slot.end_at) }}
               <span class="uppercase">({{ slot.status }})</span>
@@ -527,7 +665,7 @@ useSeoMeta({
         <!-- Price Breakdown Summary -->
         <div
           v-if="isRangeValid"
-          class="space-y-2 rounded-xl border border-default bg-elevated/40 p-3.5 text-sm"
+          class="space-y-2 rounded-2xl border border-default bg-elevated/40 p-4 text-sm"
         >
           <div class="flex justify-between">
             <span class="text-muted">Duration</span>
@@ -566,12 +704,12 @@ useSeoMeta({
           v-else
           type="submit"
           block
-          size="lg"
+          size="xl"
           color="accent"
           variant="solid"
           icon="i-mdi-calendar-check"
           label="Request Rental Booking"
-          class="rounded-full font-bold"
+          class="min-h-12 rounded-full font-extrabold shadow-sm"
           :disabled="hasOverlapConflict || isOwnListing"
           :loading="submitting"
         />

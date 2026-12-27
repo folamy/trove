@@ -31,22 +31,32 @@ const redirectTarget = computed(() =>
 
 const serviceLinks = [
   {
-    to: '/shop',
-    icon: '/assets/trove-shop-icon.png',
-    title: 'Shop products',
-    caption: 'Great finds'
+    to: '/retail',
+    icon: 'i-mdi-shopping-outline',
+    iconBg: 'bg-primary/10 text-primary',
+    title: 'Retail Shop',
+    caption: 'Verified stores & escrow'
+  },
+  {
+    to: '/kitchen',
+    icon: 'i-mdi-silverware-fork-knife',
+    iconBg: 'bg-warning/15 text-warning',
+    title: 'Kitchen',
+    caption: 'Hot meals & catering'
   },
   {
     to: '/rentals',
-    icon: '/assets/trove-rent-icon.png',
-    title: 'Rent services',
-    caption: 'Cars & homes'
+    icon: 'i-mdi-car-key',
+    iconBg: 'bg-accent/15 text-accent',
+    title: 'Rentals',
+    caption: 'Cars, stays & gear'
   },
   {
     to: '/jobs',
-    icon: '/assets/trove-jobs-icon.png',
-    title: 'Find jobs',
-    caption: 'Open roles'
+    icon: 'i-mdi-briefcase-outline',
+    iconBg: 'bg-secondary/10 text-secondary',
+    title: 'Job Board',
+    caption: 'Open roles & gigs'
   }
 ]
 
@@ -61,8 +71,8 @@ watch(
 )
 
 setPageTitle({
-  title: 'Log in',
-  caption: 'Log in to your dashboard'
+  title: 'Sign In',
+  caption: 'Sign in to your Trove account'
 })
 
 useSeoMeta({
@@ -70,60 +80,67 @@ useSeoMeta({
   ogTitle: () => pageTitle.value.caption
 })
 </script>
-
 <template>
   <UApp>
-    <main class="flex min-h-dvh items-center justify-center bg-default p-2 sm:p-4">
+    <main class="flex min-h-dvh items-center justify-center bg-default p-3 sm:p-6">
       <div
         class="grid w-full max-w-6xl grid-cols-1 overflow-hidden rounded-3xl border border-default bg-default shadow-xl lg:grid-cols-12"
       >
-        <!-- Story Panel (2nd on mobile/tablet, Left on desktop) -->
+        <!-- Story Panel (Left on desktop, 2nd on mobile) -->
         <section
-          class="order-last flex flex-col justify-between gap-4 bg-linear-to-br from-orange-50 via-orange-100/70 to-orange-200/80 p-5 sm:p-8 lg:order-first lg:col-span-7 dark:from-stone-900 dark:via-orange-950/50 dark:to-orange-900/40"
+          class="order-last flex flex-col justify-between gap-6 bg-linear-to-br from-primary/10 via-elevated/60 to-secondary/10 p-6 sm:p-9 lg:order-first lg:col-span-7"
         >
           <header class="hidden items-center justify-between lg:flex">
             <NuxtLink to="/" class="inline-flex items-center">
-              <img src="/icons/light-logo.png" alt="Trove" class="h-9 w-auto dark:hidden" />
-              <img src="/icons/dark-logo.png" alt="Trove" class="hidden h-9 w-auto dark:block" />
+              <img src="/icons/light-logo.png" alt="Trove" class="h-10 w-auto dark:hidden" />
+              <img src="/icons/dark-logo.png" alt="Trove" class="hidden h-10 w-auto dark:block" />
             </NuxtLink>
             <DarkModeSwitch variant="soft" color="neutral" />
           </header>
 
-          <div class="max-w-xl space-y-2">
+          <div class="max-w-xl space-y-2.5">
             <UBadge
               color="primary"
-              variant="outline"
-              class="text-xs font-extrabold tracking-widest text-primary uppercase"
+              variant="subtle"
+              size="md"
+              class="rounded-full px-3.5 text-xs font-extrabold tracking-widest uppercase"
             >
-              One platform. More possibilities.
+              One account. Four ecosystems.
             </UBadge>
-            <h1 class="text-3xl font-extrabold tracking-tight text-highlighted sm:text-4xl">
+            <h1
+              class="font-display text-3xl font-extrabold tracking-tight text-highlighted sm:text-4xl"
+            >
               More than shopping.<br />
               <span class="text-primary">A complete lifestyle platform.</span>
             </h1>
             <p class="max-w-md text-sm leading-relaxed text-muted">
-              Shop what you love, rent what you need, and discover your next opportunity — all in
-              one place.
+              Shop verified stores, order hot meals, rent vehicles & stays, and apply for your next
+              role across Cabo Verde — all in one place.
             </p>
           </div>
 
-          <div class="grid grid-cols-3 gap-2">
+          <div class="grid grid-cols-2 gap-3">
             <NuxtLink
               v-for="item in serviceLinks"
               :key="item.to"
               :to="item.to"
-              class="flex items-center gap-2 rounded-xl border border-primary/15 bg-white/80 p-2.5 transition hover:border-primary/40 hover:bg-white dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10"
+              class="group flex items-center gap-3 rounded-2xl border border-default bg-default/90 p-3.5 shadow-2xs transition hover:-translate-y-0.5 hover:border-primary/50"
             >
-              <img :src="item.icon" alt="" class="size-6 shrink-0 object-contain" />
+              <span
+                class="grid size-10 shrink-0 place-items-center rounded-xl"
+                :class="item.iconBg"
+              >
+                <UIcon :name="item.icon" class="size-5" />
+              </span>
               <div class="min-w-0 flex-1">
-                <div class="truncate text-xs font-bold text-highlighted">{{ item.title }}</div>
-                <div class="hidden truncate text-[11px] text-muted sm:block">{{
-                  item.caption
-                }}</div>
+                <div class="truncate text-xs font-extrabold text-highlighted sm:text-sm">
+                  {{ item.title }}
+                </div>
+                <div class="truncate text-[11px] text-muted">{{ item.caption }}</div>
               </div>
               <UIcon
                 name="i-mdi-arrow-right"
-                class="hidden size-4 shrink-0 text-primary sm:block"
+                class="hidden size-4 shrink-0 text-muted transition group-hover:translate-x-0.5 group-hover:text-primary sm:block"
               />
             </NuxtLink>
           </div>
@@ -131,26 +148,28 @@ useSeoMeta({
           <div class="flex justify-center">
             <img
               src="/assets/trove-marketplace-hero.png"
-              alt="A shopper exploring products, rental homes and career opportunities"
-              class="max-h-56 w-full object-contain object-bottom mix-blend-multiply dark:mix-blend-normal"
+              alt="Explore products, hot meals, rentals and career opportunities on Trove"
+              class="max-h-52 w-full object-contain object-bottom mix-blend-multiply dark:mix-blend-normal"
             />
           </div>
 
-          <footer class="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted">
+          <footer
+            class="flex flex-wrap items-center gap-x-6 gap-y-1.5 text-xs font-semibold text-muted"
+          >
             <span class="inline-flex items-center gap-1.5">
-              <UIcon name="i-mdi-shield-check-outline" class="size-4 text-primary" />
-              A marketplace for everyday life
+              <UIcon name="i-mdi-shield-lock-outline" class="size-4 text-primary" />
+              6-Digit PIN Escrow Protection
             </span>
             <span class="inline-flex items-center gap-1.5">
-              <UIcon name="i-mdi-lightning-bolt-outline" class="size-4 text-primary" />
-              Discover more with Trove
+              <UIcon name="i-mdi-check-decagram" class="size-4 text-primary" />
+              Verified Merchants & Hosts
             </span>
           </footer>
         </section>
 
-        <!-- Login Panel (1st on mobile/tablet at 85dvh, Right on desktop) -->
+        <!-- Login Panel (1st on mobile, Right on desktop) -->
         <section
-          class="order-first flex min-h-[95dvh] flex-col justify-between p-5 sm:p-8 lg:order-last lg:col-span-5 lg:min-h-0"
+          class="order-first flex min-h-[85dvh] flex-col justify-between p-6 sm:p-9 lg:order-last lg:col-span-5 lg:min-h-0"
         >
           <header class="flex items-center justify-between lg:hidden">
             <NuxtLink to="/" class="inline-flex items-center">
@@ -160,11 +179,15 @@ useSeoMeta({
             <DarkModeSwitch variant="soft" color="neutral" />
           </header>
 
-          <div class="mx-auto my-auto w-full max-w-sm py-6 text-center">
+          <div class="mx-auto my-auto w-full max-w-sm py-8 text-center">
             <div
-              class="mx-auto mb-4 flex size-16 items-center justify-center rounded-2xl bg-primary/10"
+              class="mx-auto mb-5 flex size-16 items-center justify-center rounded-3xl bg-primary/10"
             >
-              <img src="/assets/trove-mark-transparent.png" alt="" class="size-11 object-contain" />
+              <img
+                src="/assets/trove-mark-transparent.png"
+                alt="Trove"
+                class="size-11 object-contain"
+              />
             </div>
 
             <p class="mb-1 text-[11px] font-extrabold tracking-widest text-primary uppercase">
@@ -173,8 +196,8 @@ useSeoMeta({
             <h2 class="text-3xl font-extrabold tracking-tight text-highlighted">
               Welcome to Trove
             </h2>
-            <p class="mt-1.5 mb-6 text-sm text-muted">
-              Sign in with Google to continue exploring.
+            <p class="mt-1.5 mb-7 text-sm text-muted">
+              Sign in with Google to access your orders, bag, and saved items.
             </p>
 
             <UButton
@@ -184,34 +207,39 @@ useSeoMeta({
               variant="outline"
               icon="i-logos-google-icon"
               label="Continue with Google"
-              class="rounded-full font-semibold"
+              class="min-h-13 rounded-full font-extrabold shadow-2xs"
               :loading="isLoading"
               @click="signInWithGoogle(redirectTarget)"
             />
 
-            <div class="mt-5 flex items-center justify-center gap-1.5 text-xs text-muted">
+            <div
+              class="mt-6 flex items-center justify-center gap-1.5 text-xs font-medium text-muted"
+            >
               <UIcon name="i-mdi-lock-outline" class="size-4 text-primary" />
-              <span>Your account is protected with secure sign-in.</span>
+              <span>Protected with instant OAuth sign-in</span>
             </div>
 
             <p class="mx-auto mt-3 max-w-xs text-xs leading-relaxed text-dimmed">
               By continuing, you agree to Trove’s
-              <NuxtLink to="/" class="font-medium text-primary hover:underline">
+              <NuxtLink to="/" class="font-semibold text-primary hover:underline">
                 Terms of Service
               </NuxtLink>
               and
-              <NuxtLink to="/" class="font-medium text-primary hover:underline">
+              <NuxtLink to="/" class="font-semibold text-primary hover:underline">
                 Privacy Policy </NuxtLink
               >.
             </p>
           </div>
 
-          <footer class="flex flex-col items-center gap-1.5 pt-2 text-xs text-muted">
-            <nav aria-label="Footer navigation" class="flex flex-wrap justify-center gap-4">
-              <NuxtLink to="/" class="hover:text-highlighted">About</NuxtLink>
-              <NuxtLink to="/" class="hover:text-highlighted">Support</NuxtLink>
-              <NuxtLink to="/" class="hover:text-highlighted">Privacy</NuxtLink>
-              <NuxtLink to="/" class="hover:text-highlighted">Terms</NuxtLink>
+          <footer class="flex flex-col items-center gap-2 pt-2 text-xs text-muted">
+            <nav
+              aria-label="Footer navigation"
+              class="flex flex-wrap justify-center gap-4 font-medium"
+            >
+              <NuxtLink to="/" class="hover:text-highlighted">Home</NuxtLink>
+              <NuxtLink to="/retail" class="hover:text-highlighted">Retail</NuxtLink>
+              <NuxtLink to="/kitchen" class="hover:text-highlighted">Kitchen</NuxtLink>
+              <NuxtLink to="/rentals" class="hover:text-highlighted">Rentals</NuxtLink>
             </nav>
             <small class="text-dimmed"
               >© {{ new Date().getFullYear() }} Trove. All rights reserved.</small

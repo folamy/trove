@@ -65,7 +65,6 @@ const {
   }
 )
 
-// Fetch current Featured Job Boost fee from platform_settings
 const { data: jobPricing } = await useAsyncData(
   'employer-hub-job-pricing',
   async () => {
@@ -160,7 +159,7 @@ async function handleBoostJob(job: { id: string; title: string; company_name?: s
             message: `"${job.title}" is now Featured at the top of search for 14 days!`,
             type: 'positive'
           })
-          await refresh() // Replace with your useAsyncData refresh function name if different
+          await refresh()
         } catch (error) {
           notify({
             message: error instanceof Error ? error.message : 'Could not verify boost payment',
@@ -219,8 +218,6 @@ async function copyCoverNote(text: string) {
 async function handleApplicationStatusChange(appId: string, nextStatus: string) {
   updatingAppId.value = appId
   try {
-    const targetApp = employerData.value.applications.find(a => a.id === appId)
-
     const { error } = await supabase
       .from('job_applications')
       .update({ status: nextStatus, updated_at: new Date().toISOString() })
@@ -231,27 +228,6 @@ async function handleApplicationStatusChange(appId: string, nextStatus: string) 
     }
 
     notify({ message: `Candidate moved to ${nextStatus}`, type: 'positive' })
-
-    if (nextStatus === 'offered' && targetApp?.job_id) {
-      const parentJob = employerData.value.listings.find(j => j.id === targetApp.job_id)
-      if (parentJob && parentJob.status === 'open') {
-        // const closeRole = await confirm({
-        //   title: 'Mark Position as Filled?',
-        //   message: `You offered "${parentJob.title}" to ${targetApp.full_name}. Would you like to close this listing now, or keep it open if you're hiring more people?`,
-        //   confirmLabel: 'Yes, Mark Position Filled',
-        //   cancelLabel: 'Keep Listing Open',
-        //   confirmColor: 'primary',
-        //   icon: 'i-mdi-account-check-outline'
-        // })
-
-        // if (closeRole) {
-        //   await handleJobStatusChange(parentJob.id, 'closed')
-        //   return
-        // }
-        await refresh()
-      }
-    }
-
     await refresh()
   } catch (error) {
     if (error instanceof Error) {
@@ -365,46 +341,93 @@ watchEffect(() => {
 </script>
 <template>
   <div class="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
-    <!-- 4 Hiring KPI Cards -->
+    <!-- 4 Interactive Hiring KPI Cards -->
     <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <div class="rounded-2xl border border-default bg-default p-4">
-        <div class="text-xs text-muted">Open Roles</div>
-        <div class="mt-1 text-xl font-extrabold text-primary">{{ kpis.openJobs }}</div>
-      </div>
+      <button
+        type="button"
+        class="rounded-3xl border border-default bg-default p-4 text-left shadow-2xs transition hover:border-secondary/50"
+        @click="tab = 'listings'"
+      >
+        <div class="flex items-center justify-between text-xs font-semibold text-muted">
+          <span>Open Roles</span>
+          <UIcon name="i-mdi-briefcase-outline" class="size-4 text-secondary" />
+        </div>
+        <div class="mt-1 text-2xl font-extrabold text-secondary">{{ kpis.openJobs }}</div>
+      </button>
 
-      <div class="rounded-2xl border border-default bg-default p-4">
-        <div class="text-xs text-muted">Total Applicants</div>
-        <div class="mt-1 text-xl font-extrabold text-highlighted">{{ kpis.totalApplicants }}</div>
-      </div>
+      <button
+        type="button"
+        class="rounded-3xl border border-default bg-default p-4 text-left shadow-2xs transition hover:border-primary/50"
+        @click="
+          () => {
+            tab = 'applicants'
+            statusFilter = 'all'
+          }
+        "
+      >
+        <div class="flex items-center justify-between text-xs font-semibold text-muted">
+          <span>Total Applicants</span>
+          <UIcon name="i-mdi-account-group-outline" class="size-4 text-primary" />
+        </div>
+        <div class="mt-1 text-2xl font-extrabold text-highlighted">{{ kpis.totalApplicants }}</div>
+      </button>
 
-      <div class="rounded-2xl border border-default bg-default p-4">
-        <div class="text-xs text-muted">New (Unreviewed)</div>
-        <div class="mt-1 text-xl font-extrabold text-info">{{ kpis.newApplicants }}</div>
-      </div>
+      <button
+        type="button"
+        class="rounded-3xl border border-default bg-default p-4 text-left shadow-2xs transition hover:border-info/50"
+        @click="
+          () => {
+            tab = 'applicants'
+            statusFilter = 'applied'
+          }
+        "
+      >
+        <div class="flex items-center justify-between text-xs font-semibold text-muted">
+          <span>New (Unreviewed)</span>
+          <UIcon name="i-mdi-account-clock-outline" class="size-4 text-info" />
+        </div>
+        <div class="mt-1 text-2xl font-extrabold text-info">{{ kpis.newApplicants }}</div>
+      </button>
 
-      <div class="rounded-2xl border border-default bg-default p-4">
-        <div class="text-xs text-muted">Interviews</div>
-        <div class="mt-1 text-xl font-extrabold text-warning">{{ kpis.interviews }}</div>
-      </div>
+      <button
+        type="button"
+        class="rounded-3xl border border-default bg-default p-4 text-left shadow-2xs transition hover:border-warning/50"
+        @click="
+          () => {
+            tab = 'applicants'
+            statusFilter = 'interview'
+          }
+        "
+      >
+        <div class="flex items-center justify-between text-xs font-semibold text-muted">
+          <span>Interviews</span>
+          <UIcon name="i-mdi-calendar-account-outline" class="size-4 text-warning" />
+        </div>
+        <div class="mt-1 text-2xl font-extrabold text-warning">{{ kpis.interviews }}</div>
+      </button>
     </div>
 
     <!-- Header Tabs & Post Job CTA -->
-    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-default pb-3">
-      <div class="flex gap-2">
+    <div
+      class="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-default bg-default p-4 shadow-2xs"
+    >
+      <div class="flex flex-wrap gap-2">
         <UButton
-          size="sm"
-          :color="tab === 'applicants' ? 'primary' : 'neutral'"
-          :variant="tab === 'applicants' ? 'solid' : 'ghost'"
+          size="md"
+          :color="tab === 'applicants' ? 'secondary' : 'neutral'"
+          :variant="tab === 'applicants' ? 'solid' : 'outline'"
+          icon="i-mdi-account-multiple-outline"
           :label="`Applicants (${employerData.applications.length})`"
-          class="rounded-full"
+          class="min-h-10 rounded-full px-4 font-bold"
           @click="tab = 'applicants'"
         />
         <UButton
-          size="sm"
-          :color="tab === 'listings' ? 'primary' : 'neutral'"
-          :variant="tab === 'listings' ? 'solid' : 'ghost'"
+          size="md"
+          :color="tab === 'listings' ? 'secondary' : 'neutral'"
+          :variant="tab === 'listings' ? 'solid' : 'outline'"
+          icon="i-mdi-briefcase-outline"
           :label="`My Job Postings (${employerData.listings.length})`"
-          class="rounded-full"
+          class="min-h-10 rounded-full px-4 font-bold"
           @click="tab = 'listings'"
         />
       </div>
@@ -412,32 +435,35 @@ watchEffect(() => {
       <div class="flex items-center gap-2">
         <UButton
           round
-          size="sm"
+          size="md"
           color="neutral"
           variant="outline"
           icon="i-mdi-refresh"
+          aria-label="Refresh hub"
+          class="min-h-10 min-w-10 justify-center"
           :loading="status === 'pending'"
           @click="refresh()"
         />
         <UButton
           to="/users/jobs/manage/post"
-          color="primary"
+          size="md"
+          color="secondary"
           variant="solid"
           icon="i-mdi-plus"
           label="Post a Job"
-          class="rounded-full font-bold"
+          class="min-h-10 rounded-full px-5 font-extrabold"
         />
       </div>
     </div>
-
     <!-- TAB 1: APPLICANTS PIPELINE -->
     <template v-if="tab === 'applicants'">
       <div
-        class="grid grid-cols-1 gap-3 rounded-2xl border border-default bg-default p-4 sm:grid-cols-12"
+        class="grid grid-cols-1 gap-3 rounded-3xl border border-default bg-default p-4 shadow-2xs sm:grid-cols-12"
       >
         <div class="sm:col-span-6">
           <USelect
             v-model="selectedJobFilter"
+            size="lg"
             :items="jobFilterOptions"
             value-key="value"
             class="w-full"
@@ -446,6 +472,7 @@ watchEffect(() => {
         <div class="sm:col-span-6">
           <USelect
             v-model="statusFilter"
+            size="lg"
             :items="[{ label: 'All Stages', value: 'all' }, ...APPLICATION_STATUSES]"
             value-key="value"
             class="w-full"
@@ -455,26 +482,28 @@ watchEffect(() => {
 
       <div
         v-if="filteredApplications.length === 0"
-        class="flex flex-col items-center justify-center gap-2 rounded-2xl border border-default bg-default px-4 py-16 text-center"
+        class="flex flex-col items-center justify-center gap-2.5 rounded-3xl border border-default bg-default px-4 py-16 text-center shadow-2xs"
       >
-        <UIcon name="i-mdi-account-search-outline" class="size-12 text-dimmed" />
-        <h3 class="text-base font-bold text-highlighted">No candidate applications yet</h3>
-        <p class="text-xs text-muted">
+        <span class="grid size-14 place-items-center rounded-2xl bg-secondary/10 text-secondary">
+          <UIcon name="i-mdi-account-search-outline" class="size-8" />
+        </span>
+        <h3 class="text-base font-extrabold text-highlighted">No candidate applications yet</h3>
+        <p class="max-w-xs text-xs text-muted">
           Applications submitted to your open job postings will appear here.
         </p>
       </div>
 
-      <div v-else class="space-y-3">
+      <div v-else class="space-y-3.5">
         <article
           v-for="app in filteredApplications"
           :key="app.id"
-          class="space-y-3 rounded-2xl border border-default bg-default p-4"
+          class="space-y-3.5 rounded-3xl border border-default bg-default p-4 shadow-2xs sm:p-5"
         >
           <div class="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
             <div class="space-y-1">
               <div class="flex flex-wrap items-center gap-2">
-                <span class="text-base font-bold text-highlighted">{{ app.full_name }}</span>
-                <UBadge color="primary" variant="subtle" size="xs">
+                <span class="text-base font-extrabold text-highlighted">{{ app.full_name }}</span>
+                <UBadge color="secondary" variant="subtle" size="xs" class="rounded-full font-bold">
                   {{ (app.job_listings as { title?: string } | null)?.title || 'Role' }}
                 </UBadge>
               </div>
@@ -482,8 +511,9 @@ watchEffect(() => {
               <div class="flex flex-wrap items-center gap-3 text-xs text-muted">
                 <span>{{ app.email }}</span>
                 <span v-if="app.phone">• {{ app.phone }}</span>
-                <span>• Applied {{ new Date(app.created_at).toLocaleDateString('en-NG') }}</span>
+                <span>• Applied {{ new Date(app.created_at).toLocaleDateString('en-GB') }}</span>
               </div>
+
               <div
                 v-if="(app.years_experience ?? 0) > 0 || app.trade_skills"
                 class="mt-1.5 flex flex-wrap items-center gap-2 text-xs"
@@ -495,6 +525,7 @@ watchEffect(() => {
                   size="xs"
                   icon="i-mdi-briefcase-clock-outline"
                   :label="`${app.years_experience} yr${app.years_experience === 1 ? '' : 's'} experience`"
+                  class="rounded-full font-bold"
                 />
                 <span v-if="app.trade_skills" class="text-default">
                   <strong>Skills:</strong> {{ app.trade_skills }}
@@ -505,12 +536,12 @@ watchEffect(() => {
             <div class="flex flex-wrap items-center gap-2">
               <UButton
                 v-if="app.cv_url"
-                size="sm"
-                color="primary"
+                size="md"
+                color="secondary"
                 variant="outline"
                 icon="i-mdi-file-download-outline"
                 label="View CV"
-                class="rounded-full"
+                class="min-h-10 rounded-full px-4 font-bold"
                 :loading="downloadingCvId === app.id"
                 @click="handleDownloadCv(app)"
               />
@@ -521,30 +552,30 @@ watchEffect(() => {
                 size="sm"
                 icon="i-mdi-lightning-bolt"
                 label="Quick-Apply (No CV)"
+                class="rounded-full font-bold"
               />
 
               <USelect
                 :model-value="app.status as ApplicationStatus"
                 :items="[...APPLICATION_STATUSES]"
                 value-key="value"
-                size="sm"
-                class="w-40"
+                size="md"
+                class="w-42"
                 :disabled="updatingAppId === app.id"
                 @update:model-value="val => handleApplicationStatusChange(app.id, String(val))"
               />
             </div>
           </div>
-
-          <!-- Structured Cover Note / Letter -->
+          <!-- Cover Letter -->
           <div
             v-if="app.cover_note"
-            class="space-y-2 rounded-xl border border-default bg-muted/20 p-3.5 sm:p-4"
+            class="space-y-2 rounded-2xl border border-default bg-elevated/35 p-3.5 sm:p-4"
           >
             <div class="flex items-center justify-between gap-2">
               <div
                 class="flex items-center gap-1.5 text-[11px] font-extrabold tracking-wider text-muted uppercase"
               >
-                <UIcon name="i-mdi-text-box-outline" class="size-4 text-primary" />
+                <UIcon name="i-mdi-text-box-outline" class="size-4 text-secondary" />
                 <span>Cover Letter / Note</span>
               </div>
 
@@ -554,6 +585,7 @@ watchEffect(() => {
                 variant="ghost"
                 icon="i-mdi-content-copy"
                 label="Copy"
+                class="min-h-8 rounded-full"
                 @click="copyCoverNote(app.cover_note)"
               />
             </div>
@@ -568,16 +600,17 @@ watchEffect(() => {
             <UButton
               v-if="app.cover_note.length > 260"
               size="xs"
-              color="primary"
+              color="secondary"
               variant="link"
               :label="expandedCoverIds[app.id] ? 'Show less' : 'Read full cover letter'"
               :trailing-icon="expandedCoverIds[app.id] ? 'i-mdi-chevron-up' : 'i-mdi-chevron-down'"
-              class="px-0 font-semibold"
+              class="px-0 font-bold"
               @click="toggleCoverExpand(app.id)"
             />
           </div>
+
           <!-- Private Employer Notes -->
-          <div class="rounded-xl border border-dashed border-default bg-elevated/30 p-3.5">
+          <div class="rounded-2xl border border-dashed border-default bg-elevated/30 p-3.5 sm:p-4">
             <div class="flex items-center justify-between gap-2">
               <div
                 class="flex items-center gap-1.5 text-[11px] font-extrabold tracking-wider text-muted uppercase"
@@ -593,6 +626,7 @@ watchEffect(() => {
                 variant="ghost"
                 :icon="app.employer_notes ? 'i-mdi-pencil-outline' : 'i-mdi-plus'"
                 :label="app.employer_notes ? 'Edit Note' : 'Add Note'"
+                class="min-h-8 rounded-full"
                 @click="openNoteEditor(app)"
               />
             </div>
@@ -608,20 +642,21 @@ watchEffect(() => {
 
               <div class="flex justify-end gap-2">
                 <UButton
-                  size="xs"
+                  size="sm"
                   color="neutral"
                   variant="ghost"
                   label="Cancel"
+                  class="min-h-9 rounded-full"
                   :disabled="savingNoteId === app.id"
                   @click="editingNoteId = null"
                 />
                 <UButton
-                  size="xs"
-                  color="primary"
+                  size="sm"
+                  color="secondary"
                   variant="solid"
                   icon="i-mdi-check"
                   label="Save Note"
-                  class="rounded-full font-semibold"
+                  class="min-h-9 rounded-full px-4 font-bold"
                   :loading="savingNoteId === app.id"
                   @click="handleSaveNote(app.id)"
                 />
@@ -636,39 +671,41 @@ watchEffect(() => {
               {{ app.employer_notes }}
             </p>
 
-            <p v-else class="mt-1 text-xs text-muted"> No private notes added yet. </p>
+            <p v-else class="mt-1 text-xs text-muted">No private notes added yet.</p>
           </div>
         </article>
       </div>
     </template>
-
     <!-- TAB 2: MY JOB POSTINGS -->
     <template v-else>
       <div
         v-if="employerData.listings.length === 0"
-        class="flex flex-col items-center justify-center gap-2 rounded-2xl border border-default bg-default px-4 py-16 text-center"
+        class="flex flex-col items-center justify-center gap-2.5 rounded-3xl border border-default bg-default px-4 py-16 text-center shadow-2xs"
       >
-        <UIcon name="i-mdi-briefcase-plus-outline" class="size-12 text-dimmed" />
-        <h3 class="text-base font-bold text-highlighted">No job postings yet</h3>
+        <span class="grid size-14 place-items-center rounded-2xl bg-secondary/10 text-secondary">
+          <UIcon name="i-mdi-briefcase-plus-outline" class="size-8" />
+        </span>
+        <h3 class="text-base font-extrabold text-highlighted">No job postings yet</h3>
         <UButton
           to="/users/jobs/manage/post"
-          color="primary"
+          size="lg"
+          color="secondary"
           label="Post Your First Job"
-          class="mt-1 rounded-full"
+          class="mt-1 min-h-11 rounded-full px-6 font-extrabold"
         />
       </div>
 
-      <div v-else class="space-y-3">
+      <div v-else class="space-y-3.5">
         <article
           v-for="job in employerData.listings"
           :key="job.id"
-          class="flex flex-col justify-between gap-3 rounded-2xl border border-default bg-default p-4 sm:flex-row sm:items-center"
+          class="flex flex-col justify-between gap-3.5 rounded-3xl border border-default bg-default p-4 shadow-2xs sm:flex-row sm:items-center sm:p-5"
         >
-          <div class="space-y-1">
+          <div class="space-y-1.5">
             <div class="flex flex-wrap items-center gap-2">
               <NuxtLink
                 :to="`/jobs/${job.slug}`"
-                class="text-base font-bold text-highlighted hover:text-primary"
+                class="text-base font-extrabold text-highlighted transition hover:text-secondary"
               >
                 {{ job.title }}
               </NuxtLink>
@@ -678,19 +715,22 @@ watchEffect(() => {
                 size="xs"
                 :icon="getJobListingStatusBadge(job.status).icon"
                 :label="getJobListingStatusBadge(job.status).label"
+                class="rounded-full font-bold"
               />
               <UBadge
                 :color="getJobTrackBadge(job.job_track).color"
                 variant="subtle"
                 size="xs"
                 :label="getJobTrackBadge(job.job_track).shortLabel"
+                class="rounded-full font-bold"
               />
               <UBadge
                 color="neutral"
                 variant="soft"
                 size="xs"
                 icon="i-mdi-account-group-outline"
-                :label="`${job.filled_count ?? 0} /  ${job.openings_count ?? 1}`"
+                :label="`${job.filled_count ?? 0} / ${job.openings_count ?? 1}`"
+                class="rounded-full font-bold"
               />
               <UBadge
                 v-if="isCurrentlyFeatured(job)"
@@ -698,73 +738,77 @@ watchEffect(() => {
                 variant="subtle"
                 size="xs"
                 icon="i-mdi-star-circle"
+                class="rounded-full font-bold"
               >
-                Featured until {{ new Date(job.featured_until!).toLocaleDateString() }}
+                Featured until {{ new Date(job.featured_until!).toLocaleDateString('en-GB') }}
               </UBadge>
             </div>
             <div class="text-xs text-muted">
-              {{ job.company_name }} • {{ [job.city, job.state].filter(Boolean).join(', ') }} •
-              {{ formatJobSalary(job) }}
+              <strong class="font-semibold text-default">{{ job.company_name }}</strong> •
+              {{ [job.city, job.state].filter(Boolean).join(', ') }} •
+              <span class="font-bold text-success">{{ formatJobSalary(job) }}</span>
             </div>
           </div>
 
-          <div class="flex flex-wrap items-center sm:justify-end gap-2">
+          <div class="flex flex-wrap items-center gap-2 sm:justify-end">
             <UButton
               v-if="job.status === 'open'"
-              size="sm"
+              size="md"
               color="warning"
               variant="outline"
               label="Pause"
-              class="rounded-full"
+              class="min-h-10 rounded-full px-4 font-bold"
               :loading="updatingJobId === job.id"
               @click="handleJobStatusChange(job.id, 'paused')"
             />
             <UButton
               v-else-if="job.status === 'paused'"
-              size="sm"
+              size="md"
               color="success"
               variant="outline"
               label="Reopen"
-              class="rounded-full"
+              class="min-h-10 rounded-full px-4 font-bold"
               :loading="updatingJobId === job.id"
               @click="handleJobStatusChange(job.id, 'open')"
             />
             <UButton
               v-if="job.status !== 'closed'"
-              size="sm"
+              size="md"
               color="neutral"
               variant="outline"
               label="Close Role"
-              class="rounded-full"
+              class="min-h-10 rounded-full px-4 font-bold"
               :loading="updatingJobId === job.id"
               @click="handleJobStatusChange(job.id, 'closed')"
             />
             <UButton
-              size="sm"
-              color="primary"
+              size="md"
+              color="secondary"
               variant="outline"
               icon="i-mdi-pencil-outline"
               label="Edit"
               :to="`/users/jobs/manage/${job.id}`"
-              class="rounded-full"
+              class="min-h-10 rounded-full px-4 font-bold"
             />
             <UButton
               v-if="job.status === 'open' && !isCurrentlyFeatured(job)"
-              size="sm"
+              size="md"
               color="warning"
               variant="soft"
               icon="i-mdi-rocket-launch-outline"
               :label="`Boost (${formatPrice(jobPricing.boostFee)})`"
-              class="rounded-full font-bold"
+              class="min-h-10 rounded-full px-4 font-extrabold"
               :loading="boostingJobId === job.id"
               @click="handleBoostJob(job)"
             />
             <UButton
               round
-              size="xs"
+              size="md"
               color="error"
               variant="ghost"
               icon="i-mdi-delete-outline"
+              aria-label="Delete job"
+              class="min-h-10 min-w-10 justify-center"
               @click="handleDeleteJob(job.id, job.title)"
             />
           </div>

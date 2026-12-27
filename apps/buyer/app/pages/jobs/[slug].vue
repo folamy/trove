@@ -224,8 +224,29 @@ const buyerBaseUrl = computed(() => String(config.public.buyerUrl || '').replace
 const jobShareImage = computed(() =>
   job.value?.company_logo_url && /^https?:\/\//i.test(job.value.company_logo_url)
     ? job.value.company_logo_url
-    : `${String(buyerBaseUrl || '').replace(/\/$/, '')}/icons/favicon-512.png`
+    : `${buyerBaseUrl.value}/icons/favicon-512.png`
 )
+
+async function handleShareJob() {
+  if (!import.meta.client || !job.value) {
+    return
+  }
+  const shareUrl = `${buyerBaseUrl.value || globalThis.window.location.origin}/jobs/${job.value.slug}`
+  if (navigator.share) {
+    try {
+      await navigator.share({
+        title: jobShareTitle.value,
+        text: job.value.description?.slice(0, 140) || 'Check out this role on Trove Jobs',
+        url: shareUrl
+      })
+      return
+    } catch {
+      // Fallback to clipboard
+    }
+  }
+  await navigator.clipboard.writeText(shareUrl)
+  notify({ message: 'Job link copied to clipboard', type: 'positive' })
+}
 
 useSeoMeta({
   title: () => jobShareTitle.value,
@@ -240,77 +261,127 @@ useSeoMeta({
   twitterImage: () => jobShareImage.value
 })
 </script>
-
 <template>
-  <div class="mx-auto max-w-6xl p-4 sm:p-6">
+  <div class="mx-auto max-w-6xl space-y-5 p-4 pb-24 sm:p-6 lg:pb-8">
+    <!-- Top Breadcrumb & Share Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <UButton
+        to="/jobs"
+        size="md"
+        color="neutral"
+        variant="outline"
+        icon="i-mdi-arrow-left"
+        label="Back to Jobs"
+        class="min-h-10 rounded-full px-4 font-bold"
+      />
+
+      <UButton
+        v-if="job"
+        size="md"
+        color="neutral"
+        variant="ghost"
+        icon="i-mdi-share-variant-outline"
+        label="Share Role"
+        class="min-h-10 rounded-full px-4 font-bold"
+        @click="handleShareJob"
+      />
+    </div>
+
     <div v-if="status === 'pending'" class="space-y-4">
-      <USkeleton class="h-44 rounded-2xl" />
-      <USkeleton class="h-80 rounded-2xl" />
+      <USkeleton class="h-48 rounded-3xl" />
+      <USkeleton class="h-80 rounded-3xl" />
     </div>
 
     <div
       v-else-if="!job"
-      class="flex flex-col items-center justify-center gap-2 rounded-2xl border border-default bg-default px-4 py-16 text-center"
+      class="flex flex-col items-center justify-center gap-3 rounded-3xl border border-default bg-default px-4 py-16 text-center shadow-xs"
     >
-      <UIcon name="i-mdi-briefcase-remove-outline" class="size-12 text-dimmed" />
-      <h2 class="text-lg font-bold text-highlighted">Job listing not found</h2>
-      <p class="text-xs text-muted">This position may have been filled or closed.</p>
-      <UButton to="/jobs" color="primary" label="Browse Open Jobs" class="mt-2 rounded-full" />
+      <span class="grid size-14 place-items-center rounded-2xl bg-secondary/10 text-secondary">
+        <UIcon name="i-mdi-briefcase-remove-outline" class="size-8" />
+      </span>
+      <h2 class="text-lg font-extrabold text-highlighted">Job listing not found</h2>
+      <p class="max-w-sm text-xs text-muted">This position may have been filled or closed.</p>
+      <UButton
+        to="/jobs"
+        size="lg"
+        color="secondary"
+        label="Browse Open Jobs"
+        class="mt-2 min-h-11 rounded-full px-6 font-extrabold"
+      />
     </div>
 
     <div v-else class="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
       <!-- Left: Role Description & Requirements (8 cols) -->
       <div class="space-y-4 lg:col-span-8">
-        <div class="space-y-4 rounded-2xl border border-default bg-default p-5 sm:p-6">
+        <div class="space-y-5 rounded-3xl border border-default bg-default p-5 shadow-2xs sm:p-7">
           <div class="flex flex-wrap items-center gap-2">
             <UBadge
               :color="getJobListingStatusBadge(job.status).color"
               variant="subtle"
+              size="sm"
               :icon="getJobListingStatusBadge(job.status).icon"
               :label="getJobListingStatusBadge(job.status).label"
+              class="rounded-full font-bold"
             />
             <UBadge
               :color="getJobTrackBadge(job.job_track).color"
               variant="subtle"
+              size="sm"
               :icon="getJobTrackBadge(job.job_track).icon"
               :label="getJobTrackBadge(job.job_track).label"
+              class="rounded-full font-bold"
             />
-            <UBadge color="primary" variant="subtle">{{ getJobTypeLabel(job.job_type) }}</UBadge>
-            <UBadge color="accent" variant="subtle">{{ getWorkModeLabel(job.work_mode) }}</UBadge>
-            <UBadge color="neutral" variant="outline">
+            <UBadge color="primary" variant="subtle" size="sm" class="rounded-full font-bold">
+              {{ getJobTypeLabel(job.job_type) }}
+            </UBadge>
+            <UBadge color="accent" variant="subtle" size="sm" class="rounded-full font-bold">
+              {{ getWorkModeLabel(job.work_mode) }}
+            </UBadge>
+            <UBadge color="neutral" variant="outline" size="sm" class="rounded-full font-semibold">
               {{ getAnyJobCategoryLabel(job.category) }}
             </UBadge>
             <UBadge
               color="neutral"
               variant="soft"
+              size="sm"
               icon="i-mdi-account-group-outline"
               :label="formatJobOpenings(job)"
+              class="rounded-full font-bold"
             />
             <UBadge
               v-if="!isCvRequired"
               color="success"
               variant="soft"
+              size="sm"
               icon="i-mdi-lightning-bolt"
               label="No CV Required"
+              class="rounded-full font-bold"
             />
           </div>
 
-          <div>
-            <h1 class="text-2xl font-extrabold text-highlighted sm:text-3xl">{{ job.title }}</h1>
-            <p class="mt-1 flex items-center gap-1.5 text-sm text-muted">
-              <UIcon name="i-mdi-map-marker-outline" class="size-4 text-primary" />
-              <span>{{ [job.city, job.state].filter(Boolean).join(', ') || 'Nigeria' }}</span>
+          <div class="space-y-1.5">
+            <h1 class="text-2xl font-extrabold tracking-tight text-highlighted sm:text-3xl">
+              {{ job.title }}
+            </h1>
+            <p class="flex items-center gap-1.5 text-sm font-semibold text-muted">
+              <UIcon name="i-mdi-map-marker-outline" class="size-4.5 shrink-0 text-secondary" />
+              <span>{{
+                [job.city, job.state].filter(Boolean).join(', ') || 'Verified Location'
+              }}</span>
             </p>
           </div>
 
-          <div class="text-lg font-extrabold text-success">
-            {{ formatJobSalary(job) }}
+          <div
+            class="inline-flex items-center gap-2 rounded-2xl border border-success/30 bg-success/10 px-4 py-2 text-base font-extrabold text-success sm:text-lg"
+          >
+            <UIcon name="i-mdi-cash-multiple" class="size-5" />
+            <span>{{ formatJobSalary(job) }}</span>
           </div>
 
           <USeparator />
 
-          <div class="space-y-2">
-            <h2 class="text-base font-bold text-highlighted">Role Description</h2>
+          <div class="space-y-2.5">
+            <h2 class="text-base font-extrabold text-highlighted">Role Description</h2>
             <p class="whitespace-pre-line text-sm leading-relaxed text-default">
               {{ job.description }}
             </p>
@@ -318,12 +389,16 @@ useSeoMeta({
 
           <div
             v-if="Array.isArray(job.requirements) && job.requirements.length > 0"
-            class="space-y-2 pt-2"
+            class="space-y-2.5 pt-2"
           >
-            <h2 class="text-base font-bold text-highlighted">Requirements & Qualifications</h2>
-            <ul class="space-y-1.5 text-sm text-default">
-              <li v-for="(req, idx) in job.requirements" :key="idx" class="flex items-start gap-2">
-                <UIcon name="i-mdi-check-circle" class="mt-0.5 size-4 shrink-0 text-primary" />
+            <h2 class="text-base font-extrabold text-highlighted">Requirements & Qualifications</h2>
+            <ul class="space-y-2 text-sm text-default">
+              <li
+                v-for="(req, idx) in job.requirements"
+                :key="idx"
+                class="flex items-start gap-2.5"
+              >
+                <UIcon name="i-mdi-check-circle" class="mt-0.5 size-4.5 shrink-0 text-secondary" />
                 <span>{{ req }}</span>
               </li>
             </ul>
@@ -333,7 +408,7 @@ useSeoMeta({
 
       <!-- Right: Apply Card & Employer Profile (4 cols) -->
       <div class="space-y-4 lg:sticky lg:top-20 lg:col-span-4">
-        <div class="space-y-3 rounded-2xl border border-default bg-default p-5">
+        <div class="space-y-3 rounded-3xl border border-default bg-default p-5 shadow-md">
           <!-- Owner View -->
           <template v-if="uid && job.employer_id === uid">
             <UAlert
@@ -346,12 +421,13 @@ useSeoMeta({
 
             <UButton
               block
+              size="lg"
               to="/users/jobs/manage"
-              color="primary"
+              color="secondary"
               variant="solid"
               icon="i-mdi-account-group-outline"
               label="Manage Applicants"
-              class="rounded-full font-bold"
+              class="min-h-11 rounded-full font-extrabold"
             />
           </template>
 
@@ -382,45 +458,50 @@ useSeoMeta({
             <template v-else>
               <UButton
                 block
-                color="primary"
+                size="xl"
+                color="secondary"
                 variant="solid"
                 :icon="isCvRequired ? 'i-mdi-send' : 'i-mdi-lightning-bolt'"
                 :label="isCvRequired ? 'Apply Now on Trove' : 'Quick Apply (No CV Needed)'"
-                class="rounded-full font-bold"
+                class="min-h-12 rounded-full font-extrabold shadow-sm"
                 @click="openApplyModal"
               />
 
               <UButton
                 block
+                size="lg"
                 :color="isJobSaved(job.id) ? 'primary' : 'neutral'"
                 :variant="isJobSaved(job.id) ? 'soft' : 'outline'"
                 :icon="isJobSaved(job.id) ? 'i-mdi-bookmark' : 'i-mdi-bookmark-outline'"
                 :label="isJobSaved(job.id) ? 'Saved for Later' : 'Save Job for Later'"
-                class="rounded-full"
+                class="min-h-11 rounded-full font-bold"
                 @click="toggleSavedJob(job.id, job.title)"
               />
 
               <UButton
                 v-if="job.application_whatsapp"
                 block
+                size="lg"
                 color="success"
                 variant="outline"
                 icon="i-mdi-whatsapp"
                 label="Apply via WhatsApp"
                 :href="`https://wa.me{job.application_whatsapp.replace(/\D/g, '')}`"
                 target="_blank"
-                class="rounded-full"
+                rel="noopener noreferrer"
+                class="min-h-11 rounded-full font-bold"
               />
 
               <UButton
                 v-if="job.application_email"
                 block
+                size="lg"
                 color="neutral"
                 variant="outline"
                 icon="i-mdi-email-outline"
                 label="Apply via Email"
-                :href="`https://wa.me${job.application_whatsapp?.replace(/\D/g, '')}`"
-                class="rounded-full"
+                :href="`mailto:${job.application_email}?subject=${encodeURIComponent(`Application: ${job.title}`)}`"
+                class="min-h-11 rounded-full font-bold"
               />
             </template>
           </template>
@@ -429,7 +510,7 @@ useSeoMeta({
         <!-- Employer Card -->
         <div
           v-if="job.employer_id"
-          class="space-y-3 rounded-2xl border border-default bg-default p-5"
+          class="space-y-3 rounded-3xl border border-default bg-default p-5 shadow-2xs"
         >
           <p class="text-[11px] font-extrabold tracking-wider text-muted uppercase">
             About Employer
@@ -437,58 +518,95 @@ useSeoMeta({
 
           <NuxtLink
             :to="{ path: '/jobs', query: { q: job.company_name } }"
-            class="group flex items-center gap-3 hover:opacity-90"
+            class="group flex items-center gap-3.5 hover:opacity-90"
           >
             <UAvatar
               :src="job.company_logo_url || undefined"
               :alt="job.company_name || 'Employer'"
-              size="lg"
-              class="shrink-0 rounded-xl"
+              size="xl"
+              class="shrink-0 rounded-2xl"
             />
             <div class="min-w-0 flex-1">
-              <div class="truncate text-sm font-bold text-highlighted group-hover:text-primary">
+              <div
+                class="truncate text-sm font-extrabold text-highlighted group-hover:text-secondary"
+              >
                 {{ job.company_name }}
               </div>
               <div class="text-xs text-muted">
-                {{ [job.city, job.state].filter(Boolean).join(', ') || 'Nigeria' }}
+                {{ [job.city, job.state].filter(Boolean).join(', ') || 'Verified Employer' }}
               </div>
             </div>
             <UIcon
               name="i-mdi-chevron-right"
-              class="size-5 shrink-0 text-muted group-hover:text-primary"
+              class="size-5 shrink-0 text-muted group-hover:text-secondary"
             />
           </NuxtLink>
         </div>
       </div>
     </div>
+
+    <!-- Fixed Mobile Bottom Apply Bar (< 1024px) -->
+    <div
+      v-if="
+        job && !(uid && job.employer_id === uid) && !existingApplication && job.status === 'open'
+      "
+      class="fixed inset-x-0 bottom-17 z-30 flex items-center gap-2.5 border-t border-default bg-default/95 px-4 py-3 backdrop-blur-md md:bottom-0 lg:hidden"
+    >
+      <UButton
+        size="lg"
+        :color="isJobSaved(job.id) ? 'primary' : 'neutral'"
+        :variant="isJobSaved(job.id) ? 'soft' : 'outline'"
+        :icon="isJobSaved(job.id) ? 'i-mdi-bookmark' : 'i-mdi-bookmark-outline'"
+        aria-label="Save job"
+        class="min-h-12 min-w-12 justify-center rounded-2xl"
+        @click="toggleSavedJob(job.id, job.title)"
+      />
+      <UButton
+        size="lg"
+        color="secondary"
+        variant="solid"
+        :icon="isCvRequired ? 'i-mdi-send' : 'i-mdi-lightning-bolt'"
+        :label="isCvRequired ? 'Apply Now' : 'Quick Apply'"
+        class="min-h-12 flex-1 justify-center rounded-2xl font-extrabold shadow-sm"
+        @click="openApplyModal"
+      />
+    </div>
+
     <!-- Apply Modal -->
     <UModal v-model:open="applyModalOpen" :title="`Apply for ${job?.title ?? ''}`">
       <template #body>
         <form class="space-y-4" @submit.prevent="handleSubmitApplication">
           <UFormField label="Full Name *">
-            <UInput v-model="applyForm.fullName" class="w-full" />
+            <UInput v-model="applyForm.fullName" size="lg" class="w-full" />
           </UFormField>
 
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <UFormField label="Email Address *">
-              <UInput v-model="applyForm.email" type="email" class="w-full" />
+              <UInput v-model="applyForm.email" size="lg" type="email" class="w-full" />
             </UFormField>
 
             <UFormField
               :label="isBlueCollar || !isCvRequired ? 'Phone / WhatsApp *' : 'Phone Number'"
             >
-              <UInput v-model="applyForm.phone" type="tel" placeholder="+234..." class="w-full" />
+              <UInput
+                v-model="applyForm.phone"
+                size="lg"
+                type="tel"
+                placeholder="+238..."
+                class="w-full"
+              />
             </UFormField>
           </div>
 
           <!-- Trade Experience & Skills (Shown for Blue-Collar / Quick-Apply roles) -->
           <div
             v-if="isBlueCollar || !isCvRequired"
-            class="grid grid-cols-1 gap-3 rounded-xl border border-primary/25 bg-primary/5 p-3.5 sm:grid-cols-3"
+            class="grid grid-cols-1 gap-3 rounded-2xl border border-secondary/25 bg-secondary/5 p-3.5 sm:grid-cols-3"
           >
             <UFormField label="Years of Experience *">
               <UInput
                 v-model.number="applyForm.yearsExperience"
+                size="lg"
                 type="number"
                 min="0"
                 max="50"
@@ -499,16 +617,17 @@ useSeoMeta({
             <UFormField label="Your Trade / Practical Skills" class="sm:col-span-2">
               <UInput
                 v-model="applyForm.tradeSkills"
-                placeholder="e.g., Valid Class E license, AC repairs, POP installation..."
+                size="lg"
+                placeholder="e.g., Valid driver license, AC repairs, delivery rider..."
                 class="w-full"
               />
             </UFormField>
           </div>
 
           <!-- CV Selection / Upload -->
-          <div class="space-y-2 rounded-xl border border-default bg-muted/20 p-3.5">
+          <div class="space-y-2.5 rounded-2xl border border-default bg-muted/20 p-4">
             <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-bold text-highlighted">
+              <span class="text-xs font-extrabold text-highlighted">
                 {{
                   isCvRequired
                     ? 'Upload Resume / CV (PDF or DOCX, max 5MB) *'
@@ -523,12 +642,12 @@ useSeoMeta({
                 @change="handleCvSelect"
               />
               <UButton
-                size="xs"
-                color="primary"
+                size="md"
+                color="secondary"
                 variant="outline"
                 icon="i-mdi-upload"
-                :label="isCvRequired ? 'Upload New CV' : 'Attach CV'"
-                class="shrink-0 rounded-full"
+                :label="isCvRequired ? 'Upload CV' : 'Attach CV'"
+                class="min-h-10 shrink-0 rounded-full px-4 font-bold"
                 @click="cvInputRef?.click()"
               />
             </div>
@@ -541,7 +660,7 @@ useSeoMeta({
             </div>
 
             <div v-if="selectedCvFile" class="space-y-2 pt-1">
-              <div class="flex items-center gap-2 text-xs font-semibold text-success">
+              <div class="flex items-center gap-2 text-xs font-bold text-success">
                 <UIcon name="i-mdi-file-check-outline" class="size-4" />
                 <span class="truncate">{{ selectedCvFile.name }}</span>
               </div>
@@ -561,19 +680,22 @@ useSeoMeta({
             />
           </UFormField>
 
-          <div class="flex justify-end gap-2 pt-1">
+          <div class="grid grid-cols-2 gap-2.5 pt-1 sm:flex sm:justify-end">
             <UButton
+              size="lg"
               color="neutral"
-              variant="ghost"
+              variant="outline"
               label="Cancel"
+              class="min-h-11 justify-center rounded-2xl px-5 font-bold"
               @click="applyModalOpen = false"
             />
             <UButton
               type="submit"
-              color="primary"
+              size="lg"
+              color="secondary"
               variant="solid"
               label="Submit Application"
-              class="rounded-full font-bold"
+              class="min-h-11 justify-center rounded-2xl px-6 font-extrabold"
               :loading="submitting"
             />
           </div>

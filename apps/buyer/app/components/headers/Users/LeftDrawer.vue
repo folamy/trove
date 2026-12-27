@@ -46,11 +46,20 @@ function normalizeIcon(icon?: string): string {
   return icon.startsWith('i-') ? icon : `i-${icon}`
 }
 
-function isLinkActive(linkPath: string): boolean {
-  const current = route.path.replace(/\/+$/, '') || '/'
-  const target = linkPath.replace(/\/+$/, '') || '/'
-  if (target === '/store') {
-    return current === '/store'
+const isLinkActive = (linkPath?: string) => {
+  if (!linkPath) {
+    return false
+  }
+  const current = route.path.replace(/\/$/, '') || '/'
+  const target = linkPath.replace(/\/$/, '') || '/'
+
+  if (
+    target === '/store' ||
+    target === '/' ||
+    target === '/account' ||
+    target === '/users/orders'
+  ) {
+    return current === target
   }
   return current === target || current.startsWith(`${target}/`)
 }

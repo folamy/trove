@@ -1,6 +1,4 @@
 <script setup lang="ts">
-definePageMeta({ layout: false })
-
 interface KitchenSellerInfo {
   id: string
   business_name: string
@@ -35,14 +33,9 @@ interface KitchenDishWithSeller {
   sellers: KitchenSellerInfo | null
 }
 
-const mobileDrawerOpen = ref(false)
-
 const route = useRoute()
 const client = useSupabaseClient<Database>()
 const toast = useToast()
-const config = useRuntimeConfig()
-const sellerUrl = computed(() => String(config.public.sellerUrl || '').replace(/\/$/, ''))
-const { cartLength } = storeToRefs(useUserCart())
 const { profile } = useUserProfile()
 
 const formatPrice = (price: number) => usePriceFormatter(price)
@@ -59,13 +52,7 @@ const activeOrderType = ref<'all' | 'instant' | 'preorder'>('all')
 const activeCategory = ref<string>('all')
 const bagDrawerOpen = ref(false)
 
-const navigation = [
-  { label: 'Shop Retail', to: '/retail', icon: 'i-mdi-shopping-outline' },
-  { label: 'Trove Kitchen', to: '/kitchen', icon: 'i-mdi-silverware-fork-knife' },
-  { label: 'Rentals', to: '/rentals', icon: 'i-mdi-car-key' },
-  { label: 'Job Board', to: '/jobs', icon: 'i-mdi-briefcase-outline' },
-  { label: 'Verified Stores', to: '/stores', icon: 'i-mdi-storefront-outline' }
-]
+const popularCravings = ['Jollof', 'Amala', 'Suya', 'Shawarma', 'Soup', 'Platter']
 
 onMounted(() => {
   if (!selectedState.value && profile.value?.state) {
@@ -433,6 +420,13 @@ function handleAddToKitchenBag() {
   })
 }
 
+function applyCraving(chip: string) {
+  searchQuery.value = chip
+  nextTick(() => {
+    document.getElementById('kitchen-menu')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  })
+}
+
 useHead({
   title: 'Trove Kitchen — Hot Meals & Event Catering Delivered Fast',
   meta: [
@@ -445,859 +439,734 @@ useHead({
 })
 </script>
 <template>
-  <UApp>
-    <div class="min-h-dvh bg-default pb-24 text-default md:pb-0">
+  <div>
+    <!-- Asymmetric Culinary Hero Stage -->
+    <section
+      class="relative overflow-hidden border-b border-default bg-linear-to-br from-warning/10 via-elevated/40 to-default py-10 sm:py-14"
+    >
       <div
-        class="flex h-8 items-center justify-center gap-2 bg-amber-950 px-3 text-center text-[11px] font-medium text-amber-100"
+        aria-hidden="true"
+        class="pointer-events-none absolute -top-24 -left-24 h-80 w-80 rounded-full bg-warning/15 blur-3xl"
+      />
+
+      <div
+        class="relative mx-auto grid max-w-7xl grid-cols-1 items-center gap-8 px-4 sm:px-6 lg:grid-cols-12"
       >
-        <span>Hot meals & event platters • Road-distance Trove Rider dispatch</span>
-        <span class="hidden text-amber-400 sm:inline">•</span>
-        <a
-          :href="sellerUrl"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="hidden font-bold text-amber-400 hover:underline sm:inline"
-        >
-          List Your Kitchen →
-        </a>
-      </div>
-
-      <header class="sticky top-0 z-40 border-b border-default bg-default/95 backdrop-blur-md">
-        <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
-          <div class="flex items-center gap-3">
-            <NuxtLink to="/" class="inline-flex shrink-0 items-center">
-              <img src="/icons/light-logo.png" alt="Trove" class="h-9 w-auto dark:hidden" />
-              <img src="/icons/dark-logo.png" alt="Trove" class="hidden h-9 w-auto dark:block" />
-            </NuxtLink>
-
-            <nav class="hidden items-center gap-1 rounded-full bg-muted p-1 lg:flex">
-              <NuxtLink
-                to="/retail"
-                class="rounded-full px-3.5 py-1.5 text-xs font-semibold text-muted transition hover:text-primary"
-              >
-                Retail
-              </NuxtLink>
-              <NuxtLink
-                to="/kitchen"
-                class="rounded-full bg-warning px-3.5 py-1.5 text-xs font-extrabold text-white shadow-xs"
-              >
-                Kitchen
-              </NuxtLink>
-              <NuxtLink
-                to="/rentals"
-                class="rounded-full px-3.5 py-1.5 text-xs font-semibold text-muted transition hover:text-primary"
-              >
-                Rentals
-              </NuxtLink>
-              <NuxtLink
-                to="/jobs"
-                class="rounded-full px-3.5 py-1.5 text-xs font-semibold text-muted transition hover:text-primary"
-              >
-                Jobs
-              </NuxtLink>
-            </nav>
+        <!-- Left Culinary Copy (6 cols) -->
+        <div class="min-w-0 space-y-5 lg:col-span-6">
+          <div class="flex flex-wrap items-center gap-2">
+            <div
+              class="inline-flex items-center gap-2 rounded-full border border-warning/30 bg-default/90 px-4 py-1.5 text-xs font-extrabold tracking-wider text-warning shadow-2xs backdrop-blur-md"
+            >
+              <UIcon name="i-mdi-fire" class="size-4" />
+              <span>TROVE KITCHEN & CATERING</span>
+            </div>
+            <span class="text-xs font-bold text-muted">
+              {{ featuredKitchens.length }} active kitchen(s) • {{ filteredDishes.length }} dish(es)
+            </span>
           </div>
 
-          <div class="hidden max-w-md flex-1 md:block">
-            <UInput
-              v-model="searchQuery"
-              icon="i-mdi-magnify"
-              size="lg"
-              placeholder="Craving jollof, amala, suya, or a kitchen?"
-              class="w-full"
-            />
-          </div>
+          <h1
+            class="font-display text-4xl font-extrabold tracking-tight text-highlighted sm:text-5xl lg:leading-[1.08]"
+          >
+            Hot meals & catering,
+            <span class="block text-warning">straight to your door.</span>
+          </h1>
 
-          <div class="flex items-center gap-2">
+          <p class="max-w-lg text-sm leading-relaxed text-muted sm:text-base">
+            Customize your swallows, proteins, and takeaway packaging—with transparent road-km
+            dispatch by Trove Riders.
+          </p>
+
+          <div class="flex flex-wrap items-center gap-3 pt-1">
             <UButton
-              size="md"
+              size="xl"
               color="warning"
               variant="solid"
               icon="i-mdi-shopping-outline"
-              class="min-h-10 rounded-full px-4 font-bold"
+              class="min-h-12 rounded-full px-6 font-extrabold shadow-sm"
               @click="bagDrawerOpen = true"
             >
-              <span class="hidden md:inline">Meal Bag</span>
+              <span>Open Meal Bag</span>
               <UBadge
                 v-if="bagItemCount > 0"
                 color="neutral"
                 variant="solid"
-                size="xs"
-                class="ml-1 font-extrabold"
+                size="sm"
+                class="ml-1.5 font-extrabold"
               >
                 {{ bagItemCount }}
               </UBadge>
             </UButton>
 
             <UButton
-              v-if="cartLength"
-              size="md"
+              to="/users/orders/kitchen-orders"
+              size="xl"
               color="neutral"
               variant="outline"
-              icon="i-mdi-cart-outline"
-              to="/cart"
-              class="hidden min-h-10 rounded-full md:inline-flex"
-            >
-              <UBadge color="primary" size="xs">{{ cartLength }}</UBadge>
-            </UButton>
-
-            <DarkModeSwitch color="neutral" variant="ghost" size="md" />
-            <BuyerAccountMenu />
-            <UButton
-              size="md"
-              color="neutral"
-              variant="outline"
-              icon="i-mdi-menu"
-              aria-label="Open menu"
-              class="min-h-10 rounded-xl lg:hidden"
-              @click="mobileDrawerOpen = true"
+              icon="i-mdi-pot-steam-outline"
+              label="My Meal Orders"
+              class="min-h-12 rounded-full bg-default px-6 font-bold"
             />
           </div>
         </div>
-        <!-- Mobile Navigation Slideover -->
-        <USlideover v-model:open="mobileDrawerOpen" title="Explore Trove" side="right">
-          <template #body>
-            <div class="flex h-full flex-col justify-between gap-6">
-              <nav class="flex flex-col gap-2">
-                <NuxtLink
-                  v-for="item in navigation"
-                  :key="item.to"
-                  :to="item.to"
-                  class="flex min-h-12 items-center gap-3.5 rounded-2xl border border-default bg-elevated/40 px-4 py-3 text-base font-bold text-highlighted transition active:scale-[0.99]"
-                  @click="mobileDrawerOpen = false"
-                >
-                  <UIcon :name="item.icon" class="size-6 text-warning" />
-                  <span>{{ item.label }}</span>
-                </NuxtLink>
 
-                <NuxtLink
-                  v-if="cartLength > 0"
-                  to="/cart"
-                  class="flex min-h-12 items-center justify-between rounded-2xl border border-default bg-elevated/40 px-4 py-3 text-base font-bold text-highlighted transition"
-                  @click="mobileDrawerOpen = false"
-                >
-                  <div class="flex items-center gap-3.5">
-                    <UIcon name="i-mdi-cart-outline" class="size-6 text-primary" />
-                    <span>Retail Cart</span>
-                  </div>
-                  <UBadge color="primary" size="sm" :label="String(cartLength)" />
-                </NuxtLink>
-              </nav>
+        <!-- Right Interactive Delivery Location & Cravings Dock (6 cols) -->
+        <div class="min-w-0 lg:col-span-6">
+          <div
+            class="space-y-4 rounded-3xl border border-default bg-default/95 p-5 shadow-xl backdrop-blur-xl sm:p-6"
+          >
+            <div class="flex items-center justify-between">
+              <div class="text-sm font-extrabold text-highlighted">
+                Find Kitchens & Dishes Near You
+              </div>
+              <UBadge
+                color="warning"
+                variant="soft"
+                size="xs"
+                label="Live Menu"
+                class="rounded-full font-bold"
+              />
+            </div>
 
-              <div class="flex flex-col gap-3 border-t border-default pt-4">
+            <UInput
+              v-model="searchQuery"
+              size="xl"
+              icon="i-mdi-magnify"
+              placeholder="Craving jollof, amala, suya, or a kitchen?"
+              class="w-full"
+            >
+              <template v-if="searchQuery" #trailing>
                 <UButton
-                  block
-                  size="lg"
-                  color="warning"
-                  variant="outline"
-                  icon="i-mdi-pot-steam-outline"
-                  label="My Kitchen Orders"
-                  to="/users/orders/kitchen-orders"
-                  class="rounded-full font-bold"
-                  @click="mobileDrawerOpen = false"
+                  round
+                  size="sm"
+                  color="neutral"
+                  variant="ghost"
+                  icon="i-mdi-close"
+                  @click="searchQuery = ''"
                 />
-                <UButton
-                  block
+              </template>
+            </UInput>
+
+            <!-- One-Tap Craving Chips -->
+            <div
+              class="no-scrollbar flex items-center gap-2 overflow-x-auto [scrollbar-width:none]"
+            >
+              <span class="shrink-0 text-xs font-extrabold text-warning">Cravings:</span>
+              <button
+                v-for="chip in popularCravings"
+                :key="chip"
+                type="button"
+                class="min-h-9 shrink-0 cursor-pointer rounded-full border border-default bg-elevated/60 px-3.5 text-xs font-bold text-highlighted transition hover:border-warning hover:bg-warning hover:text-white active:scale-95"
+                @click="applyCraving(chip)"
+              >
+                {{ chip }}
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 gap-3 border-t border-default pt-3 sm:grid-cols-2">
+              <UFormField label="Delivery State">
+                <USelectMenu
+                  v-model="selectedState"
+                  :items="stateItems"
                   size="lg"
-                  color="primary"
-                  variant="solid"
-                  icon="i-mdi-storefront-outline"
-                  label="List Your Kitchen on Trove"
-                  :href="`${sellerUrl}/login?tab=signup`"
-                  class="rounded-full font-bold"
+                  icon="i-mdi-map-outline"
+                  placeholder="All States"
+                  class="w-full"
+                />
+              </UFormField>
+
+              <UFormField label="Delivery City / LGA">
+                <USelectMenu
+                  v-model="selectedCity"
+                  :items="ngLocations.combined"
+                  size="lg"
+                  icon="i-mdi-map-marker-outline"
+                  :placeholder="selectedState ? 'All Cities / LGAs' : 'Select state first'"
+                  :disabled="!selectedState"
+                  :loading="locationsStatus === 'pending'"
+                  class="w-full"
+                />
+              </UFormField>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="mx-auto max-w-7xl space-y-8 px-4 py-6 sm:px-6 sm:py-10">
+      <!-- Featured Kitchens & Caterers Horizontal Rail -->
+      <section v-if="featuredKitchens.length > 0" class="space-y-3.5">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-[11px] font-extrabold tracking-widest text-warning uppercase">
+              LOCAL KITCHENS
+            </p>
+            <h2 class="text-lg font-extrabold text-highlighted sm:text-xl">
+              Kitchens & Caterers Near You
+            </h2>
+          </div>
+          <UButton
+            v-if="selectedKitchenId !== 'all'"
+            size="md"
+            color="warning"
+            variant="soft"
+            icon="i-mdi-close"
+            label="Show All Kitchens"
+            class="min-h-10 rounded-full px-4 font-bold"
+            @click="selectedKitchenId = 'all'"
+          />
+        </div>
+
+        <div class="no-scrollbar flex gap-3 overflow-x-auto pb-2 [scrollbar-width:none]">
+          <button
+            v-for="k in featuredKitchens"
+            :key="k.id"
+            type="button"
+            class="flex min-w-68 shrink-0 cursor-pointer items-center gap-3.5 rounded-3xl border p-3.5 text-left transition active:scale-[0.99] sm:min-w-76"
+            :class="
+              selectedKitchenId === k.id
+                ? 'border-warning bg-warning/10 shadow-sm'
+                : 'border-default bg-default hover:border-warning/50'
+            "
+            @click="selectedKitchenId = selectedKitchenId === k.id ? 'all' : k.id"
+          >
+            <img
+              :src="k.logo_url || '/store/bg-1.jpg'"
+              :alt="k.business_name"
+              class="size-15 shrink-0 rounded-2xl border border-default object-cover"
+            />
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1">
+                <span class="truncate text-sm font-extrabold text-highlighted">
+                  {{ k.business_name }}
+                </span>
+                <UIcon
+                  v-if="k.is_verified"
+                  name="i-mdi-check-decagram"
+                  class="size-4 shrink-0 text-warning"
                 />
               </div>
+              <div class="truncate text-xs text-muted">
+                {{ [k.city, k.state].filter(Boolean).join(', ') || 'Local Kitchen' }}
+              </div>
+              <div class="mt-1 flex items-center gap-2 text-[11px] font-bold">
+                <span :class="k.kitchen_is_open ? 'text-success' : 'text-error'">
+                  {{ k.kitchen_is_open ? '● Open Now' : '● Busy' }}
+                </span>
+                <span class="text-muted">• {{ k.dishCount }} dishes</span>
+              </div>
             </div>
-          </template>
-        </USlideover>
-      </header>
+          </button>
+        </div>
+      </section>
+      <!-- Large Touch-Friendly Mode & Category Chips -->
+      <section id="kitchen-menu" class="scroll-mt-24 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap gap-2">
+            <UButton
+              size="lg"
+              :color="activeOrderType === 'all' ? 'warning' : 'neutral'"
+              :variant="activeOrderType === 'all' ? 'solid' : 'outline'"
+              label="All Menus"
+              class="min-h-11 rounded-full px-5 font-bold"
+              @click="activeOrderType = 'all'"
+            />
+            <UButton
+              size="lg"
+              :color="activeOrderType === 'instant' ? 'warning' : 'neutral'"
+              :variant="activeOrderType === 'instant' ? 'solid' : 'outline'"
+              icon="i-mdi-lightning-bolt-outline"
+              label="Instant Meals"
+              class="min-h-11 rounded-full px-5 font-bold"
+              @click="activeOrderType = 'instant'"
+            />
+            <UButton
+              size="lg"
+              :color="activeOrderType === 'preorder' ? 'warning' : 'neutral'"
+              :variant="activeOrderType === 'preorder' ? 'solid' : 'outline'"
+              icon="i-mdi-calendar-clock-outline"
+              label="Event Catering"
+              class="min-h-11 rounded-full px-5 font-bold"
+              @click="activeOrderType = 'preorder'"
+            />
+          </div>
 
-      <section
-        class="border-b border-default bg-linear-to-br from-amber-500/12 via-orange-500/8 to-default px-4 py-7 sm:px-6 sm:py-10"
-      >
-        <div class="mx-auto max-w-7xl space-y-5">
-          <div class="grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
-            <div class="space-y-2.5 lg:col-span-6">
-              <div class="flex flex-wrap items-center gap-2">
+          <UButton
+            v-if="
+              selectedState ||
+              selectedCity ||
+              selectedKitchenId !== 'all' ||
+              activeCategory !== 'all' ||
+              searchQuery
+            "
+            size="md"
+            color="neutral"
+            variant="ghost"
+            icon="i-mdi-refresh"
+            label="Reset Filters"
+            class="min-h-10 rounded-full px-4 font-bold"
+            @click="
+              () => {
+                selectedState = ''
+                selectedCity = ''
+                selectedKitchenId = 'all'
+                activeOrderType = 'all'
+                activeCategory = 'all'
+                searchQuery = ''
+              }
+            "
+          />
+        </div>
+
+        <div class="no-scrollbar flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+          <UButton
+            size="md"
+            :color="activeCategory === 'all' ? 'primary' : 'neutral'"
+            :variant="activeCategory === 'all' ? 'soft' : 'outline'"
+            label="All Categories"
+            class="min-h-10 shrink-0 rounded-full px-4 font-bold"
+            @click="activeCategory = 'all'"
+          />
+          <UButton
+            v-for="cat in KITCHEN_CATEGORIES"
+            :key="cat.value"
+            size="md"
+            :color="activeCategory === cat.value ? 'primary' : 'neutral'"
+            :variant="activeCategory === cat.value ? 'soft' : 'outline'"
+            :icon="cat.icon"
+            :label="cat.label"
+            class="min-h-10 shrink-0 rounded-full px-4 font-semibold"
+            @click="activeCategory = cat.value"
+          />
+        </div>
+      </section>
+
+      <!-- Sponsored Kitchen Picks -->
+      <section v-if="filteredSponsoredDishes.length > 0" class="space-y-3">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <UIcon name="i-mdi-bullhorn-outline" class="size-5 text-warning" />
+            <h2 class="text-base font-extrabold text-highlighted sm:text-lg">
+              Sponsored Kitchen Picks
+            </h2>
+          </div>
+          <UBadge color="warning" variant="subtle" size="sm" label="Promoted" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+          <article
+            v-for="entry in filteredSponsoredDishes"
+            :key="entry.adId"
+            class="flex flex-col justify-between overflow-hidden rounded-3xl border border-warning/50 bg-warning/5 transition hover:shadow-md"
+          >
+            <div>
+              <div class="relative aspect-4/3 w-full bg-muted">
+                <img
+                  :src="entry.dish.images?.[0] || '/store/bg-1.jpg'"
+                  :alt="entry.dish.name"
+                  class="size-full object-cover"
+                />
                 <UBadge
                   color="warning"
                   variant="solid"
-                  size="md"
-                  icon="i-mdi-fire"
-                  label="TROVE KITCHEN"
-                  class="rounded-full px-3.5 font-extrabold"
+                  size="xs"
+                  label="SPONSORED"
+                  class="absolute top-2.5 left-2.5 rounded-full font-extrabold"
                 />
-                <span class="text-xs font-semibold text-muted">
-                  {{ featuredKitchens.length }} active kitchen(s) • {{ filteredDishes.length }}
-                  dish(es)
-                </span>
               </div>
-
-              <h1
-                class="font-display text-3xl font-extrabold tracking-tight text-highlighted sm:text-4xl lg:text-5xl"
-              >
-                Hot meals & catering, <span class="text-warning">straight to your door.</span>
-              </h1>
-              <p class="max-w-xl text-sm leading-relaxed text-muted">
-                Customize your swallows, proteins, and takeaway packaging—with transparent road-km
-                delivery by Trove Riders.
-              </p>
+              <div class="space-y-1 p-3.5">
+                <div class="truncate text-[11px] font-semibold text-muted">
+                  {{ entry.dish.sellers?.business_name }}
+                </div>
+                <h3 class="line-clamp-1 text-xs font-extrabold text-highlighted sm:text-sm">
+                  {{ entry.dish.name }}
+                </h3>
+                <div class="text-sm font-extrabold text-primary sm:text-base">
+                  {{ formatPrice(effectiveBasePrice(entry.dish)) }}
+                </div>
+              </div>
             </div>
 
-            <div
-              class="space-y-3 rounded-3xl border border-default bg-default p-4 shadow-md sm:p-5 lg:col-span-6"
-            >
-              <UInput
-                v-model="searchQuery"
-                size="lg"
-                icon="i-mdi-magnify"
-                placeholder="Search dishes, swallows, grills, or kitchens..."
-                class="w-full md:hidden"
+            <div class="p-3.5 pt-0">
+              <UButton
+                block
+                size="md"
+                color="warning"
+                variant="solid"
+                icon="i-mdi-plus"
+                label="Customize"
+                class="min-h-11 rounded-2xl font-extrabold"
+                :disabled="!entry.dish.is_available || !entry.dish.sellers?.kitchen_is_open"
+                @click="handleSponsoredDishClick(entry)"
               />
-
-              <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <UFormField label="Delivery State">
-                  <USelectMenu
-                    v-model="selectedState"
-                    :items="stateItems"
-                    size="lg"
-                    icon="i-mdi-map-outline"
-                    placeholder="All States"
-                    class="w-full"
-                  />
-                </UFormField>
-
-                <UFormField label="Delivery City / LGA">
-                  <USelectMenu
-                    v-model="selectedCity"
-                    :items="ngLocations.combined"
-                    size="lg"
-                    icon="i-mdi-map-marker-outline"
-                    :placeholder="selectedState ? 'All Cities / LGAs' : 'Select state first'"
-                    :disabled="!selectedState"
-                    :loading="locationsStatus === 'pending'"
-                    class="w-full"
-                  />
-                </UFormField>
-              </div>
             </div>
-          </div>
+          </article>
         </div>
       </section>
-      <main class="mx-auto max-w-7xl space-y-8 px-4 py-6 sm:px-6 sm:py-8">
-        <!-- Featured Kitchens & Caterers Horizontal Rail -->
-        <section v-if="featuredKitchens.length > 0" class="space-y-3">
-          <div class="flex items-center justify-between">
-            <h2 class="text-base font-extrabold text-highlighted sm:text-lg">
-              Kitchens & Caterers Near You
-            </h2>
-            <UButton
-              v-if="selectedKitchenId !== 'all'"
-              size="md"
-              color="warning"
-              variant="soft"
-              icon="i-mdi-close"
-              label="Show All Kitchens"
-              class="rounded-full font-bold"
-              @click="selectedKitchenId = 'all'"
-            />
-          </div>
 
-          <div class="flex gap-3 overflow-x-auto pb-2">
-            <button
-              v-for="k in featuredKitchens"
-              :key="k.id"
-              type="button"
-              class="flex min-w-64 shrink-0 items-center gap-3 rounded-2xl border p-3.5 text-left transition active:scale-[0.99] sm:min-w-72"
-              :class="
-                selectedKitchenId === k.id
-                  ? 'border-warning bg-warning/10 shadow-sm'
-                  : 'border-default bg-default hover:border-warning/50'
-              "
-              @click="selectedKitchenId = selectedKitchenId === k.id ? 'all' : k.id"
-            >
-              <img
-                :src="k.logo_url || '/store/bg-1.jpg'"
-                :alt="k.business_name"
-                class="size-14 shrink-0 rounded-2xl border border-default object-cover"
-              />
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-1">
-                  <span class="truncate text-sm font-extrabold text-highlighted">
-                    {{ k.business_name }}
-                  </span>
-                  <UIcon
-                    v-if="k.is_verified"
-                    name="i-mdi-check-decagram"
-                    class="size-4 shrink-0 text-warning"
-                  />
-                </div>
-                <div class="truncate text-xs text-muted">
-                  {{ [k.city, k.state].filter(Boolean).join(', ') || 'Local Kitchen' }}
-                </div>
-                <div class="mt-1 flex items-center gap-2 text-[11px] font-bold">
-                  <span :class="k.kitchen_is_open ? 'text-success' : 'text-error'">
-                    {{ k.kitchen_is_open ? '● Open Now' : '● Busy' }}
-                  </span>
-                  <span class="text-muted">• {{ k.dishCount }} dishes</span>
-                </div>
-              </div>
-            </button>
-          </div>
-        </section>
+      <!-- Main Dishes Grid -->
+      <section class="pb-10">
+        <div v-if="status === 'pending'" class="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+          <USkeleton v-for="n in 8" :key="n" class="h-72 rounded-3xl" />
+        </div>
 
-        <!-- Large Touch-Friendly Mode & Category Chips -->
-        <section class="space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex flex-wrap gap-2">
-              <UButton
-                size="md"
-                :color="activeOrderType === 'all' ? 'warning' : 'neutral'"
-                :variant="activeOrderType === 'all' ? 'solid' : 'outline'"
-                label="All Menus"
-                class="min-h-10 rounded-full px-4 font-bold"
-                @click="activeOrderType = 'all'"
-              />
-              <UButton
-                size="md"
-                :color="activeOrderType === 'instant' ? 'warning' : 'neutral'"
-                :variant="activeOrderType === 'instant' ? 'solid' : 'outline'"
-                icon="i-mdi-lightning-bolt-outline"
-                label="Instant Meals"
-                class="min-h-10 rounded-full px-4 font-bold"
-                @click="activeOrderType = 'instant'"
-              />
-              <UButton
-                size="md"
-                :color="activeOrderType === 'preorder' ? 'warning' : 'neutral'"
-                :variant="activeOrderType === 'preorder' ? 'solid' : 'outline'"
-                icon="i-mdi-calendar-clock-outline"
-                label="Event Catering"
-                class="min-h-10 rounded-full px-4 font-bold"
-                @click="activeOrderType = 'preorder'"
-              />
-            </div>
+        <div
+          v-else-if="filteredDishes.length === 0"
+          class="flex flex-col items-center justify-center gap-3 rounded-3xl border border-default bg-elevated/40 px-4 py-16 text-center"
+        >
+          <UIcon name="i-mdi-silverware-clean" class="size-12 text-muted" />
+          <h3 class="text-base font-extrabold text-highlighted">No dishes match your filters</h3>
+          <p class="max-w-sm text-xs text-muted">
+            Try selecting another City/LGA or clearing your search term to explore all kitchens.
+          </p>
+        </div>
 
-            <UButton
-              v-if="
-                selectedState ||
-                selectedCity ||
-                selectedKitchenId !== 'all' ||
-                activeCategory !== 'all' ||
-                searchQuery
-              "
-              size="md"
-              color="neutral"
-              variant="ghost"
-              icon="i-mdi-refresh"
-              label="Reset Filters"
-              class="min-h-10 rounded-full"
-              @click="
-                () => {
-                  selectedState = ''
-                  selectedCity = ''
-                  selectedKitchenId = 'all'
-                  activeOrderType = 'all'
-                  activeCategory = 'all'
-                  searchQuery = ''
-                }
-              "
-            />
-          </div>
-
-          <div class="flex gap-2 overflow-x-auto pb-1">
-            <UButton
-              size="md"
-              :color="activeCategory === 'all' ? 'primary' : 'neutral'"
-              :variant="activeCategory === 'all' ? 'soft' : 'outline'"
-              label="All Categories"
-              class="min-h-10 shrink-0 rounded-full px-4 font-bold"
-              @click="activeCategory = 'all'"
-            />
-            <UButton
-              v-for="cat in KITCHEN_CATEGORIES"
-              :key="cat.value"
-              size="md"
-              :color="activeCategory === cat.value ? 'primary' : 'neutral'"
-              :variant="activeCategory === cat.value ? 'soft' : 'outline'"
-              :icon="cat.icon"
-              :label="cat.label"
-              class="min-h-10 shrink-0 rounded-full px-4 font-semibold"
-              @click="activeCategory = cat.value"
-            />
-          </div>
-        </section>
-
-        <!-- Sponsored Kitchen Picks -->
-        <section v-if="filteredSponsoredDishes.length > 0" class="space-y-3">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-2">
-              <UIcon name="i-mdi-bullhorn-outline" class="size-5 text-warning" />
-              <h2 class="text-base font-extrabold text-highlighted sm:text-lg">
-                Sponsored Kitchen Picks
-              </h2>
-            </div>
-            <UBadge color="warning" variant="subtle" size="sm" label="Promoted" />
-          </div>
-
-          <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-            <article
-              v-for="entry in filteredSponsoredDishes"
-              :key="entry.adId"
-              class="flex flex-col justify-between overflow-hidden rounded-2xl border border-warning/50 bg-warning/5 transition hover:shadow-md"
-            >
-              <div>
-                <div class="relative aspect-4/3 w-full bg-muted">
-                  <img
-                    :src="entry.dish.images?.[0] || '/store/bg-1.jpg'"
-                    :alt="entry.dish.name"
-                    class="size-full object-cover"
-                  />
-                  <UBadge
-                    color="warning"
-                    variant="solid"
-                    size="xs"
-                    label="SPONSORED"
-                    class="absolute top-2 left-2 font-extrabold"
-                  />
-                </div>
-                <div class="space-y-1 p-3">
-                  <div class="truncate text-[11px] font-semibold text-muted">
-                    {{ entry.dish.sellers?.business_name }}
-                  </div>
-                  <h3 class="line-clamp-1 text-xs font-bold text-highlighted sm:text-sm">
-                    {{ entry.dish.name }}
-                  </h3>
-                  <div class="text-sm font-extrabold text-primary sm:text-base">
-                    {{ formatPrice(effectiveBasePrice(entry.dish)) }}
-                  </div>
-                </div>
-              </div>
-
-              <div class="p-3 pt-0">
-                <UButton
-                  block
-                  size="md"
-                  color="warning"
+        <div v-else class="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+          <article
+            v-for="dish in filteredDishes"
+            :key="dish.id"
+            class="flex flex-col justify-between overflow-hidden rounded-3xl border border-default bg-default shadow-xs transition hover:border-warning/60 hover:shadow-md"
+          >
+            <div>
+              <div class="relative aspect-4/3 w-full bg-muted">
+                <img
+                  :src="dish.images?.[0] || '/store/bg-1.jpg'"
+                  :alt="dish.name"
+                  class="size-full object-cover"
+                />
+                <UBadge
+                  :color="dish.order_type === 'preorder' ? 'secondary' : 'primary'"
                   variant="solid"
-                  icon="i-mdi-plus"
-                  label="Customize"
-                  class="min-h-10 rounded-xl font-bold"
-                  :disabled="!entry.dish.is_available || !entry.dish.sellers?.kitchen_is_open"
-                  @click="handleSponsoredDishClick(entry)"
+                  size="xs"
+                  :label="
+                    dish.order_type === 'preorder'
+                      ? `${dish.preorder_notice_hours}h Pre-Order`
+                      : `${dish.prep_minutes}m`
+                  "
+                  class="absolute top-2.5 left-2.5 rounded-full font-bold"
+                />
+                <UBadge
+                  v-if="!dish.is_available || !dish.sellers?.kitchen_is_open"
+                  color="error"
+                  variant="solid"
+                  size="xs"
+                  :label="!dish.sellers?.kitchen_is_open ? 'Busy' : 'Sold Out'"
+                  class="absolute top-2.5 right-2.5 rounded-full font-bold"
                 />
               </div>
-            </article>
+
+              <div class="space-y-1 p-3.5">
+                <div class="flex items-center gap-1 text-[11px] text-muted">
+                  <span class="truncate font-semibold">{{ dish.sellers?.business_name }}</span>
+                  <UIcon
+                    v-if="dish.sellers?.is_verified"
+                    name="i-mdi-check-decagram"
+                    class="size-3.5 shrink-0 text-warning"
+                  />
+                </div>
+
+                <h3 class="line-clamp-1 text-xs font-extrabold text-highlighted sm:text-sm">
+                  {{ dish.name }}
+                </h3>
+                <p class="line-clamp-2 text-[11px] text-muted sm:text-xs">
+                  {{ dish.description || 'Freshly prepared to order.' }}
+                </p>
+
+                <div class="pt-1">
+                  <span class="text-sm font-extrabold text-primary sm:text-base">
+                    {{ formatPrice(effectiveBasePrice(dish)) }}
+                  </span>
+                  <span
+                    v-if="dish.discount_percent > 0"
+                    class="ml-1 text-[11px] text-dimmed line-through"
+                  >
+                    {{ formatPrice(Number(dish.price)) }}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div class="p-3.5 pt-0">
+              <UButton
+                block
+                size="md"
+                color="primary"
+                variant="solid"
+                icon="i-mdi-plus"
+                label="Customize"
+                class="min-h-11 rounded-2xl font-extrabold"
+                :disabled="!dish.is_available || !dish.sellers?.kitchen_is_open"
+                @click="openCustomizer(dish)"
+              />
+            </div>
+          </article>
+        </div>
+      </section>
+    </div>
+    <!-- Floating Bag Summary Pill -->
+    <div
+      v-if="bagItemCount > 0"
+      class="fixed right-4 bottom-20 left-4 z-30 mx-auto flex max-w-xl items-center justify-between gap-3 rounded-2xl border border-warning/40 bg-slate-950 px-4 py-3 text-white shadow-2xl md:bottom-5"
+    >
+      <button type="button" class="text-left" @click="bagDrawerOpen = true">
+        <div class="text-[11px] text-slate-300">
+          {{ kitchenBag[0]?.kitchenName }} • {{ bagItemCount }} item(s)
+        </div>
+        <div class="text-base font-extrabold text-white">
+          {{ formatPrice(bagTotalAmount) }}
+        </div>
+      </button>
+
+      <div class="flex items-center gap-2">
+        <UButton
+          size="md"
+          color="neutral"
+          variant="soft"
+          label="Review"
+          class="min-h-10 rounded-xl font-bold"
+          @click="bagDrawerOpen = true"
+        />
+        <UButton
+          to="/kitchen/checkout"
+          size="md"
+          color="warning"
+          variant="solid"
+          trailing-icon="i-mdi-arrow-right"
+          label="Checkout"
+          class="min-h-10 rounded-xl px-4 font-extrabold"
+        />
+      </div>
+    </div>
+
+    <!-- Slide-Over Kitchen Bag Drawer -->
+    <USlideover
+      v-model:open="bagDrawerOpen"
+      title="Your Kitchen Bag"
+      :description="kitchenBag[0]?.kitchenName || 'Ready for Trove Rider dispatch'"
+    >
+      <template #body>
+        <div v-if="kitchenBag.length === 0" class="py-16 text-center text-sm text-muted">
+          Your meal bag is empty. Pick a dish to start customizing!
+        </div>
+
+        <div v-else class="space-y-4">
+          <div
+            v-for="item in kitchenBag"
+            :key="item.bagKey"
+            class="flex items-start justify-between gap-3 rounded-2xl border border-default p-3.5"
+          >
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="text-sm font-extrabold text-highlighted">
+                {{ item.quantity }}× {{ item.name }}
+              </div>
+              <div v-if="item.selectedModifiers.length > 0" class="text-xs text-muted">
+                {{
+                  item.selectedModifiers
+                    .map(m => `${m.quantity > 1 ? `${m.quantity}× ` : ''}${m.name}`)
+                    .join(', ')
+                }}
+              </div>
+              <div v-if="item.selectedPackaging" class="text-xs text-muted">
+                Pack: {{ item.selectedPackaging.name }} (+{{ formatPrice(item.packagingFee) }})
+              </div>
+              <div class="text-sm font-bold text-primary">
+                {{ formatPrice(item.unitPrice * item.quantity + item.packagingFee) }}
+              </div>
+            </div>
+
+            <UButton
+              size="md"
+              color="error"
+              variant="soft"
+              icon="i-mdi-delete-outline"
+              aria-label="Remove meal"
+              class="min-h-10 rounded-xl"
+              @click="removeBagItem(item.bagKey)"
+            />
           </div>
-        </section>
-        <!-- Main Dishes Grid -->
-        <section class="pb-8">
-          <div v-if="status === 'pending'" class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-            <USkeleton v-for="n in 8" :key="n" class="h-68 rounded-2xl" />
+
+          <div class="flex items-center justify-between border-t border-default pt-4">
+            <span class="text-sm font-semibold text-muted">Meals & Packaging Subtotal</span>
+            <span class="text-lg font-extrabold text-highlighted">
+              {{ formatPrice(bagTotalAmount) }}
+            </span>
+          </div>
+
+          <div class="flex gap-2.5 pt-2">
+            <UButton
+              size="lg"
+              color="neutral"
+              variant="outline"
+              label="Clear"
+              class="min-h-12 rounded-2xl px-4 font-bold"
+              @click="clearBag"
+            />
+            <UButton
+              to="/kitchen/checkout"
+              size="lg"
+              color="warning"
+              variant="solid"
+              trailing-icon="i-mdi-arrow-right"
+              label="Proceed to Checkout"
+              class="min-h-12 flex-1 justify-center rounded-2xl font-extrabold"
+              @click="bagDrawerOpen = false"
+            />
+          </div>
+        </div>
+      </template>
+    </USlideover>
+    <!-- Dish Customizer Slideover -->
+    <USlideover
+      v-model:open="customizerOpen"
+      :title="activeDish?.name || 'Customize Meal'"
+      :description="activeDish?.sellers?.business_name || ''"
+    >
+      <template #body>
+        <div v-if="activeDish" class="space-y-5">
+          <img
+            :src="activeDish.images?.[0] || '/store/bg-1.jpg'"
+            :alt="activeDish.name"
+            class="h-44 w-full rounded-2xl object-cover"
+          />
+
+          <p class="text-xs leading-relaxed text-muted">
+            {{ activeDish.description || 'Prepared fresh on order.' }}
+          </p>
+
+          <div
+            v-for="grp in activeDish.modifier_groups || []"
+            :key="grp.id"
+            class="space-y-2.5 rounded-2xl border border-default p-4"
+          >
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-bold text-highlighted">{{ grp.title }}</span>
+              <UBadge
+                :color="grp.required ? 'warning' : 'neutral'"
+                variant="subtle"
+                size="xs"
+                :label="grp.required ? 'Required' : `Optional (Max ${grp.maxSelect})`"
+              />
+            </div>
+
+            <div class="space-y-2">
+              <div
+                v-for="ch in grp.choices"
+                :key="ch.id"
+                class="flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 transition"
+                :class="
+                  getChoiceQty(grp.id, ch.id) > 0
+                    ? 'border-warning bg-warning/10 text-highlighted'
+                    : 'border-default text-default'
+                "
+              >
+                <div class="min-w-0 flex-1">
+                  <div class="text-xs font-bold sm:text-sm">{{ ch.name }}</div>
+                  <div class="text-[11px] text-muted">
+                    {{ ch.price > 0 ? `+${formatPrice(ch.price)} each` : 'Included' }}
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                  <UButton
+                    type="button"
+                    size="md"
+                    color="neutral"
+                    variant="outline"
+                    icon="i-mdi-minus"
+                    class="min-h-9 min-w-9 justify-center rounded-xl"
+                    :disabled="
+                      getChoiceQty(grp.id, ch.id) === 0 ||
+                      (grp.required && getGroupTotalSelected(grp.id) <= 1)
+                    "
+                    @click="decrementChoice(grp, ch)"
+                  />
+                  <span class="w-6 text-center text-sm font-extrabold">
+                    {{ getChoiceQty(grp.id, ch.id) }}
+                  </span>
+                  <UButton
+                    type="button"
+                    size="md"
+                    color="warning"
+                    variant="soft"
+                    icon="i-mdi-plus"
+                    class="min-h-9 min-w-9 justify-center rounded-xl"
+                    @click="incrementChoice(grp, ch)"
+                  />
+                </div>
+              </div>
+            </div>
           </div>
 
           <div
-            v-else-if="filteredDishes.length === 0"
-            class="flex flex-col items-center justify-center gap-3 rounded-3xl border border-default bg-elevated/40 px-4 py-16 text-center"
+            v-if="activeDish.requires_packaging"
+            class="space-y-2.5 rounded-2xl border border-default p-4"
           >
-            <UIcon name="i-mdi-silverware-clean" class="size-12 text-muted" />
-            <h3 class="text-base font-extrabold text-highlighted">No dishes match your filters</h3>
-            <p class="max-w-sm text-xs text-muted">
-              Try selecting another City/LGA or clearing your search term to explore all kitchens.
-            </p>
-          </div>
-
-          <div v-else class="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
-            <article
-              v-for="dish in filteredDishes"
-              :key="dish.id"
-              class="flex flex-col justify-between overflow-hidden rounded-2xl border border-default bg-default shadow-xs transition hover:border-warning/60 hover:shadow-md"
-            >
-              <div>
-                <div class="relative aspect-4/3 w-full bg-muted">
-                  <img
-                    :src="dish.images?.[0] || '/store/bg-1.jpg'"
-                    :alt="dish.name"
-                    class="size-full object-cover"
-                  />
-                  <UBadge
-                    :color="dish.order_type === 'preorder' ? 'secondary' : 'primary'"
-                    variant="solid"
-                    size="xs"
-                    :label="
-                      dish.order_type === 'preorder'
-                        ? `${dish.preorder_notice_hours}h Pre-Order`
-                        : `${dish.prep_minutes}m`
-                    "
-                    class="absolute top-2 left-2 font-bold"
-                  />
-                  <UBadge
-                    v-if="!dish.is_available || !dish.sellers?.kitchen_is_open"
-                    color="error"
-                    variant="solid"
-                    size="xs"
-                    :label="!dish.sellers?.kitchen_is_open ? 'Busy' : 'Sold Out'"
-                    class="absolute top-2 right-2 font-bold"
-                  />
-                </div>
-
-                <div class="space-y-1 p-3">
-                  <div class="flex items-center gap-1 text-[11px] text-muted">
-                    <span class="truncate font-semibold">{{ dish.sellers?.business_name }}</span>
-                    <UIcon
-                      v-if="dish.sellers?.is_verified"
-                      name="i-mdi-check-decagram"
-                      class="size-3.5 shrink-0 text-warning"
-                    />
-                  </div>
-
-                  <h3 class="line-clamp-1 text-xs font-extrabold text-highlighted sm:text-sm">
-                    {{ dish.name }}
-                  </h3>
-                  <p class="line-clamp-2 text-[11px] text-muted sm:text-xs">
-                    {{ dish.description || 'Freshly prepared to order.' }}
-                  </p>
-
-                  <div class="pt-1">
-                    <span class="text-sm font-extrabold text-primary sm:text-base">
-                      {{ formatPrice(effectiveBasePrice(dish)) }}
-                    </span>
-                    <span
-                      v-if="dish.discount_percent > 0"
-                      class="ml-1 text-[11px] text-dimmed line-through"
-                    >
-                      {{ formatPrice(Number(dish.price)) }}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div class="p-3 pt-0">
-                <UButton
-                  block
-                  size="md"
-                  color="primary"
-                  variant="solid"
-                  icon="i-mdi-plus"
-                  label="Customize"
-                  class="min-h-10 rounded-xl font-bold"
-                  :disabled="!dish.is_available || !dish.sellers?.kitchen_is_open"
-                  @click="openCustomizer(dish)"
-                />
-              </div>
-            </article>
-          </div>
-        </section>
-      </main>
-
-      <AppFooter />
-
-      <!-- Floating Bag Summary Pill -->
-      <div
-        v-if="bagItemCount > 0"
-        class="fixed right-4 bottom-18 left-4 z-30 mx-auto flex max-w-xl items-center justify-between gap-3 rounded-2xl border border-warning/40 bg-slate-950 px-4 py-3 text-white shadow-2xl md:bottom-5"
-      >
-        <button type="button" class="text-left" @click="bagDrawerOpen = true">
-          <div class="text-[11px] text-slate-300">
-            {{ kitchenBag[0]?.kitchenName }} • {{ bagItemCount }} item(s)
-          </div>
-          <div class="text-base font-extrabold text-white">
-            {{ formatPrice(bagTotalAmount) }}
-          </div>
-        </button>
-
-        <div class="flex items-center gap-2">
-          <UButton
-            size="md"
-            color="neutral"
-            variant="soft"
-            label="Review"
-            class="min-h-10 rounded-xl font-bold"
-            @click="bagDrawerOpen = true"
-          />
-          <UButton
-            to="/kitchen/checkout"
-            size="md"
-            color="warning"
-            variant="solid"
-            trailing-icon="i-mdi-arrow-right"
-            label="Checkout"
-            class="min-h-10 rounded-xl px-4 font-extrabold"
-          />
-        </div>
-      </div>
-
-      <!-- Slide-Over Kitchen Bag Drawer -->
-      <USlideover
-        v-model:open="bagDrawerOpen"
-        title="Your Kitchen Bag"
-        :description="kitchenBag[0]?.kitchenName || 'Ready for Trove Rider dispatch'"
-      >
-        <template #body>
-          <div v-if="kitchenBag.length === 0" class="py-16 text-center text-sm text-muted">
-            Your meal bag is empty. Pick a dish to start customizing!
-          </div>
-
-          <div v-else class="space-y-4">
-            <div
-              v-for="item in kitchenBag"
-              :key="item.bagKey"
-              class="flex items-start justify-between gap-3 rounded-2xl border border-default p-3.5"
-            >
-              <div class="min-w-0 flex-1 space-y-1">
-                <div class="text-sm font-extrabold text-highlighted">
-                  {{ item.quantity }}× {{ item.name }}
-                </div>
-                <div v-if="item.selectedModifiers.length > 0" class="text-xs text-muted">
-                  {{
-                    item.selectedModifiers
-                      .map(m => `${m.quantity > 1 ? `${m.quantity}× ` : ''}${m.name}`)
-                      .join(', ')
-                  }}
-                </div>
-                <div v-if="item.selectedPackaging" class="text-xs text-muted">
-                  Pack: {{ item.selectedPackaging.name }} (+{{ formatPrice(item.packagingFee) }})
-                </div>
-                <div class="text-sm font-bold text-primary">
-                  {{ formatPrice(item.unitPrice * item.quantity + item.packagingFee) }}
-                </div>
-              </div>
-
-              <UButton
-                size="md"
-                color="error"
-                variant="soft"
-                icon="i-mdi-delete-outline"
-                aria-label="Remove meal"
-                class="min-h-10 rounded-xl"
-                @click="removeBagItem(item.bagKey)"
-              />
-            </div>
-
-            <div class="flex items-center justify-between border-t border-default pt-4">
-              <span class="text-sm font-semibold text-muted">Meals & Packaging Subtotal</span>
-              <span class="text-lg font-extrabold text-highlighted">
-                {{ formatPrice(bagTotalAmount) }}
-              </span>
-            </div>
-
-            <div class="flex gap-2.5 pt-2">
-              <UButton
-                size="lg"
-                color="neutral"
-                variant="outline"
-                label="Clear"
-                class="min-h-12 rounded-2xl px-4 font-bold"
-                @click="clearBag"
-              />
-              <UButton
-                to="/kitchen/checkout"
-                size="lg"
-                color="warning"
-                variant="solid"
-                trailing-icon="i-mdi-arrow-right"
-                label="Proceed to Checkout"
-                class="min-h-12 flex-1 justify-center rounded-2xl font-extrabold"
-                @click="bagDrawerOpen = false"
-              />
+            <div class="text-sm font-bold text-highlighted">Choose Takeaway Packaging *</div>
+            <div class="space-y-2">
+              <button
+                v-for="pack in activeDishPackagingOptions"
+                :key="pack.id"
+                type="button"
+                class="flex min-h-11 w-full items-center justify-between rounded-xl border px-3.5 py-2.5 text-left text-xs font-semibold transition"
+                :class="
+                  selectedPackId === pack.id
+                    ? 'border-warning bg-warning/10 font-bold text-warning'
+                    : 'border-default text-default hover:border-warning/40'
+                "
+                @click="selectedPackId = pack.id"
+              >
+                <span>{{ pack.name }}</span>
+                <span>+{{ formatPrice(Number(pack.price)) }} / plate</span>
+              </button>
             </div>
           </div>
-        </template>
-      </USlideover>
-      <!-- Dish Customizer Slideover -->
-      <USlideover
-        v-model:open="customizerOpen"
-        :title="activeDish?.name || 'Customize Meal'"
-        :description="activeDish?.sellers?.business_name || ''"
-      >
-        <template #body>
-          <div v-if="activeDish" class="space-y-5">
-            <img
-              :src="activeDish.images?.[0] || '/store/bg-1.jpg'"
-              :alt="activeDish.name"
-              class="h-44 w-full rounded-2xl object-cover"
+
+          <UFormField label="Special Kitchen Notes (Optional)">
+            <UTextarea
+              v-model="specialNotes"
+              :rows="2"
+              placeholder="e.g., Extra pepper, less oil, separate soup..."
+              class="w-full"
             />
+          </UFormField>
 
-            <p class="text-xs leading-relaxed text-muted">
-              {{ activeDish.description || 'Prepared fresh on order.' }}
-            </p>
-
-            <div
-              v-for="grp in activeDish.modifier_groups || []"
-              :key="grp.id"
-              class="space-y-2.5 rounded-2xl border border-default p-4"
-            >
-              <div class="flex items-center justify-between">
-                <span class="text-sm font-bold text-highlighted">{{ grp.title }}</span>
-                <UBadge
-                  :color="grp.required ? 'warning' : 'neutral'"
-                  variant="subtle"
-                  size="xs"
-                  :label="grp.required ? 'Required' : `Optional (Max ${grp.maxSelect})`"
-                />
-              </div>
-
-              <div class="space-y-2">
-                <div
-                  v-for="ch in grp.choices"
-                  :key="ch.id"
-                  class="flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 transition"
-                  :class="
-                    getChoiceQty(grp.id, ch.id) > 0
-                      ? 'border-warning bg-warning/10 text-highlighted'
-                      : 'border-default text-default'
-                  "
-                >
-                  <div class="min-w-0 flex-1">
-                    <div class="text-xs font-bold sm:text-sm">{{ ch.name }}</div>
-                    <div class="text-[11px] text-muted">
-                      {{ ch.price > 0 ? `+${formatPrice(ch.price)} each` : 'Included' }}
-                    </div>
-                  </div>
-
-                  <div class="flex items-center gap-2">
-                    <UButton
-                      type="button"
-                      size="md"
-                      color="neutral"
-                      variant="outline"
-                      icon="i-mdi-minus"
-                      class="min-h-9 min-w-9 justify-center rounded-xl"
-                      :disabled="
-                        getChoiceQty(grp.id, ch.id) === 0 ||
-                        (grp.required && getGroupTotalSelected(grp.id) <= 1)
-                      "
-                      @click="decrementChoice(grp, ch)"
-                    />
-                    <span class="w-6 text-center text-sm font-extrabold">
-                      {{ getChoiceQty(grp.id, ch.id) }}
-                    </span>
-                    <UButton
-                      type="button"
-                      size="md"
-                      color="warning"
-                      variant="soft"
-                      icon="i-mdi-plus"
-                      class="min-h-9 min-w-9 justify-center rounded-xl"
-                      @click="incrementChoice(grp, ch)"
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div
-              v-if="activeDish.requires_packaging"
-              class="space-y-2.5 rounded-2xl border border-default p-4"
-            >
-              <div class="text-sm font-bold text-highlighted">Choose Takeaway Packaging *</div>
-              <div class="space-y-2">
-                <button
-                  v-for="pack in activeDishPackagingOptions"
-                  :key="pack.id"
-                  type="button"
-                  class="flex min-h-11 w-full items-center justify-between rounded-xl border px-3.5 py-2.5 text-left text-xs font-semibold transition"
-                  :class="
-                    selectedPackId === pack.id
-                      ? 'border-warning bg-warning/10 font-bold text-warning'
-                      : 'border-default text-default hover:border-warning/40'
-                  "
-                  @click="selectedPackId = pack.id"
-                >
-                  <span>{{ pack.name }}</span>
-                  <span>+{{ formatPrice(Number(pack.price)) }} / plate</span>
-                </button>
-              </div>
-            </div>
-
-            <UFormField label="Special Kitchen Notes (Optional)">
-              <UTextarea
-                v-model="specialNotes"
-                :rows="2"
-                placeholder="e.g., Extra pepper, less oil, separate soup..."
-                class="w-full"
-              />
-            </UFormField>
-
-            <div class="flex items-center justify-between gap-3 pt-2">
-              <div class="flex items-center gap-2">
-                <UButton
-                  type="button"
-                  size="md"
-                  color="neutral"
-                  variant="outline"
-                  icon="i-mdi-minus"
-                  class="min-h-11 min-w-11 justify-center rounded-xl"
-                  :disabled="customQty <= Math.max(1, activeDish.min_order_qty || 1)"
-                  @click="customQty--"
-                />
-                <span class="w-8 text-center text-base font-extrabold">{{ customQty }}</span>
-                <UButton
-                  type="button"
-                  size="md"
-                  color="neutral"
-                  variant="outline"
-                  icon="i-mdi-plus"
-                  class="min-h-11 min-w-11 justify-center rounded-xl"
-                  @click="customQty++"
-                />
-              </div>
-
+          <div class="flex items-center justify-between gap-3 pt-2">
+            <div class="flex items-center gap-2">
               <UButton
                 type="button"
-                color="warning"
-                size="lg"
-                class="min-h-12 flex-1 justify-center rounded-2xl font-extrabold"
-                @click="handleAddToKitchenBag"
-              >
-                Add • {{ formatPrice(customizerGrandTotal) }}
-              </UButton>
+                size="md"
+                color="neutral"
+                variant="outline"
+                icon="i-mdi-minus"
+                class="min-h-11 min-w-11 justify-center rounded-xl"
+                :disabled="customQty <= Math.max(1, activeDish.min_order_qty || 1)"
+                @click="customQty--"
+              />
+              <span class="w-8 text-center text-base font-extrabold">{{ customQty }}</span>
+              <UButton
+                type="button"
+                size="md"
+                color="neutral"
+                variant="outline"
+                icon="i-mdi-plus"
+                class="min-h-11 min-w-11 justify-center rounded-xl"
+                @click="customQty++"
+              />
             </div>
-          </div>
-        </template>
-      </USlideover>
 
-      <!-- Fixed Thumb-Friendly Mobile Bottom Dock -->
-      <nav
-        aria-label="Mobile primary navigation"
-        class="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-5 border-t border-default bg-default/95 backdrop-blur-md md:hidden"
-      >
-        <NuxtLink
-          to="/"
-          class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-muted hover:text-primary"
-        >
-          <UIcon name="i-mdi-home-outline" class="size-5" />
-          <span>Home</span>
-        </NuxtLink>
-        <NuxtLink
-          to="/retail"
-          class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-muted hover:text-primary"
-        >
-          <UIcon name="i-mdi-shopping-outline" class="size-5" />
-          <span>Shop</span>
-        </NuxtLink>
-        <NuxtLink
-          to="/kitchen"
-          class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-extrabold text-warning"
-        >
-          <UIcon name="i-mdi-silverware-fork-knife" class="size-5" />
-          <span>Kitchen</span>
-        </NuxtLink>
-        <NuxtLink
-          to="/rentals"
-          class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-muted hover:text-primary"
-        >
-          <UIcon name="i-mdi-car-key" class="size-5" />
-          <span>Rentals</span>
-        </NuxtLink>
-        <NuxtLink
-          to="/jobs"
-          class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-muted hover:text-primary"
-        >
-          <UIcon name="i-mdi-briefcase-outline" class="size-5" />
-          <span>Jobs</span>
-        </NuxtLink>
-      </nav>
-    </div>
-  </UApp>
+            <UButton
+              type="button"
+              color="warning"
+              size="lg"
+              class="min-h-12 flex-1 justify-center rounded-2xl font-extrabold"
+              @click="handleAddToKitchenBag"
+            >
+              Add • {{ formatPrice(customizerGrandTotal) }}
+            </UButton>
+          </div>
+        </div>
+      </template>
+    </USlideover>
+  </div>
 </template>

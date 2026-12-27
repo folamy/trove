@@ -124,7 +124,6 @@ const { data: distanceQuote, status: quoteStatus } = await useAsyncData(
     watch: [sellerId, () => deliveryDetails.city, dropoffLat, dropoffLng]
   }
 )
-
 const isWithinDeliveryRadius = computed(() => distanceQuote.value?.withinRadius ?? true)
 
 const foodSubtotal = computed(() =>
@@ -139,6 +138,18 @@ const deliveryFee = computed(() =>
 const totalAmountToPay = computed(
   () => foodSubtotal.value + packagingTotal.value + deliveryFee.value
 )
+
+async function copyDeliveryPin() {
+  if (!import.meta.client || !completedOrder.value?.deliveryPin) {
+    return
+  }
+  await navigator.clipboard.writeText(completedOrder.value.deliveryPin)
+  toast.add({
+    title: '6-digit delivery PIN copied!',
+    color: 'success',
+    icon: 'i-mdi-content-copy'
+  })
+}
 
 async function handleKitchenCheckout() {
   if (kitchenBag.value.length === 0) {
@@ -263,105 +274,171 @@ async function handleKitchenCheckout() {
 
 useHead({ title: 'Kitchen Checkout — Trove Kitchen' })
 </script>
-
 <template>
-  <div class="mx-auto max-w-5xl space-y-6 p-4 py-8 sm:p-6">
-    <div class="flex items-center justify-between">
+  <div class="mx-auto max-w-6xl space-y-6 px-4 py-5 pb-32 sm:px-6 lg:pb-12">
+    <!-- Top Header & Back Strip -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="space-y-0.5">
+        <p class="text-[11px] font-extrabold tracking-widest text-warning uppercase">
+          TROVE KITCHEN CHECKOUT
+        </p>
+        <h1
+          class="font-display text-2xl font-extrabold tracking-tight text-highlighted sm:text-3xl"
+        >
+          Complete Your Meal Order
+        </h1>
+      </div>
+
       <UButton
         to="/kitchen"
+        size="md"
         color="neutral"
-        variant="ghost"
+        variant="outline"
         icon="i-mdi-arrow-left"
-        label="Back to Trove Kitchen"
+        label="Back to Menu"
+        class="min-h-10 rounded-full px-4 font-bold"
       />
     </div>
 
     <!-- Order Confirmation Receipt -->
     <div
       v-if="completedOrder"
-      class="mx-auto max-w-lg space-y-4 rounded-3xl border border-success/40 bg-default p-6 text-center shadow-sm sm:p-8"
+      class="mx-auto max-w-lg space-y-5 rounded-3xl border border-success/40 bg-default p-6 text-center shadow-md sm:p-8"
     >
-      <span class="mx-auto grid size-14 place-items-center rounded-full bg-success/10 text-success">
-        <UIcon name="i-mdi-check-circle-outline" class="size-8" />
+      <span class="mx-auto grid size-16 place-items-center rounded-3xl bg-success/10 text-success">
+        <UIcon name="i-mdi-check-circle-outline" class="size-9" />
       </span>
-      <h1 class="text-2xl font-extrabold text-highlighted">Order Sent to Kitchen!</h1>
-      <p class="text-xs text-muted">
-        Order <strong>{{ completedOrder.orderNumber }}</strong> has been received and will be
-        dispatched via Trove Rider.
-      </p>
 
-      <div class="rounded-2xl border border-primary/30 bg-primary/5 p-4">
-        <div class="text-[11px] font-bold tracking-wider text-primary uppercase">
-          Your 6-Digit Rider Delivery PIN
-        </div>
-        <div class="mt-1 font-mono text-3xl font-extrabold tracking-widest text-highlighted">
-          {{ completedOrder.deliveryPin }}
-        </div>
-        <p class="mt-1 text-[11px] text-muted">
-          Share this PIN with your Trove Rider only after your meal arrives safely.
+      <div class="space-y-1">
+        <h2 class="text-2xl font-extrabold text-highlighted">Order Sent to Kitchen!</h2>
+        <p class="text-xs text-muted sm:text-sm">
+          Order <strong class="text-highlighted">{{ completedOrder.orderNumber }}</strong> has been
+          received by <strong>{{ kitchenName }}</strong> and will be dispatched via Trove Rider.
         </p>
       </div>
 
-      <UButton
-        to="/kitchen"
-        color="primary"
-        size="lg"
-        label="Explore More Kitchens"
-        class="rounded-full px-6 font-bold"
-      />
+      <div class="space-y-2 rounded-3xl border border-warning/35 bg-warning/10 p-5">
+        <div class="text-[11px] font-extrabold tracking-wider text-warning uppercase">
+          Your 6-Digit Rider Delivery PIN
+        </div>
+        <div class="font-mono text-3xl font-extrabold tracking-widest text-highlighted sm:text-4xl">
+          {{ completedOrder.deliveryPin }}
+        </div>
+        <p class="text-[11px] text-muted">
+          Share this PIN with your Trove Rider only after your meal arrives safely.
+        </p>
+        <UButton
+          size="sm"
+          color="warning"
+          variant="soft"
+          icon="i-mdi-content-copy"
+          label="Copy PIN"
+          class="mt-1 min-h-9 rounded-full px-4 font-bold"
+          @click="copyDeliveryPin"
+        />
+      </div>
+
+      <div class="flex flex-col gap-2.5 sm:flex-row sm:justify-center">
+        <UButton
+          to="/users/orders/kitchen-orders"
+          size="lg"
+          color="warning"
+          variant="solid"
+          icon="i-mdi-pot-steam-outline"
+          label="Track Meal Order"
+          class="min-h-11 rounded-full px-6 font-extrabold"
+        />
+        <UButton
+          to="/kitchen"
+          size="lg"
+          color="neutral"
+          variant="outline"
+          label="Browse More Kitchens"
+          class="min-h-11 rounded-full px-6 font-bold"
+        />
+      </div>
     </div>
 
     <!-- Empty Bag State -->
     <div
       v-else-if="kitchenBag.length === 0"
-      class="flex flex-col items-center justify-center gap-3 rounded-3xl border border-default bg-default px-4 py-16 text-center"
+      class="flex flex-col items-center justify-center gap-3 rounded-3xl border border-default bg-default px-4 py-16 text-center shadow-2xs"
     >
-      <UIcon name="i-mdi-silverware-fork-knife" class="size-10 text-muted" />
-      <h2 class="text-lg font-bold text-highlighted">Your Kitchen Bag is empty</h2>
-      <p class="text-xs text-muted">Browse fresh meals and event platters to start an order.</p>
+      <span class="grid size-16 place-items-center rounded-3xl bg-warning/10 text-warning">
+        <UIcon name="i-mdi-silverware-fork-knife" class="size-8" />
+      </span>
+      <h2 class="text-xl font-extrabold text-highlighted">Your Kitchen Bag is empty</h2>
+      <p class="max-w-sm text-xs text-muted sm:text-sm">
+        Browse fresh meals, grills, and event platters from local kitchens to start an order.
+      </p>
       <UButton
         to="/kitchen"
-        color="primary"
+        size="lg"
+        color="warning"
         label="Browse Trove Kitchen"
-        class="mt-1 rounded-full px-6 font-bold"
+        class="mt-1 min-h-11 rounded-full px-7 font-extrabold"
       />
     </div>
-
     <!-- Checkout Form & Summary -->
-    <div v-else class="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+    <div v-else class="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8">
       <!-- Left: Delivery Address & Speed (7 cols) -->
       <div class="space-y-5 lg:col-span-7">
-        <div class="space-y-4 rounded-2xl border border-default bg-default p-5">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h1 class="text-lg font-extrabold text-highlighted">Trove Rider Delivery Details</h1>
+        <section
+          class="space-y-4 rounded-3xl border border-default bg-default p-5 shadow-2xs sm:p-7"
+        >
+          <div
+            class="flex flex-wrap items-center justify-between gap-2 border-b border-default pb-4"
+          >
+            <div class="flex items-center gap-3">
+              <span
+                class="grid size-8 shrink-0 place-items-center rounded-full bg-warning text-xs font-extrabold text-white"
+              >
+                1
+              </span>
+              <div>
+                <h2 class="text-base font-extrabold text-highlighted sm:text-lg">
+                  Delivery Destination
+                </h2>
+                <p class="text-xs text-muted">Hot-box dispatch to your door</p>
+              </div>
+            </div>
+
             <UBadge
               v-if="kitchenState"
-              color="primary"
+              color="warning"
               variant="subtle"
               size="sm"
               :label="`${kitchenState} (Up to ${distanceQuote.maxRadiusKm} km)`"
+              class="rounded-full font-bold"
             />
           </div>
 
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             <UFormField label="Recipient Full Name *">
-              <UInput v-model="deliveryDetails.fullName" class="w-full" />
+              <UInput v-model="deliveryDetails.fullName" size="lg" class="w-full" />
             </UFormField>
 
             <UFormField label="Phone Number *">
-              <UInput v-model="deliveryDetails.phoneNumber" type="tel" class="w-full" />
+              <UInput
+                v-model="deliveryDetails.phoneNumber"
+                size="lg"
+                type="tel"
+                placeholder="+238..."
+                class="w-full"
+              />
             </UFormField>
 
-            <UFormField label="State (Locked to Kitchen State)">
-              <UInput v-model="deliveryDetails.state" disabled class="w-full" />
+            <UFormField label="Island / State (Kitchen Zone)">
+              <UInput v-model="deliveryDetails.state" size="lg" disabled class="w-full" />
             </UFormField>
 
-            <UFormField label="City / LGA *">
+            <UFormField label="City / Area *">
               <USelectMenu
                 v-model="deliveryDetails.city"
+                size="lg"
                 :items="ngLocations.combined"
                 :loading="locationsStatus === 'pending'"
-                placeholder="Select city / LGA"
+                placeholder="Select city / area"
                 class="w-full"
               />
             </UFormField>
@@ -370,38 +447,49 @@ useHead({ title: 'Kitchen Checkout — Trove Kitchen' })
           <UFormField label="Street Address & Landmark *">
             <UInput
               v-model="deliveryDetails.streetAddress"
-              placeholder="House number, street name, estate or nearest bus stop"
+              size="lg"
+              placeholder="House number, street name, building or nearest landmark"
               class="w-full"
             />
           </UFormField>
 
           <!-- Exact Drop-Off GPS Pin -->
-          <div class="flex items-center justify-between rounded-xl border border-default p-3.5">
-            <div class="min-w-0">
-              <div class="text-xs font-bold text-highlighted">Exact Drop-Off GPS Pin</div>
-              <div class="truncate text-[11px] text-muted">
-                {{
-                  dropoffLat != null && dropoffLng != null
-                    ? `${dropoffLat}, ${dropoffLng}`
-                    : 'Pin your exact door location for accurate road-distance pricing'
-                }}
+          <div
+            class="flex flex-col justify-between gap-3 rounded-2xl border border-default bg-elevated/40 p-4 sm:flex-row sm:items-center"
+          >
+            <div class="flex min-w-0 items-center gap-3">
+              <span
+                class="grid size-10 shrink-0 place-items-center rounded-2xl bg-warning/15 text-warning"
+              >
+                <UIcon name="i-mdi-crosshairs-gps" class="size-5" />
+              </span>
+              <div class="min-w-0">
+                <div class="text-xs font-extrabold text-highlighted">Exact Drop-Off GPS Pin</div>
+                <div class="truncate text-[11px] text-muted">
+                  {{
+                    dropoffLat != null && dropoffLng != null
+                      ? `Pinned: ${dropoffLat}, ${dropoffLng}`
+                      : 'Pin your exact door location for accurate road-distance pricing'
+                  }}
+                </div>
               </div>
             </div>
+
             <UButton
               type="button"
-              size="xs"
-              color="primary"
-              variant="outline"
-              icon="i-mdi-crosshairs-gps"
-              :label="dropoffLat != null ? 'Update Pin' : 'Pin GPS'"
-              class="rounded-full"
+              size="md"
+              color="warning"
+              variant="soft"
+              icon="i-mdi-map-marker-radius-outline"
+              :label="dropoffLat != null ? 'Update GPS Pin' : 'Capture GPS Pin'"
+              class="min-h-10 shrink-0 rounded-full px-4 font-bold"
               :loading="isLocatingGps"
               @click="captureDropoffGps"
             />
           </div>
 
           <UFormField v-if="hasPreorderItems" label="Scheduled Pre-Order Delivery Date & Time *">
-            <UInput v-model="scheduledDateTime" type="datetime-local" class="w-full" />
+            <UInput v-model="scheduledDateTime" size="lg" type="datetime-local" class="w-full" />
           </UFormField>
 
           <UFormField label="Rider Drop-Off Instructions (Optional)">
@@ -412,17 +500,30 @@ useHead({ title: 'Kitchen Checkout — Trove Kitchen' })
               class="w-full"
             />
           </UFormField>
-        </div>
-        <!-- Trove Rider Speed & Live Distance Quote -->
-        <div class="space-y-3 rounded-2xl border border-default bg-default p-5">
+        </section>
+        <!-- Step 2: Trove Rider Speed & Live Distance Quote -->
+        <section
+          class="space-y-3.5 rounded-3xl border border-default bg-default p-5 shadow-2xs sm:p-7"
+        >
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <h2 class="text-base font-bold text-highlighted">Trove Rider Dispatch Speed</h2>
+            <div class="flex items-center gap-3">
+              <span
+                class="grid size-8 shrink-0 place-items-center rounded-full bg-warning text-xs font-extrabold text-white"
+              >
+                2
+              </span>
+              <h2 class="text-base font-extrabold text-highlighted sm:text-lg">
+                Trove Rider Dispatch Speed
+              </h2>
+            </div>
+
             <UBadge
               v-if="quoteStatus === 'pending'"
               color="neutral"
               variant="subtle"
               size="xs"
-              label="Calculating road distance..."
+              label="Calculating distance..."
+              class="rounded-full font-bold"
             />
             <UBadge
               v-else-if="distanceQuote.distanceKm != null"
@@ -431,12 +532,13 @@ useHead({ title: 'Kitchen Checkout — Trove Kitchen' })
               size="xs"
               icon="i-mdi-map-marker-distance"
               :label="`${distanceQuote.distanceKm} km${distanceQuote.durationMinutes ? ` • ~${distanceQuote.durationMinutes} mins` : ''}`"
+              class="rounded-full font-bold"
             />
           </div>
 
           <div
             v-if="!isWithinDeliveryRadius"
-            class="rounded-xl border border-error/40 bg-error/10 p-3 text-xs text-error"
+            class="rounded-2xl border border-error/40 bg-error/10 p-3.5 text-xs text-error"
           >
             Your delivery location is <strong>{{ distanceQuote.distanceKm }} km</strong> away, which
             exceeds <strong>{{ kitchenName }}</strong>'s
@@ -446,141 +548,199 @@ useHead({ title: 'Kitchen Checkout — Trove Kitchen' })
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <button
               type="button"
-              class="flex flex-col gap-1 rounded-xl border p-3.5 text-left transition"
+              class="flex min-h-18 cursor-pointer flex-col justify-between gap-1 rounded-2xl border p-4 text-left transition"
               :class="
                 deliverySpeed === 'standard'
-                  ? 'border-primary bg-primary/10 text-primary'
-                  : 'border-default text-default hover:border-primary/40'
+                  ? 'border-warning bg-warning/10 text-highlighted shadow-2xs'
+                  : 'border-default text-default hover:border-warning/40'
               "
               @click="deliverySpeed = 'standard'"
             >
-              <div class="flex items-center justify-between text-xs font-bold">
-                <span>Standard Trove Rider</span>
-                <span>{{ formatPrice(distanceQuote.standardFee) }}</span>
+              <div class="flex items-center justify-between text-xs font-extrabold">
+                <span class="flex items-center gap-1.5">
+                  <UIcon
+                    :name="
+                      deliverySpeed === 'standard'
+                        ? 'i-mdi-radiobox-marked'
+                        : 'i-mdi-radiobox-blank'
+                    "
+                    class="size-4.5"
+                    :class="deliverySpeed === 'standard' ? 'text-warning' : 'text-muted'"
+                  />
+                  <span>Standard Trove Rider</span>
+                </span>
+                <span class="text-warning">{{ formatPrice(distanceQuote.standardFee) }}</span>
               </div>
-              <span class="text-[11px] text-muted">Insulated hot-box road dispatch</span>
+              <span class="pl-6 text-[11px] text-muted">Insulated hot-box road dispatch</span>
             </button>
 
             <button
               type="button"
-              class="flex flex-col gap-1 rounded-xl border p-3.5 text-left transition"
+              class="flex min-h-18 cursor-pointer flex-col justify-between gap-1 rounded-2xl border p-4 text-left transition"
               :class="
                 deliverySpeed === 'express'
-                  ? 'border-primary bg-primary/10 text-primary'
-                  : 'border-default text-default hover:border-primary/40'
+                  ? 'border-warning bg-warning/10 text-highlighted shadow-2xs'
+                  : 'border-default text-default hover:border-warning/40'
               "
               @click="deliverySpeed = 'express'"
             >
-              <div class="flex items-center justify-between text-xs font-bold">
-                <span>Priority Hot Express</span>
-                <span>{{ formatPrice(distanceQuote.expressFee) }}</span>
+              <div class="flex items-center justify-between text-xs font-extrabold">
+                <span class="flex items-center gap-1.5">
+                  <UIcon
+                    :name="
+                      deliverySpeed === 'express' ? 'i-mdi-radiobox-marked' : 'i-mdi-radiobox-blank'
+                    "
+                    class="size-4.5"
+                    :class="deliverySpeed === 'express' ? 'text-warning' : 'text-muted'"
+                  />
+                  <span>Priority Hot Express</span>
+                </span>
+                <span class="text-warning">{{ formatPrice(distanceQuote.expressFee) }}</span>
               </div>
-              <span class="text-[11px] text-muted">Direct point-to-point priority rider</span>
+              <span class="pl-6 text-[11px] text-muted">Direct point-to-point priority rider</span>
             </button>
           </div>
-        </div>
+        </section>
       </div>
+      <!-- Right: Sticky Order Summary (5 cols) -->
+      <aside class="lg:sticky lg:top-22 lg:col-span-5">
+        <div class="space-y-4 rounded-3xl border border-default bg-default p-6 shadow-md sm:p-7">
+          <div class="border-b border-default pb-3.5">
+            <div class="text-[11px] font-extrabold tracking-wider text-warning uppercase">
+              Ordering from
+            </div>
+            <h2 class="mt-0.5 text-lg font-extrabold text-highlighted">{{ kitchenName }}</h2>
+          </div>
 
-      <!-- Right: Order Summary (5 cols) -->
-      <div
-        class="space-y-4 rounded-2xl border border-default bg-default p-5 lg:sticky lg:top-6 lg:col-span-5"
-      >
-        <div>
-          <div class="text-xs font-semibold text-primary">Ordering from</div>
-          <h2 class="text-base font-extrabold text-highlighted">{{ kitchenName }}</h2>
-        </div>
+          <div class="divide-y divide-default">
+            <div
+              v-for="item in kitchenBag"
+              :key="item.bagKey"
+              class="flex items-start justify-between gap-3 py-3.5"
+            >
+              <div class="min-w-0 flex-1 space-y-1">
+                <div class="text-xs font-extrabold text-highlighted sm:text-sm">
+                  {{ item.quantity }}× {{ item.name }}
+                </div>
 
-        <div class="divide-y divide-default">
-          <div
-            v-for="item in kitchenBag"
-            :key="item.bagKey"
-            class="flex items-start justify-between gap-3 py-3"
-          >
-            <div class="min-w-0 flex-1 space-y-0.5">
-              <div class="text-xs font-bold text-highlighted">
-                {{ item.quantity }}× {{ item.name }}
-              </div>
-              <div
-                v-if="groupKitchenModifiers(item.selectedModifiers).length > 0"
-                class="space-y-1.5 pt-1"
-              >
                 <div
-                  v-for="grp in groupKitchenModifiers(item.selectedModifiers)"
-                  :key="grp.title"
-                  class="rounded-lg border border-default/60 bg-default/70 px-2.5 py-1.5"
+                  v-if="groupKitchenModifiers(item.selectedModifiers).length > 0"
+                  class="space-y-1.5 pt-1"
                 >
-                  <div class="text-[11px] font-bold text-highlighted">
-                    Choices: {{ grp.title }}
+                  <div
+                    v-for="grp in groupKitchenModifiers(item.selectedModifiers)"
+                    :key="grp.title"
+                    class="rounded-xl border border-default/60 bg-elevated/40 px-3 py-2"
+                  >
+                    <div class="text-[11px] font-bold text-highlighted">
+                      Choices: {{ grp.title }}
+                    </div>
+                    <ul class="mt-0.5 list-disc space-y-0.5 pl-4 text-[11px] text-muted">
+                      <li v-for="(mod, idx) in grp.items" :key="`${grp.title}-${idx}`">
+                        <span class="font-semibold text-highlighted">{{ mod.quantity ?? 1 }}×</span>
+                        {{ mod.name }}
+                      </li>
+                    </ul>
                   </div>
-                  <ul class="mt-0.5 list-disc space-y-0.5 pl-4 text-muted">
-                    <li v-for="(mod, idx) in grp.items" :key="`${grp.title}-${idx}`">
-                      <span class="font-semibold text-highlighted">{{ mod.quantity ?? 1 }}×</span>
-                      {{ mod.name }}
-                    </li>
-                  </ul>
+                </div>
+
+                <div v-if="item.selectedPackaging" class="text-[11px] text-muted">
+                  Pack: {{ item.selectedPackaging.name }} (+{{ formatPrice(item.packagingFee) }})
                 </div>
               </div>
-              <div v-if="item.selectedPackaging" class="text-[11px] text-muted">
-                Pack: {{ item.selectedPackaging.name }} (+{{ formatPrice(item.packagingFee) }})
+
+              <div class="flex shrink-0 items-center gap-1.5">
+                <span class="text-xs font-extrabold text-highlighted sm:text-sm">
+                  {{ formatPrice(item.unitPrice * item.quantity + item.packagingFee) }}
+                </span>
+                <UButton
+                  round
+                  size="sm"
+                  color="error"
+                  variant="ghost"
+                  icon="i-mdi-close"
+                  aria-label="Remove item"
+                  class="min-h-8 min-w-8 justify-center"
+                  @click="removeBagItem(item.bagKey)"
+                />
               </div>
             </div>
+          </div>
 
-            <div class="flex items-center gap-2">
-              <span class="text-xs font-bold text-highlighted">
-                {{ formatPrice(item.unitPrice * item.quantity + item.packagingFee) }}
+          <USeparator />
+
+          <div class="space-y-2.5 text-xs sm:text-sm">
+            <div class="flex justify-between text-muted">
+              <span>Meals & Add-Ons</span>
+              <span class="font-bold text-highlighted">{{ formatPrice(foodSubtotal) }}</span>
+            </div>
+            <div class="flex justify-between text-muted">
+              <span>Takeaway Packaging</span>
+              <span class="font-bold text-highlighted">{{ formatPrice(packagingTotal) }}</span>
+            </div>
+            <div class="flex justify-between text-muted">
+              <span>
+                Trove Rider Delivery
+                <template v-if="distanceQuote.distanceKm != null">
+                  ({{ distanceQuote.distanceKm }} km)
+                </template>
               </span>
-              <UButton
-                size="md"
-                color="error"
-                variant="ghost"
-                icon="i-mdi-close"
-                @click="removeBagItem(item.bagKey)"
-              />
+              <span class="font-bold text-highlighted">{{ formatPrice(deliveryFee) }}</span>
             </div>
           </div>
-        </div>
 
-        <USeparator />
+          <USeparator />
 
-        <div class="space-y-2 text-xs">
-          <div class="flex justify-between text-muted">
-            <span>Meals & Add-Ons</span>
-            <span class="font-semibold text-highlighted">{{ formatPrice(foodSubtotal) }}</span>
-          </div>
-          <div class="flex justify-between text-muted">
-            <span>Takeaway Packaging</span>
-            <span class="font-semibold text-highlighted">{{ formatPrice(packagingTotal) }}</span>
-          </div>
-          <div class="flex justify-between text-muted">
-            <span>
-              Trove Rider Delivery
-              <template v-if="distanceQuote.distanceKm != null">
-                ({{ distanceQuote.distanceKm }} km)
-              </template>
+          <div class="flex items-baseline justify-between">
+            <span class="text-base font-extrabold text-highlighted">Total to Pay</span>
+            <span class="text-2xl font-extrabold text-primary">
+              {{ formatPrice(totalAmountToPay) }}
             </span>
-            <span class="font-semibold text-highlighted">{{ formatPrice(deliveryFee) }}</span>
+          </div>
+
+          <UButton
+            block
+            size="xl"
+            color="warning"
+            variant="solid"
+            icon="i-mdi-lock-outline"
+            :label="`Pay ${formatPrice(totalAmountToPay)} & Order`"
+            class="min-h-13 rounded-full font-extrabold shadow-sm"
+            :loading="isPaying"
+            :disabled="!isWithinDeliveryRadius || isPaying"
+            @click="handleKitchenCheckout"
+          />
+
+          <div class="flex items-center gap-2 rounded-2xl bg-elevated/40 p-3.5 text-xs text-muted">
+            <UIcon name="i-mdi-shield-lock-outline" class="size-4 shrink-0 text-warning" />
+            <span>6-digit PIN escrow — payment releases after meal delivery</span>
           </div>
         </div>
+      </aside>
+      <!-- Fixed Mobile Bottom Pay Dock (Sits cleanly above the h-17 mobile nav dock) -->
+      <div
+        class="fixed inset-x-0 bottom-17 z-30 border-t border-default bg-default/95 px-4 py-3 shadow-lg backdrop-blur-md md:bottom-0 lg:hidden"
+      >
+        <div class="mx-auto flex max-w-2xl items-center justify-between gap-3">
+          <div>
+            <div class="text-[11px] font-semibold text-muted">Total to Pay</div>
+            <div class="text-lg font-extrabold text-primary">{{
+              formatPrice(totalAmountToPay)
+            }}</div>
+          </div>
 
-        <USeparator />
-
-        <div class="flex items-center justify-between text-base font-extrabold text-highlighted">
-          <span>Total to Pay</span>
-          <span class="text-primary">{{ formatPrice(totalAmountToPay) }}</span>
+          <UButton
+            size="lg"
+            color="warning"
+            variant="solid"
+            icon="i-mdi-lock-outline"
+            :label="`Pay ${formatPrice(totalAmountToPay)}`"
+            class="min-h-12 rounded-full px-6 font-extrabold shadow-xs"
+            :loading="isPaying"
+            :disabled="!isWithinDeliveryRadius || isPaying"
+            @click="handleKitchenCheckout"
+          />
         </div>
-
-        <UButton
-          block
-          size="lg"
-          color="primary"
-          variant="solid"
-          icon="i-mdi-lock-outline"
-          :label="`Pay ${formatPrice(totalAmountToPay)} & Order`"
-          class="rounded-full font-bold"
-          :loading="isPaying"
-          :disabled="!isWithinDeliveryRadius || isPaying"
-          @click="handleKitchenCheckout"
-        />
       </div>
     </div>
   </div>
