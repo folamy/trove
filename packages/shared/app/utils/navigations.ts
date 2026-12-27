@@ -82,6 +82,12 @@ export const sellerAuthenticatedNavs = [
     to: '/store/analytics'
   },
   {
+    label: 'Promo Codes',
+    caption: 'Coupons & store discounts',
+    icon: 'i-mdi-ticket-percent-outline',
+    to: '/store/promos'
+  },
+  {
     label: 'Sponsored Ads',
     to: '/store/ads',
     icon: 'i-mdi-bullhorn-outline',

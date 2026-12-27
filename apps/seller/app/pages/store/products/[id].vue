@@ -53,27 +53,34 @@ watchEffect(() => {
 </script>
 
 <template>
-  <div class="mx-auto max-w-5xl p-4 sm:p-6">
-    <div v-if="status === 'pending'" class="space-y-4">
-      <USkeleton class="h-12 rounded-xl" />
-      <USkeleton class="h-96 rounded-2xl" />
+  <div class="mx-auto max-w-7xl p-4 sm:p-6">
+    <div v-if="status === 'pending'" class="space-y-5">
+      <USkeleton class="h-18 rounded-3xl" />
+      <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <USkeleton class="h-96 rounded-3xl lg:col-span-8" />
+        <USkeleton class="h-96 rounded-3xl lg:col-span-4" />
+      </div>
     </div>
 
     <div
       v-else-if="!item"
-      class="flex flex-col items-center justify-center gap-3 rounded-2xl border border-default bg-default px-4 py-16 text-center"
+      class="flex flex-col items-center justify-center gap-3 rounded-3xl border border-default bg-default px-4 py-16 text-center shadow-xs"
     >
-      <UIcon name="i-mdi-alert-circle-outline" class="size-12 text-error" />
-      <h2 class="text-lg font-bold text-highlighted">Product not found</h2>
-      <p class="text-xs text-muted">
+      <span class="grid size-14 place-items-center rounded-2xl bg-error/10 text-error">
+        <UIcon name="i-mdi-alert-circle-outline" class="size-8" />
+      </span>
+      <h2 class="text-lg font-extrabold text-highlighted">Product not found</h2>
+      <p class="max-w-sm text-xs text-muted">
         This product does not exist or belongs to another seller account.
       </p>
       <UButton
+        size="lg"
         color="primary"
         variant="solid"
+        icon="i-mdi-arrow-left"
         label="Back to Products"
         to="/store/products"
-        class="mt-1 rounded-full px-5 font-semibold"
+        class="mt-1 min-h-11 rounded-full px-6 font-extrabold"
       />
     </div>
 

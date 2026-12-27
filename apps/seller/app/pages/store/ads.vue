@@ -15,6 +15,7 @@ const uid = computed(() => user.value?.sub ?? user.value?.id ?? null)
 const showCreateModal = ref(false)
 const launching = ref(false)
 const togglingId = ref<string | null>(null)
+const statusFilter = ref<'all' | 'active' | 'paused' | 'expired'>('all')
 
 const form = reactive({
   targetType: 'item' as 'item' | 'rental' | 'kitchen',
@@ -101,6 +102,34 @@ const hasAnyPromotableListing = computed(
     adsData.value.kitchenItems.length > 0
 )
 
+function isCampaignExpired(ad: (typeof adsData.value.campaigns)[number]): boolean {
+  return new Date(ad.ends_at).getTime() <= Date.now()
+}
+
+const campaignStats = computed(() => {
+  const list = adsData.value.campaigns
+  const activeCount = list.filter(a => !isCampaignExpired(a) && a.status === 'active').length
+  const totalClicks = list.reduce((sum, a) => sum + Number(a.clicks_count ?? 0), 0)
+  const totalSpend = list.reduce((sum, a) => sum + Number(a.total_paid ?? 0), 0)
+  return { activeCount, totalClicks, totalSpend }
+})
+
+const filteredCampaigns = computed(() =>
+  adsData.value.campaigns.filter(ad => {
+    const expired = isCampaignExpired(ad)
+    if (statusFilter.value === 'expired') {
+      return expired
+    }
+    if (statusFilter.value === 'active') {
+      return !expired && ad.status === 'active'
+    }
+    if (statusFilter.value === 'paused') {
+      return !expired && ad.status !== 'active'
+    }
+    return true
+  })
+)
+
 const listingOptions = computed(() => {
   if (form.targetType === 'item') {
     return adsData.value.items.map(i => ({
@@ -150,17 +179,35 @@ const totalCampaignCost = computed(
   () => Math.max(1, Math.floor(Number(form.durationDays) || 1)) * activeDailyRate.value
 )
 
-function resolveCampaignTitle(ad: (typeof adsData.value.campaigns)[number]) {
+function resolveCampaignMeta(ad: (typeof adsData.value.campaigns)[number]): {
+  title: string
+  image: string
+} {
   if (ad.target_type === 'item') {
-    return adsData.value.items.find(i => i.item_id === ad.item_id)?.name || 'Sponsored Product'
+    const found = adsData.value.items.find(i => i.item_id === ad.item_id)
+    const imgs = found?.images
+    return {
+      title: found?.name || 'Sponsored Product',
+      image:
+        Array.isArray(imgs) && typeof imgs[0] === 'string' && imgs[0] ? imgs[0] : '/store/bg-1.jpg'
+    }
   }
   if (ad.target_type === 'rental') {
-    return adsData.value.rentals.find(r => r.id === ad.rental_id)?.title || 'Sponsored Rental'
+    const found = adsData.value.rentals.find(r => r.id === ad.rental_id)
+    const imgs = found?.images
+    return {
+      title: found?.title || 'Sponsored Rental',
+      image:
+        Array.isArray(imgs) && typeof imgs[0] === 'string' && imgs[0] ? imgs[0] : '/store/bg-1.jpg'
+    }
   }
-  return (
-    adsData.value.kitchenItems.find(k => k.id === ad.kitchen_item_id)?.name ||
-    'Sponsored Kitchen Dish'
-  )
+  const found = adsData.value.kitchenItems.find(k => k.id === ad.kitchen_item_id)
+  const imgs = found?.images
+  return {
+    title: found?.name || 'Sponsored Kitchen Dish',
+    image:
+      Array.isArray(imgs) && typeof imgs[0] === 'string' && imgs[0] ? imgs[0] : '/store/bg-1.jpg'
+  }
 }
 
 async function handleLaunchCampaign() {
@@ -265,145 +312,228 @@ watchEffect(() => {
 })
 </script>
 <template>
-  <div class="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
-    <!-- Top Banner & CTA -->
-    <div
-      class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-default bg-default p-4 sm:p-5"
+  <div class="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
+    <!-- Dark Growth & Ad Studio Banner -->
+    <section
+      class="relative overflow-hidden rounded-3xl bg-slate-950 p-5 text-white shadow-lg sm:p-7"
     >
-      <div>
-        <h2 class="text-base font-bold text-highlighted">
-          Sponsored Campaigns ({{ adsData.campaigns.length }})
-        </h2>
-        <p class="text-xs text-muted">
-          Standard: <strong>{{ formatPrice(adsData.standardRate) }}/day</strong> • Homepage
-          Featured:
-          <strong>{{ formatPrice(adsData.featuredRate) }}/day</strong>
-        </p>
+      <div class="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+        <div class="space-y-1.5">
+          <UBadge
+            color="warning"
+            variant="subtle"
+            size="sm"
+            icon="i-mdi-bullhorn-outline"
+            label="TROVE AD STUDIO"
+            class="font-extrabold"
+          />
+          <h2 class="font-display text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+            Boost Your Visibility Across Trove
+          </h2>
+          <p class="max-w-xl text-xs text-slate-300 sm:text-sm">
+            Standard placement:
+            <strong class="text-white">{{ formatPrice(adsData.standardRate) }}/day</strong>
+            • Homepage Featured:
+            <strong class="text-amber-400">{{ formatPrice(adsData.featuredRate) }}/day</strong>
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <UButton
+            size="lg"
+            color="neutral"
+            variant="ghost"
+            icon="i-mdi-refresh"
+            aria-label="Refresh campaigns"
+            class="min-h-11 min-w-11 justify-center rounded-2xl border border-white/25 bg-white/10 text-white hover:bg-white/20"
+            :loading="status === 'pending'"
+            @click="refresh()"
+          />
+          <UButton
+            size="lg"
+            color="primary"
+            variant="solid"
+            icon="i-mdi-rocket-launch-outline"
+            label="Promote a Listing"
+            class="min-h-11 flex-1 justify-center rounded-2xl px-5 font-extrabold sm:flex-initial"
+            :disabled="!hasAnyPromotableListing"
+            @click="openCreateModal"
+          />
+        </div>
       </div>
 
-      <div class="flex items-center gap-2">
+      <!-- 3 Campaign Performance KPI Tiles -->
+      <div class="mt-5 grid grid-cols-3 gap-2.5 sm:gap-4">
+        <div class="rounded-2xl border border-white/15 bg-white/5 p-3.5 sm:p-4">
+          <div class="text-[11px] font-semibold text-emerald-300 sm:text-xs">Live Campaigns</div>
+          <div class="mt-1 text-xl font-extrabold text-emerald-400 sm:text-2xl">
+            {{ campaignStats.activeCount }}
+          </div>
+        </div>
+
+        <div class="rounded-2xl border border-white/15 bg-white/5 p-3.5 sm:p-4">
+          <div class="text-[11px] font-semibold text-sky-300 sm:text-xs">Total Ad Clicks</div>
+          <div class="mt-1 text-xl font-extrabold text-sky-400 sm:text-2xl">
+            {{ campaignStats.totalClicks }}
+          </div>
+        </div>
+
+        <div class="rounded-2xl border border-white/15 bg-white/5 p-3.5 sm:p-4">
+          <div class="text-[11px] font-semibold text-slate-300 sm:text-xs">Total Invested</div>
+          <div class="mt-1 truncate text-lg font-extrabold text-white sm:text-2xl">
+            {{ formatPrice(campaignStats.totalSpend) }}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Status Filter Chips -->
+    <section
+      v-if="adsData.campaigns.length > 0"
+      class="flex flex-wrap items-center justify-between gap-2 rounded-3xl border border-default bg-default p-3.5 shadow-xs sm:px-5"
+    >
+      <div class="flex flex-wrap gap-2">
         <UButton
-          round
+          v-for="pill in [
+            { label: `All (${adsData.campaigns.length})`, value: 'all' },
+            { label: 'Active', value: 'active' },
+            { label: 'Paused', value: 'paused' },
+            { label: 'Expired', value: 'expired' }
+          ]"
+          :key="pill.value"
           size="md"
-          color="neutral"
-          variant="outline"
-          icon="i-mdi-refresh"
-          :loading="status === 'pending'"
-          @click="refresh()"
-        />
-        <UButton
-          size="md"
-          color="primary"
-          variant="solid"
-          icon="i-mdi-bullhorn-outline"
-          label="Promote a Listing"
-          class="rounded-full font-bold"
-          :disabled="!hasAnyPromotableListing"
-          @click="openCreateModal"
+          :color="statusFilter === pill.value ? 'primary' : 'neutral'"
+          :variant="statusFilter === pill.value ? 'solid' : 'outline'"
+          :label="pill.label"
+          class="min-h-10 rounded-full px-4 font-bold"
+          @click="statusFilter = pill.value as typeof statusFilter"
         />
       </div>
-    </div>
-
-    <!-- Campaigns List -->
+    </section>
+    <!-- Empty State -->
     <div
-      v-if="adsData.campaigns.length === 0"
-      class="flex flex-col items-center justify-center gap-2 rounded-2xl border border-default bg-default px-4 py-16 text-center"
+      v-if="filteredCampaigns.length === 0"
+      class="flex flex-col items-center justify-center gap-3 rounded-3xl border border-default bg-default px-4 py-16 text-center shadow-xs"
     >
-      <UIcon name="i-mdi-bullhorn-outline" class="size-12 text-dimmed" />
-      <h3 class="text-base font-bold text-highlighted">No ad campaigns yet</h3>
+      <span class="grid size-14 place-items-center rounded-2xl bg-primary/10 text-primary">
+        <UIcon name="i-mdi-bullhorn-outline" class="size-8" />
+      </span>
+      <h3 class="text-base font-extrabold text-highlighted">
+        {{ adsData.campaigns.length === 0 ? 'No ad campaigns yet' : 'No campaigns in this view' }}
+      </h3>
       <p class="max-w-md text-xs text-muted">
         Boost any published retail product, rental listing, or kitchen dish to appear in top
-        Sponsored slots.
+        Sponsored slots across Trove.
       </p>
       <UButton
+        size="lg"
         color="primary"
+        icon="i-mdi-rocket-launch-outline"
         label="Launch Your First Ad"
-        class="mt-2 rounded-full font-bold"
+        class="mt-1 min-h-11 rounded-full px-6 font-extrabold"
         :disabled="!hasAnyPromotableListing"
         @click="openCreateModal"
       />
     </div>
 
+    <!-- Campaigns Grid -->
     <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-2">
       <article
-        v-for="ad in adsData.campaigns"
+        v-for="ad in filteredCampaigns"
         :key="ad.id"
-        class="flex flex-col justify-between gap-3 rounded-2xl border border-default bg-default p-4"
+        class="flex flex-col justify-between gap-4 rounded-3xl border border-default bg-default p-4 shadow-xs transition hover:border-primary/40 sm:p-5"
       >
-        <div class="flex items-start justify-between gap-3">
-          <div class="space-y-1">
-            <div class="flex flex-wrap items-center gap-1.5">
+        <div class="flex items-start gap-3.5">
+          <img
+            :src="resolveCampaignMeta(ad).image"
+            :alt="resolveCampaignMeta(ad).title"
+            class="size-16 shrink-0 rounded-2xl border border-default object-cover"
+          />
+
+          <div class="min-w-0 flex-1 space-y-1">
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <UBadge
+                  :color="ad.tier === 'featured' ? 'warning' : 'primary'"
+                  variant="solid"
+                  size="xs"
+                  class="font-extrabold uppercase"
+                >
+                  {{ ad.tier }}
+                </UBadge>
+                <UBadge color="neutral" variant="subtle" size="xs" class="uppercase">
+                  {{ ad.target_type }}
+                </UBadge>
+              </div>
+
               <UBadge
-                :color="ad.tier === 'featured' ? 'warning' : 'primary'"
+                :color="
+                  isCampaignExpired(ad) ? 'neutral' : ad.status === 'active' ? 'success' : 'warning'
+                "
                 variant="subtle"
                 size="xs"
-                class="uppercase"
+                class="font-bold uppercase"
               >
-                {{ ad.tier }}
-              </UBadge>
-              <UBadge color="neutral" variant="outline" size="xs" class="uppercase">
-                {{ ad.target_type }}
+                {{ isCampaignExpired(ad) ? 'Expired' : ad.status }}
               </UBadge>
             </div>
-            <h3 class="text-sm font-bold text-highlighted">{{ resolveCampaignTitle(ad) }}</h3>
-          </div>
 
-          <UBadge
-            :color="
-              new Date(ad.ends_at).getTime() <= Date.now()
-                ? 'neutral'
-                : ad.status === 'active'
-                  ? 'success'
-                  : 'warning'
-            "
-            variant="subtle"
-            size="xs"
-            class="uppercase"
-          >
-            {{ new Date(ad.ends_at).getTime() <= Date.now() ? 'Expired' : ad.status }}
-          </UBadge>
+            <h3 class="truncate text-sm font-extrabold text-highlighted sm:text-base">
+              {{ resolveCampaignMeta(ad).title }}
+            </h3>
+          </div>
         </div>
 
+        <!-- Performance Metrics Strip -->
         <div
-          class="grid grid-cols-3 gap-2 rounded-xl border border-default bg-muted/20 p-2.5 text-center text-xs"
+          class="grid grid-cols-3 gap-2 rounded-2xl border border-default bg-elevated/40 p-3 text-center text-xs"
         >
           <div>
             <div class="text-[11px] text-muted">Clicks</div>
-            <div class="font-extrabold text-primary">{{ ad.clicks_count }}</div>
+            <div class="mt-0.5 text-sm font-extrabold text-primary">{{ ad.clicks_count }}</div>
           </div>
           <div>
             <div class="text-[11px] text-muted">Duration</div>
-            <div class="font-extrabold text-highlighted">{{ ad.duration_days }}d</div>
+            <div class="mt-0.5 text-sm font-extrabold text-highlighted">
+              {{ ad.duration_days }}d
+            </div>
           </div>
           <div>
-            <div class="text-[11px] text-muted">Spent</div>
-            <div class="font-extrabold text-success">{{ formatPrice(Number(ad.total_paid)) }}</div>
+            <div class="text-[11px] text-muted">Budget</div>
+            <div class="mt-0.5 text-sm font-extrabold text-success">
+              {{ formatPrice(Number(ad.total_paid)) }}
+            </div>
           </div>
         </div>
 
+        <!-- Bottom Expiry & Touch Toggle -->
         <div
-          class="flex flex-wrap items-center justify-between gap-2 border-t border-default pt-2.5 text-xs text-muted"
+          class="flex flex-wrap items-center justify-between gap-2 border-t border-default pt-3 text-xs text-muted"
         >
           <div>
-            <div>Ends {{ new Date(ad.ends_at).toLocaleDateString() }}</div>
-            <div v-if="new Date(ad.ends_at).getTime() > Date.now()" class="text-[11px] text-dimmed">
+            <div class="font-semibold text-highlighted">
+              Ends {{ new Date(ad.ends_at).toLocaleDateString() }}
+            </div>
+            <div v-if="!isCampaignExpired(ad)" class="text-[11px] text-dimmed">
               Expiry timer continues running while paused
             </div>
           </div>
 
-          <USwitch
-            v-if="new Date(ad.ends_at).getTime() > Date.now()"
-            :model-value="ad.status === 'active'"
-            :label="ad.status === 'active' ? 'Active' : 'Paused'"
-            size="sm"
-            :color="ad.status === 'active' ? 'success' : undefined"
-            :disabled="togglingId === ad.id"
-            @update:model-value="toggleCampaignStatus(ad)"
-          />
+          <div v-if="!isCampaignExpired(ad)" class="flex items-center gap-2">
+            <span class="text-xs font-bold text-highlighted">
+              {{ ad.status === 'active' ? 'Live' : 'Paused' }}
+            </span>
+            <USwitch
+              :model-value="ad.status === 'active'"
+              size="md"
+              :color="ad.status === 'active' ? 'success' : undefined"
+              :disabled="togglingId === ad.id"
+              @update:model-value="toggleCampaignStatus(ad)"
+            />
+          </div>
         </div>
       </article>
     </div>
-
     <!-- Create Sponsored Ad Modal -->
     <UModal v-model:open="showCreateModal" title="Launch Sponsored Ad Campaign">
       <template #body>
@@ -413,34 +543,41 @@ watchEffect(() => {
           class="space-y-4"
           @submit="handleLaunchCampaign"
         >
-          <div class="flex flex-wrap gap-2">
+          <!-- Touch-Friendly Vertical Selector -->
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <UButton
               v-if="sellerProfile?.has_retail ?? true"
               type="button"
-              class="flex-1"
+              size="md"
+              class="min-h-11 justify-center rounded-2xl font-bold"
               :color="form.targetType === 'item' ? 'primary' : 'neutral'"
               :variant="form.targetType === 'item' ? 'solid' : 'outline'"
-              label="Retail Product"
+              icon="i-mdi-shopping-outline"
+              label="Retail"
               :disabled="adsData.items.length === 0"
               @click="form.targetType = 'item'"
             />
             <UButton
               v-if="sellerProfile?.has_rentals ?? true"
               type="button"
-              class="flex-1"
+              size="md"
+              class="min-h-11 justify-center rounded-2xl font-bold"
               :color="form.targetType === 'rental' ? 'primary' : 'neutral'"
               :variant="form.targetType === 'rental' ? 'solid' : 'outline'"
-              label="Rental Listing"
+              icon="i-mdi-car-key"
+              label="Rental"
               :disabled="adsData.rentals.length === 0"
               @click="form.targetType = 'rental'"
             />
             <UButton
               v-if="sellerProfile?.has_kitchen"
               type="button"
-              class="flex-1"
+              size="md"
+              class="min-h-11 justify-center rounded-2xl font-bold"
               :color="form.targetType === 'kitchen' ? 'primary' : 'neutral'"
               :variant="form.targetType === 'kitchen' ? 'solid' : 'outline'"
-              label="Kitchen Dish"
+              icon="i-mdi-silverware-fork-knife"
+              label="Kitchen"
               :disabled="adsData.kitchenItems.length === 0"
               @click="form.targetType = 'kitchen'"
             />
@@ -449,6 +586,7 @@ watchEffect(() => {
           <UFormField label="Select Listing to Promote *" name="targetId">
             <USelect
               v-model="form.targetId"
+              size="lg"
               :items="listingOptions"
               value-key="value"
               class="w-full"
@@ -459,6 +597,7 @@ watchEffect(() => {
             <UFormField label="Ad Placement Tier *" name="tier">
               <USelect
                 v-model="form.tier"
+                size="lg"
                 :items="[
                   {
                     label: `Standard (${formatPrice(adsData.standardRate)}/day)`,
@@ -477,6 +616,7 @@ watchEffect(() => {
             <UFormField label="Duration (Days) *" name="durationDays">
               <UInput
                 v-model.number="form.durationDays"
+                size="lg"
                 type="number"
                 min="1"
                 max="60"
@@ -486,28 +626,31 @@ watchEffect(() => {
           </div>
 
           <div
-            class="flex items-center justify-between rounded-xl border border-primary/30 bg-primary/10 p-3.5 text-sm"
+            class="flex items-center justify-between rounded-2xl border border-primary/30 bg-primary/10 p-4 text-sm"
           >
-            <span class="font-medium text-highlighted">Total Ad Budget</span>
-            <span class="text-lg font-extrabold text-primary">
+            <span class="font-bold text-highlighted">Total Ad Budget</span>
+            <span class="text-xl font-extrabold text-primary">
               {{ formatPrice(totalCampaignCost) }}
             </span>
           </div>
 
           <div class="flex justify-end gap-2 pt-1">
             <UButton
+              size="md"
               color="neutral"
               variant="ghost"
               label="Cancel"
+              class="min-h-11 rounded-full px-4"
               @click="showCreateModal = false"
             />
             <UButton
               type="submit"
+              size="lg"
               color="primary"
               variant="solid"
               icon="i-mdi-rocket-launch-outline"
               :label="`Pay ${formatPrice(totalCampaignCost)} & Launch`"
-              class="rounded-full font-bold"
+              class="min-h-11 rounded-full px-6 font-extrabold"
               :loading="launching"
             />
           </div>

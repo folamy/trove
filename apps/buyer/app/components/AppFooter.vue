@@ -38,10 +38,10 @@ const { isLoggedIn } = storeToRefs(useUserStore())
               {{ isLoggedIn ? 'Dashboard & Profile' : 'Sign In / Register' }}
             </NuxtLink>
             <NuxtLink to="/users/orders" class="hover:text-primary">Retail Orders</NuxtLink>
-            <NuxtLink to="/users/kitchen-orders" class="hover:text-primary">
+            <NuxtLink to="/users/orders/kitchen-orders" class="hover:text-primary">
               Kitchen Orders
             </NuxtLink>
-            <NuxtLink to="/users/rentals" class="hover:text-primary">My Rentals</NuxtLink>
+            <NuxtLink to="/rentals" class="hover:text-primary">My Rentals</NuxtLink>
             <NuxtLink to="/wishlist" class="hover:text-primary">Saved Wishlist</NuxtLink>
           </div>
         </div>

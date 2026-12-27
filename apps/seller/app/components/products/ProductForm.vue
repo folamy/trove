@@ -25,6 +25,7 @@ const existingImages = ref<string[]>(
     : []
 )
 const removedExistingUrls = ref<string[]>([])
+const firstPendingPreviewUrl = ref<string | null>(null)
 
 const form = reactive({
   name: initialItem?.name ?? '',
@@ -71,9 +72,14 @@ watchEffect(() => {
 })
 
 const formattedPrice = computed(() => usePriceFormatter(form.price || 0))
+const discountedPrice = computed(() =>
+  applyItemDiscount(Number(form.price) || 0, Number(form.discount_percent) || 0)
+)
+const livePreviewThumb = computed(
+  () => existingImages.value[0] || firstPendingPreviewUrl.value || '/store/bg-1.jpg'
+)
 
 const makerItems = computed(() => (makers.value ?? []).map(m => ({ label: m.name, value: m.id })))
-
 const categoryItems = computed(() => categories.map(c => ({ label: c.name, value: c.id })))
 
 const subCategoryItems = computed(() =>
@@ -119,8 +125,26 @@ async function handleCreateMaker(name: string) {
   }
 }
 
+function syncFirstPendingPreview(files: File[]) {
+  if (firstPendingPreviewUrl.value) {
+    URL.revokeObjectURL(firstPendingPreviewUrl.value)
+    firstPendingPreviewUrl.value = null
+  }
+  const [first] = files
+  if (first) {
+    firstPendingPreviewUrl.value = URL.createObjectURL(first)
+  }
+}
+
+onBeforeUnmount(() => {
+  if (firstPendingPreviewUrl.value) {
+    URL.revokeObjectURL(firstPendingPreviewUrl.value)
+  }
+})
+
 function onFilesAdded(files: File[]) {
   form.pendingFiles = files
+  syncFirstPendingPreview(files)
 }
 
 function deleteExistingImage(imgUrl: string) {
@@ -135,6 +159,7 @@ function deletePendingFile(fileItem: File) {
   const index = form.pendingFiles.findIndex(file => file.name === fileItem.name)
   if (index !== -1) {
     form.pendingFiles.splice(index, 1)
+    syncFirstPendingPreview(form.pendingFiles)
   }
 }
 
@@ -217,44 +242,94 @@ async function handleSubmit() {
 </script>
 
 <template>
-  <UForm :schema="productSchema" :state="form" class="space-y-5" @submit="handleSubmit">
-    <!-- Top Action Bar -->
+  <UForm
+    :schema="productSchema"
+    :state="form"
+    class="space-y-5 pb-24 lg:pb-6"
+    @submit="handleSubmit"
+  >
+    <!-- Top Studio Header & Section Quick-Jump Bar -->
     <div
-      class="flex flex-wrap w-full items-center justify-between rounded-2xl sm:justify-end gap-2 border border-default bg-default p-4 sm:p-5"
+      class="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-default bg-default p-4 shadow-xs sm:p-5"
     >
-      <UButton
-        color="secondary"
-        variant="outline"
-        label="Cancel"
-        to="/store/products"
-        class="rounded-full px-5"
-      />
-      <UButton
-        type="submit"
-        color="primary"
-        variant="solid"
-        icon="i-mdi-content-save-outline"
-        :label="isEditMode ? 'Save Changes' : 'Publish Product'"
-        class="rounded-full px-6 font-bold"
-        :loading="isSaving || isUploading"
-        :disabled="isSaving || isUploading"
-      />
+      <div class="flex flex-wrap items-center gap-2">
+        <UButton
+          to="/store/products"
+          size="md"
+          color="neutral"
+          variant="outline"
+          icon="i-mdi-arrow-left"
+          label="Catalog"
+          class="min-h-10 rounded-full px-4 font-bold"
+        />
+
+        <div class="hidden flex-wrap gap-1.5 md:flex">
+          <a
+            href="#sec-photos"
+            class="rounded-full bg-elevated px-3 py-1.5 text-xs font-bold text-muted transition hover:text-primary"
+          >
+            1. Photos
+          </a>
+          <a
+            href="#sec-pricing"
+            class="rounded-full bg-elevated px-3 py-1.5 text-xs font-bold text-muted transition hover:text-primary"
+          >
+            2. Pricing & Variants
+          </a>
+          <a
+            href="#sec-org"
+            class="rounded-full bg-elevated px-3 py-1.5 text-xs font-bold text-muted transition hover:text-primary"
+          >
+            3. Category & Specs
+          </a>
+          <a
+            href="#sec-story"
+            class="rounded-full bg-elevated px-3 py-1.5 text-xs font-bold text-muted transition hover:text-primary"
+          >
+            4. Descriptions
+          </a>
+        </div>
+      </div>
+
+      <div class="hidden items-center gap-2.5 lg:flex">
+        <UButton
+          color="neutral"
+          variant="ghost"
+          label="Cancel"
+          to="/store/products"
+          class="min-h-11 rounded-full px-5 font-semibold"
+        />
+        <UButton
+          type="submit"
+          size="lg"
+          color="primary"
+          variant="solid"
+          icon="i-mdi-content-save-outline"
+          :label="isEditMode ? 'Save Changes' : 'Publish Product'"
+          class="min-h-11 rounded-full px-6 font-extrabold"
+          :loading="isSaving || isUploading"
+          :disabled="isSaving || isUploading"
+        />
+      </div>
     </div>
 
-    <!-- Main 2-Column Grid -->
+    <!-- Main 12-Column Studio Layout -->
     <div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
-      <!-- Left Column (8 cols): Photos, Basic Info & Variants -->
+      <!-- Left Main Column (8 cols) -->
       <div class="space-y-5 lg:col-span-8">
-        <!-- Product Images -->
-        <div class="space-y-3 rounded-2xl border border-default bg-default p-4 sm:p-5">
+        <!-- 1. Product Images Card -->
+        <div
+          id="sec-photos"
+          class="scroll-mt-20 space-y-3 rounded-3xl border border-default bg-default p-4 shadow-xs sm:p-6"
+        >
           <div class="flex items-start justify-between gap-2">
             <div class="flex-1">
-              <h2 class="text-base font-bold text-highlighted">Product Images *</h2>
+              <h2 class="text-base font-extrabold text-highlighted">1. Product Gallery *</h2>
               <p class="text-xs text-muted">
-                Up to 6 images (JPG, PNG, WebP • max 5MB each). First image is the cover.
+                Up to 6 images (JPG, PNG, WebP • max 5MB each). First image is the storefront cover.
               </p>
             </div>
-            <UBadge color="primary" variant="outline">
+            <UBadge color="primary" variant="subtle" size="md" class="font-extrabold">
               {{ existingImages.length + form.pendingFiles.length }} / 6
             </UBadge>
           </div>
@@ -270,13 +345,22 @@ async function handleSubmit() {
           </UFormField>
         </div>
 
-        <!-- Basic Information -->
-        <div class="space-y-4 rounded-2xl border border-default bg-default p-4 sm:p-5">
-          <h2 class="text-base font-bold text-highlighted">Basic Information</h2>
+        <!-- 2. Basic Information & Pricing -->
+        <div
+          id="sec-pricing"
+          class="scroll-mt-20 space-y-4 rounded-3xl border border-default bg-default p-4 shadow-xs sm:p-6"
+        >
+          <div>
+            <h2 class="text-base font-extrabold text-highlighted">2. Pricing & Stock</h2>
+            <p class="text-xs text-muted"
+              >Set your base price, optional discount, and available stock</p
+            >
+          </div>
 
           <UFormField label="Product Name *" name="name">
             <UInput
               v-model="form.name"
+              size="lg"
               placeholder="e.g., Studio Wireless Headphones"
               class="w-full"
               @blur="form.name = capitalizedSentence(form.name)"
@@ -289,11 +373,17 @@ async function handleSubmit() {
               name="price"
               :hint="form.price ? `Formatted: ${formattedPrice}` : undefined"
             >
-              <UInput v-model.number="form.price" type="number" min="0" class="w-full" />
+              <UInput v-model.number="form.price" size="lg" type="number" min="0" class="w-full" />
             </UFormField>
 
             <UFormField label="Stock Quantity *" name="qty_in_store">
-              <UInput v-model.number="form.qty_in_store" type="number" min="0" class="w-full" />
+              <UInput
+                v-model.number="form.qty_in_store"
+                size="lg"
+                type="number"
+                min="0"
+                class="w-full"
+              />
             </UFormField>
 
             <UFormField
@@ -303,6 +393,7 @@ async function handleSubmit() {
             >
               <UInput
                 v-model.number="form.discount_percent"
+                size="lg"
                 type="number"
                 min="0"
                 max="95"
@@ -314,15 +405,10 @@ async function handleSubmit() {
 
             <div
               v-if="Number(form.discount_percent) > 0 && Number(form.price) > 0"
-              class="flex flex-col justify-center rounded-xl border border-success/30 bg-success/10 px-3.5 py-2 text-xs"
+              class="flex flex-col justify-center rounded-2xl border border-success/30 bg-success/10 px-4 py-3 text-xs"
             >
-              <span class="font-bold text-success">
-                Shoppers pay
-                {{
-                  usePriceFormatter(
-                    applyItemDiscount(Number(form.price), Number(form.discount_percent))
-                  )
-                }}
+              <span class="text-sm font-extrabold text-success">
+                Shoppers pay {{ usePriceFormatter(discountedPrice) }}
               </span>
               <del class="text-muted">Original {{ usePriceFormatter(Number(form.price)) }}</del>
             </div>
@@ -333,38 +419,87 @@ async function handleSubmit() {
         <ProductsVariantEditor v-model="form.variants" :default-price="form.price ?? 0" />
       </div>
 
-      <!-- Right Column (4 cols): Condition, Organization, Status & Specifications -->
-      <div class="space-y-5 lg:col-span-4">
-        <div class="space-y-4 rounded-2xl border border-default bg-default p-4 sm:p-5">
-          <h2 class="text-base font-bold text-highlighted">Condition, Organization & Status</h2>
-
-          <div class="grid grid-cols-1 gap-4">
-            <UFormField label="Item Condition *" name="condition">
-              <USelect
-                v-model="form.condition"
-                :items="conditionItems"
-                value-key="value"
-                class="w-full"
-              />
-            </UFormField>
-
-            <UFormField
-              v-if="form.condition !== 'new'"
-              label="Condition Note (Optional)"
-              name="condition_note"
-              hint="Describe wear, age, or included accessories"
-            >
-              <UInput
-                v-model="form.condition_note"
-                placeholder="e.g., Used 3 months, clean screen, with charger"
-                class="w-full"
-              />
-            </UFormField>
+      <!-- Right Column (4 cols): Live Preview, Organization & Specs -->
+      <div id="sec-org" class="scroll-mt-20 space-y-5 lg:col-span-4">
+        <!-- Live Buyer Card Preview -->
+        <div class="space-y-3 rounded-3xl border border-default bg-default p-4 shadow-xs sm:p-5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold tracking-wider text-muted uppercase">
+              Storefront Preview
+            </span>
+            <UBadge
+              :color="form.published ? 'success' : 'neutral'"
+              variant="subtle"
+              size="xs"
+              :label="form.published ? 'Live' : 'Draft'"
+            />
           </div>
+
+          <div class="overflow-hidden rounded-2xl border border-default bg-elevated/30">
+            <div class="relative aspect-4/3 w-full bg-white">
+              <img :src="livePreviewThumb" alt="Preview" class="size-full object-contain p-2" />
+              <UBadge
+                v-if="Number(form.discount_percent) > 0"
+                color="error"
+                variant="solid"
+                size="xs"
+                :label="`-${form.discount_percent}%`"
+                class="absolute top-2.5 left-2.5 font-extrabold"
+              />
+            </div>
+
+            <div class="space-y-1 p-3.5">
+              <div class="line-clamp-2 text-sm font-extrabold text-highlighted">
+                {{ form.name.trim() || 'Your Product Name' }}
+              </div>
+              <div class="flex items-baseline gap-2 pt-0.5">
+                <span class="text-base font-extrabold text-primary">
+                  {{
+                    Number(form.discount_percent) > 0
+                      ? usePriceFormatter(discountedPrice)
+                      : formattedPrice
+                  }}
+                </span>
+                <del v-if="Number(form.discount_percent) > 0" class="text-xs text-muted">
+                  {{ formattedPrice }}
+                </del>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Condition, Organization & Visibility -->
+        <div class="space-y-4 rounded-3xl border border-default bg-default p-4 shadow-xs sm:p-5">
+          <h2 class="text-base font-extrabold text-highlighted">3. Condition & Category</h2>
+
+          <UFormField label="Item Condition *" name="condition">
+            <USelect
+              v-model="form.condition"
+              size="lg"
+              :items="conditionItems"
+              value-key="value"
+              class="w-full"
+            />
+          </UFormField>
+
+          <UFormField
+            v-if="form.condition !== 'new'"
+            label="Condition Note (Optional)"
+            name="condition_note"
+            hint="Describe wear, age, or included accessories"
+          >
+            <UInput
+              v-model="form.condition_note"
+              size="lg"
+              placeholder="e.g., Used 3 months, clean screen, with charger"
+              class="w-full"
+            />
+          </UFormField>
 
           <UFormField label="Manufacturer or Maker *" name="maker">
             <USelectMenu
               v-model="form.maker"
+              size="lg"
               :items="makerItems"
               value-key="value"
               create-item
@@ -377,6 +512,7 @@ async function handleSubmit() {
           <UFormField label="Category *" name="category_id">
             <USelectMenu
               v-model="form.category_id"
+              size="lg"
               :items="categoryItems"
               value-key="value"
               placeholder="Select category"
@@ -392,6 +528,7 @@ async function handleSubmit() {
           >
             <USelectMenu
               v-model="form.sub_category_id"
+              size="lg"
               :items="subCategoryItems"
               value-key="value"
               placeholder="Select sub category"
@@ -407,6 +544,7 @@ async function handleSubmit() {
           >
             <USelectMenu
               v-model="form.group_category_id"
+              size="lg"
               :items="groupCategoryItems"
               value-key="value"
               placeholder="Select group category"
@@ -416,11 +554,11 @@ async function handleSubmit() {
 
           <USeparator />
 
-          <div class="flex items-center justify-between gap-3">
+          <div class="flex min-h-12 items-center justify-between gap-3">
             <div>
-              <div class="text-sm font-semibold text-highlighted">Publish on Storefront</div>
+              <div class="text-sm font-bold text-highlighted">Publish on Storefront</div>
               <p class="text-xs text-muted">
-                {{ form.published ? 'Visible to buyers' : 'Saved as hidden draft' }}
+                {{ form.published ? 'Visible to shoppers' : 'Saved as hidden draft' }}
               </p>
             </div>
             <USwitch v-model="form.published" color="success" />
@@ -431,9 +569,14 @@ async function handleSubmit() {
         <ProductsSpecificationEditor v-model="form.specifications" />
       </div>
 
-      <!-- Full Width Bottom: Rich Text Overview & Description -->
-      <div class="space-y-4 rounded-2xl border border-default bg-default p-4 sm:p-5 lg:col-span-12">
-        <h2 class="text-base font-bold text-highlighted">Detailed Description & Overview</h2>
+      <!-- 4. Full Width Bottom: Rich Text Overview & Description -->
+      <div
+        id="sec-story"
+        class="scroll-mt-20 space-y-4 rounded-3xl border border-default bg-default p-4 shadow-xs sm:p-6 lg:col-span-12"
+      >
+        <h2 class="text-base font-extrabold text-highlighted"
+          >4. Detailed Description & Overview</h2
+        >
 
         <UFormField
           label="Short Overview *"
@@ -452,23 +595,27 @@ async function handleSubmit() {
         </UFormField>
       </div>
     </div>
+
+    <!-- Fixed Thumb-Friendly Mobile Action Bar (Sits above the h-16 mobile dock) -->
     <div
-      class="flex justify-around items-center rounded-2xl gap-3 lg:hidden border border-default bg-default p-4 sm:p-5"
+      class="fixed inset-x-0 bottom-16 z-30 flex items-center gap-2.5 border-t border-default bg-default/95 px-4 py-3 backdrop-blur-md lg:hidden"
     >
       <UButton
-        color="error"
+        color="neutral"
         variant="outline"
+        size="lg"
         label="Cancel"
         to="/store/products"
-        class="rounded-full px-5"
+        class="min-h-12 rounded-2xl px-4 font-bold"
       />
       <UButton
         type="submit"
+        size="lg"
         color="primary"
         variant="solid"
         icon="i-mdi-content-save-outline"
         :label="isEditMode ? 'Save Changes' : 'Publish Product'"
-        class="rounded-full px-6 font-bold"
+        class="min-h-12 flex-1 justify-center rounded-2xl font-extrabold"
         :loading="isSaving || isUploading"
         :disabled="isSaving || isUploading"
       />

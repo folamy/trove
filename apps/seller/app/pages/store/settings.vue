@@ -340,20 +340,23 @@ watchEffect(() => {
 </script>
 
 <template>
-  <div class="mx-auto max-w-5xl p-4 sm:p-6">
+  <div class="mx-auto max-w-5xl p-4 pb-24 sm:p-6 lg:pb-8">
     <UForm
       :schema="storeSettingsSchema"
       :state="form"
       class="space-y-5"
       @submit="handleSaveSettings"
     >
-      <!-- Storefront Branding (Banner + Logo) -->
-      <div class="overflow-hidden rounded-2xl border border-default bg-default">
-        <div class="relative h-40 w-full bg-muted">
+      <!-- Storefront Branding Hero Card -->
+      <div class="overflow-hidden rounded-3xl border border-default bg-default shadow-xs">
+        <div class="relative h-44 w-full bg-muted sm:h-52">
           <img
             :src="bannerPreview || '/store/bg-1.jpg'"
             alt="Store banner"
             class="size-full object-cover"
+          />
+          <div
+            class="pointer-events-none absolute inset-0 bg-linear-to-t from-slate-950/60 via-transparent to-transparent"
           />
           <input
             ref="bannerInputRef"
@@ -363,27 +366,27 @@ watchEffect(() => {
             @change="handleBannerChange"
           />
           <UButton
-            size="xs"
+            size="md"
             color="neutral"
             variant="solid"
             icon="i-mdi-camera-outline"
-            label="Change Banner"
-            class="absolute top-3 right-3 rounded-full bg-slate-900/85 text-white shadow-sm hover:bg-slate-900"
+            label="Change Cover Banner"
+            class="absolute top-3.5 right-3.5 min-h-10 rounded-full bg-slate-950/85 px-4 font-bold text-white shadow-md hover:bg-slate-950"
             @click="bannerInputRef?.click()"
           />
         </div>
 
-        <div class="flex flex-col justify-between gap-4 p-4 sm:flex-row sm:items-center sm:p-5">
+        <div class="flex flex-col justify-between gap-4 p-4 sm:flex-row sm:items-center sm:p-6">
           <div class="flex items-center gap-4">
             <img
               :src="logoPreview || '/icons/logo-light1.png'"
               alt="Store logo"
-              class="size-19 shrink-0 rounded-full border border-default bg-default object-cover"
+              class="size-20 shrink-0 rounded-2xl border-2 border-default bg-default object-cover shadow-sm"
             />
 
-            <div class="space-y-1">
+            <div class="space-y-1.5">
               <div class="flex flex-wrap items-center gap-2">
-                <span class="text-base font-bold text-highlighted">
+                <span class="text-base font-extrabold text-highlighted sm:text-lg">
                   {{ form.businessName || 'Your Store' }}
                 </span>
                 <UBadge
@@ -394,9 +397,15 @@ watchEffect(() => {
                   icon="i-mdi-check-decagram"
                   label="Verified"
                 />
+                <UBadge
+                  :color="form.isActive ? 'success' : 'neutral'"
+                  variant="subtle"
+                  size="xs"
+                  :label="form.isActive ? 'Storefront Live' : 'Vacation Mode'"
+                />
               </div>
               <p class="text-xs text-muted">
-                Recommended: Square PNG/WebP logo (400×400px, max 5MB)
+                Square PNG/WebP logo recommended (400×400px • max 5MB)
               </p>
               <input
                 ref="logoInputRef"
@@ -406,12 +415,12 @@ watchEffect(() => {
                 @change="handleLogoChange"
               />
               <UButton
-                size="xs"
+                size="md"
                 color="primary"
-                variant="outline"
+                variant="soft"
                 icon="i-mdi-image-edit-outline"
                 :label="pendingLogoFile ? pendingLogoFile.name : 'Upload New Logo'"
-                class="rounded-full"
+                class="min-h-10 rounded-full px-4 font-bold"
                 @click="logoInputRef?.click()"
               />
             </div>
@@ -419,11 +428,12 @@ watchEffect(() => {
 
           <UButton
             type="submit"
+            size="lg"
             color="primary"
             variant="solid"
             icon="i-mdi-content-save-outline"
             label="Save Settings"
-            class="rounded-full px-6 font-bold"
+            class="hidden min-h-11 rounded-full px-6 font-extrabold lg:inline-flex"
             :loading="isMutating || isUploadingAsset"
             :disabled="
               isMutating || isUploadingAsset || slugStatus === 'taken' || slugStatus === 'checking'
@@ -432,12 +442,22 @@ watchEffect(() => {
         </div>
       </div>
 
-      <div class="space-y-4 rounded-2xl border border-default bg-default p-4 sm:p-5">
-        <h2 class="text-base font-bold text-highlighted">Store Identity</h2>
+      <div class="space-y-4 rounded-3xl border border-default bg-default p-4 shadow-xs sm:p-6">
+        <div>
+          <h2 class="text-base font-extrabold text-highlighted">1. Store Identity & Handle</h2>
+          <p class="text-xs text-muted">
+            Your public business name, custom URL slug, and storefront bio
+          </p>
+        </div>
 
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <UFormField label="Store / Business Name *" name="businessName">
-            <UInput v-model="form.businessName" placeholder="Your Store Name" class="w-full" />
+            <UInput
+              v-model="form.businessName"
+              size="lg"
+              placeholder="Your Store Name"
+              class="w-full"
+            />
           </UFormField>
 
           <UFormField
@@ -445,9 +465,9 @@ watchEffect(() => {
             name="slug"
             :error="slugStatus === 'taken' ? 'This store handle is already taken' : undefined"
           >
-            <UInput v-model="form.slug" placeholder="your-store" class="w-full">
+            <UInput v-model="form.slug" size="lg" placeholder="your-store" class="w-full">
               <template #leading>
-                <span class="text-xs text-muted">stores/</span>
+                <span class="text-xs font-semibold text-muted">stores/</span>
               </template>
               <template #trailing>
                 <UIcon
@@ -479,55 +499,71 @@ watchEffect(() => {
           />
         </UFormField>
       </div>
-      <!-- Active Business Verticals & Kitchen Packaging -->
-      <div class="space-y-4 rounded-2xl border border-default bg-default p-4 sm:p-5">
+      <!-- 2. Active Business Verticals & Kitchen Packaging -->
+      <div class="space-y-4 rounded-3xl border border-default bg-default p-4 shadow-xs sm:p-6">
         <div>
-          <h2 class="text-base font-bold text-highlighted">Active Business Verticals</h2>
+          <h2 class="text-base font-extrabold text-highlighted">2. Active Business Verticals</h2>
           <p class="text-xs text-muted">
             Enable or disable storefronts and sidebar tools for your business anytime
           </p>
         </div>
 
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div class="flex items-center justify-between rounded-xl border border-default p-3.5">
-            <div class="flex items-center gap-2.5">
-              <UIcon name="i-mdi-shopping-outline" class="size-5 text-primary" />
+          <div
+            class="flex min-h-16 items-center justify-between rounded-2xl border p-4 transition"
+            :class="form.hasRetail ? 'border-primary/40 bg-primary/5' : 'border-default'"
+          >
+            <div class="flex items-center gap-3">
+              <span class="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary">
+                <UIcon name="i-mdi-shopping-outline" class="size-5" />
+              </span>
               <div>
-                <div class="text-xs font-bold text-highlighted">Retail Store</div>
+                <div class="text-xs font-extrabold text-highlighted">Retail Store</div>
                 <div class="text-[11px] text-muted">Physical & digital goods</div>
               </div>
             </div>
             <USwitch v-model="form.hasRetail" color="primary" />
           </div>
 
-          <div class="flex items-center justify-between rounded-xl border border-default p-3.5">
-            <div class="flex items-center gap-2.5">
-              <UIcon name="i-mdi-car-key" class="size-5 text-primary" />
+          <div
+            class="flex min-h-16 items-center justify-between rounded-2xl border p-4 transition"
+            :class="form.hasRentals ? 'border-accent/40 bg-accent/5' : 'border-default'"
+          >
+            <div class="flex items-center gap-3">
+              <span class="grid size-10 place-items-center rounded-xl bg-accent/15 text-accent">
+                <UIcon name="i-mdi-car-key" class="size-5" />
+              </span>
               <div>
-                <div class="text-xs font-bold text-highlighted">Rentals</div>
+                <div class="text-xs font-extrabold text-highlighted">Rentals</div>
                 <div class="text-[11px] text-muted">Cars, stays & gear</div>
               </div>
             </div>
-            <USwitch v-model="form.hasRentals" color="primary" />
+            <USwitch v-model="form.hasRentals" color="accent" />
           </div>
 
-          <div class="flex items-center justify-between rounded-xl border border-default p-3.5">
-            <div class="flex items-center gap-2.5">
-              <UIcon name="i-mdi-silverware-fork-knife" class="size-5 text-primary" />
+          <div
+            class="flex min-h-16 items-center justify-between rounded-2xl border p-4 transition"
+            :class="form.hasKitchen ? 'border-warning/40 bg-warning/5' : 'border-default'"
+          >
+            <div class="flex items-center gap-3">
+              <span class="grid size-10 place-items-center rounded-xl bg-warning/15 text-warning">
+                <UIcon name="i-mdi-silverware-fork-knife" class="size-5" />
+              </span>
               <div>
-                <div class="text-xs font-bold text-highlighted">Kitchen & Food</div>
+                <div class="text-xs font-extrabold text-highlighted">Kitchen & Food</div>
                 <div class="text-[11px] text-muted">Meals & event catering</div>
               </div>
             </div>
-            <USwitch v-model="form.hasKitchen" color="primary" />
+            <USwitch v-model="form.hasKitchen" color="warning" />
           </div>
         </div>
 
-        <!-- Kitchen Order Toggle & Packaging Tiers -->
         <div v-if="form.hasKitchen" class="space-y-4 border-t border-default pt-4">
-          <div class="flex items-center justify-between gap-4">
+          <div
+            class="flex items-center justify-between gap-4 rounded-2xl border border-default bg-elevated/40 p-4"
+          >
             <div>
-              <div class="text-sm font-semibold text-highlighted">Kitchen Accepting Orders</div>
+              <div class="text-sm font-extrabold text-highlighted">Kitchen Accepting Orders</div>
               <p class="text-xs text-muted">
                 {{
                   form.kitchenIsOpen
@@ -539,27 +575,27 @@ watchEffect(() => {
             <USwitch v-model="form.kitchenIsOpen" color="success" />
           </div>
 
-          <div class="space-y-2.5">
-            <div class="flex items-center justify-between">
+          <div class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div class="text-sm font-semibold text-highlighted">Takeaway Packaging Options</div>
+                <div class="text-sm font-extrabold text-highlighted">Takeaway Packaging Tiers</div>
                 <p class="text-xs text-muted">
                   Buyers pick their preferred pack tier at checkout (100% goes to your kitchen)
                 </p>
               </div>
               <UButton
                 type="button"
-                size="xs"
-                color="primary"
-                variant="outline"
+                size="md"
+                color="warning"
+                variant="soft"
                 icon="i-mdi-plus"
                 label="Add Pack Tier"
-                class="rounded-full"
+                class="min-h-10 rounded-full px-4 font-bold"
                 @click="addPackagingOption"
               />
             </div>
 
-            <div class="space-y-2">
+            <div class="space-y-2.5">
               <div
                 v-for="(pack, idx) in form.packagingOptions"
                 :key="pack.id"
@@ -567,11 +603,13 @@ watchEffect(() => {
               >
                 <UInput
                   v-model="pack.name"
+                  size="md"
                   placeholder="e.g., Standard Disposable Pack"
                   class="flex-1"
                 />
                 <UInput
                   v-model.number="pack.price"
+                  size="md"
                   type="number"
                   min="0"
                   step="50"
@@ -584,10 +622,12 @@ watchEffect(() => {
                 </UInput>
                 <UButton
                   type="button"
-                  size="xs"
+                  size="md"
                   color="error"
                   variant="ghost"
                   icon="i-mdi-delete-outline"
+                  aria-label="Remove pack tier"
+                  class="min-h-10 min-w-10 justify-center rounded-xl"
                   @click="removePackagingOption(idx)"
                 />
               </div>
@@ -595,15 +635,20 @@ watchEffect(() => {
           </div>
         </div>
       </div>
-
-      <!-- Contact, Pickup Location & Storefront Status -->
-      <div class="space-y-4 rounded-2xl border border-default bg-default p-4 sm:p-5">
-        <h2 class="text-base font-bold text-highlighted">Contact & Pickup Location</h2>
+      <!-- 3. Contact, Pickup Location & Storefront Status -->
+      <div class="space-y-4 rounded-3xl border border-default bg-default p-4 shadow-xs sm:p-6">
+        <div>
+          <h2 class="text-base font-extrabold text-highlighted">3. Contact & Pickup Location</h2>
+          <p class="text-xs text-muted">
+            Used for buyer support and accurate road-km Trove Rider dispatch quotes
+          </p>
+        </div>
 
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <UFormField label="Support Phone *" name="supportPhone">
             <UInput
               v-model="form.supportPhone"
+              size="lg"
               type="tel"
               icon="i-mdi-phone-outline"
               class="w-full"
@@ -613,6 +658,7 @@ watchEffect(() => {
           <UFormField label="Support Email *" name="supportEmail">
             <UInput
               v-model="form.supportEmail"
+              size="lg"
               type="email"
               icon="i-mdi-email-outline"
               class="w-full"
@@ -622,6 +668,7 @@ watchEffect(() => {
           <UFormField label="State *" name="state">
             <USelectMenu
               v-model="form.state"
+              size="lg"
               :items="stateItems"
               icon="i-mdi-map-outline"
               placeholder="Select state"
@@ -632,6 +679,7 @@ watchEffect(() => {
           <UFormField label="City / LGA *" name="city">
             <USelectMenu
               v-model="form.city"
+              size="lg"
               :items="ngLocations.combined"
               icon="i-mdi-map-marker-outline"
               :placeholder="form.state ? 'Search or select city / LGA' : 'Select state first'"
@@ -645,6 +693,7 @@ watchEffect(() => {
         <UFormField label="Pickup Street Address & Landmark">
           <UInput
             v-model="form.streetAddress"
+            size="lg"
             icon="i-mdi-home-map-marker"
             placeholder="Shop/Kitchen street address so Trove Riders can pick up easily"
             class="w-full"
@@ -652,25 +701,27 @@ watchEffect(() => {
         </UFormField>
 
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div class="flex items-center justify-between rounded-xl border border-default p-3.5">
+          <div
+            class="flex min-h-16 items-center justify-between gap-3 rounded-2xl border border-default bg-elevated/40 p-4"
+          >
             <div class="min-w-0">
-              <div class="text-xs font-bold text-highlighted">Exact Pickup GPS Pin</div>
+              <div class="text-xs font-extrabold text-highlighted">Exact Pickup GPS Pin</div>
               <div class="truncate text-[11px] text-muted">
                 {{
                   form.latitude != null && form.longitude != null
                     ? `${form.latitude}, ${form.longitude}`
-                    : 'Used for accurate per-km rider quotes'
+                    : 'Pin coordinates for per-km rider quotes'
                 }}
               </div>
             </div>
             <UButton
               type="button"
-              size="xs"
+              size="md"
               color="primary"
-              variant="outline"
+              variant="soft"
               icon="i-mdi-crosshairs-gps"
               label="Pin GPS"
-              class="rounded-full"
+              class="min-h-10 shrink-0 rounded-full px-4 font-bold"
               :loading="isLocatingGps"
               @click="capturePickupGps"
             />
@@ -679,6 +730,7 @@ watchEffect(() => {
           <UFormField v-if="form.hasKitchen" label="Max Hot-Food Delivery Radius (km)">
             <UInput
               v-model.number="form.maxDeliveryKm"
+              size="lg"
               type="number"
               min="2"
               max="150"
@@ -690,9 +742,9 @@ watchEffect(() => {
 
         <USeparator />
 
-        <div class="flex items-center justify-between gap-4">
+        <div class="flex min-h-12 items-center justify-between gap-4">
           <div>
-            <div class="text-sm font-semibold text-highlighted">Storefront Active</div>
+            <div class="text-sm font-extrabold text-highlighted">Storefront Active</div>
             <p class="text-xs text-muted">
               {{
                 form.isActive
@@ -703,6 +755,25 @@ watchEffect(() => {
           </div>
           <USwitch v-model="form.isActive" color="success" />
         </div>
+      </div>
+      <!-- Fixed Thumb-Friendly Mobile Bottom Save Bar (< 1024px) -->
+      <div
+        class="fixed inset-x-0 bottom-16 z-30 border-t border-default bg-default/95 px-4 py-3 backdrop-blur-md lg:hidden"
+      >
+        <UButton
+          type="submit"
+          block
+          size="lg"
+          color="primary"
+          variant="solid"
+          icon="i-mdi-content-save-outline"
+          label="Save Store Settings"
+          class="min-h-12 rounded-2xl font-extrabold"
+          :loading="isMutating || isUploadingAsset"
+          :disabled="
+            isMutating || isUploadingAsset || slugStatus === 'taken' || slugStatus === 'checking'
+          "
+        />
       </div>
     </UForm>
   </div>

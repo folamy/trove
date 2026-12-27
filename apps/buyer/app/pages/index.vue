@@ -263,7 +263,7 @@ onBeforeUnmount(() => {
     <PwaInstallBanner app-name="Trove e-Market" />
     <div class="min-h-dvh overflow-x-clip bg-default pb-20 text-default md:pb-0">
       <div
-        class="fixed inset-x-0 top-0 z-50 flex h-8 items-center justify-center gap-2 bg-slate-950 px-3 text-[11px] font-medium text-white"
+        class="fixed inset-x-0 top-0 z-50 flex h-8 items-center justify-center gap-2 bg-slate-950 px-3 text-[13px] font-medium text-white"
       >
         <span class="hidden text-slate-300 sm:inline">Own a store, kitchen, or rental fleet?</span>
         <a
@@ -371,7 +371,7 @@ onBeforeUnmount(() => {
               <!-- Left Column: Frosted Hero Copy + Mobile-Friendly Stacked Search -->
               <div class="space-y-5 text-left lg:col-span-7">
                 <div
-                  class="rounded-3xl border border-default/80 bg-default/75 p-5 shadow-xl backdrop-blur-md sm:p-7"
+                  class="rounded-3xl border border-default/80 bg-default/75 p-5 shadow-xl backdrop-blur-md sm:p-7 mt-6 sm:mt-0"
                 >
                   <UBadge
                     color="primary"
@@ -695,7 +695,7 @@ onBeforeUnmount(() => {
 
           <div
             v-if="featuredMarketplaceAds.items.length > 0"
-            class="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-4"
+            class="grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-4"
           >
             <div
               v-for="ad in featuredMarketplaceAds.items"
@@ -710,13 +710,13 @@ onBeforeUnmount(() => {
                 label="Sponsored"
                 class="absolute top-3 right-3 z-10 font-bold"
               />
-              <ViewsItemCard :item="ad.item" />
+              <ViewsItemCard :item="ad.item" class="h-full" />
             </div>
           </div>
 
           <div
             v-if="featuredMarketplaceAds.dishes.length > 0"
-            class="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-4"
+            class="grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-4"
           >
             <NuxtLink
               v-for="ad in featuredMarketplaceAds.dishes"

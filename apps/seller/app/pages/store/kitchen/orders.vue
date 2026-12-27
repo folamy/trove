@@ -15,8 +15,9 @@ if (!sellerProfile.value) {
 const sellerId = computed(() => sellerProfile.value?.id ?? null)
 const formatPrice = (price: number) => usePriceFormatter(price)
 
-const activeTab = ref<'active' | 'transit' | 'delivered' | 'all'>('active')
+const mobileLane = ref<'incoming' | 'cooking' | 'dispatch' | 'delivered'>('incoming')
 const updatingOrderId = ref<string | null>(null)
+const nowTick = ref(Date.now())
 
 // 6-Digit PIN Modal State
 const pinModalOpen = ref(false)
@@ -65,24 +66,37 @@ const {
   { default: () => [], watch: [sellerId] }
 )
 
-const activeOrders = computed(() =>
-  orders.value.filter(o => ['received', 'preparing', 'ready_for_pickup'].includes(o.status))
+const incomingOrders = computed(() => orders.value.filter(o => o.status === 'received'))
+const cookingOrders = computed(() => orders.value.filter(o => o.status === 'preparing'))
+const dispatchOrders = computed(() =>
+  orders.value.filter(o => ['ready_for_pickup', 'out_for_delivery'].includes(o.status))
 )
-const transitOrders = computed(() => orders.value.filter(o => o.status === 'out_for_delivery'))
 const deliveredOrders = computed(() => orders.value.filter(o => o.status === 'delivered'))
 
-const filteredOrders = computed(() => {
-  if (activeTab.value === 'active') {
-    return activeOrders.value
+const activeMobileOrders = computed(() => {
+  if (mobileLane.value === 'incoming') {
+    return incomingOrders.value
   }
-  if (activeTab.value === 'transit') {
-    return transitOrders.value
+  if (mobileLane.value === 'cooking') {
+    return cookingOrders.value
   }
-  if (activeTab.value === 'delivered') {
-    return deliveredOrders.value
+  if (mobileLane.value === 'dispatch') {
+    return dispatchOrders.value
   }
-  return orders.value
+  return deliveredOrders.value
 })
+
+function elapsedLabel(createdAt: string): string {
+  const mins = Math.max(0, Math.floor((nowTick.value - new Date(createdAt).getTime()) / 60_000))
+  if (mins < 1) {
+    return 'Just now'
+  }
+  if (mins < 60) {
+    return `${mins}m ago`
+  }
+  const hrs = Math.floor(mins / 60)
+  return `${hrs}h ${mins % 60}m ago`
+}
 
 function statusMeta(st: string) {
   return (
@@ -177,271 +191,506 @@ async function handleConfirmDeliveryPin() {
   }
 }
 
+let realtimeChannel: ReturnType<typeof supabase.channel> | null = null
+let elapsedTimer: ReturnType<typeof setInterval> | null = null
+
+onMounted(() => {
+  elapsedTimer = setInterval(() => {
+    nowTick.value = Date.now()
+  }, 30_000)
+
+  if (!sellerId.value) {
+    return
+  }
+  realtimeChannel = supabase
+    .channel(`seller-kitchen-kds-${sellerId.value}`)
+    .on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: 'kitchen_orders',
+        filter: `seller_id=eq.${sellerId.value}`
+      },
+      () => {
+        refreshOrders()
+      }
+    )
+    .subscribe()
+})
+
+onBeforeUnmount(() => {
+  if (elapsedTimer) {
+    clearInterval(elapsedTimer)
+  }
+  if (realtimeChannel) {
+    supabase.removeChannel(realtimeChannel)
+  }
+})
+
 useSeoMeta({ title: () => pageTitle.value.title })
 
 watchEffect(() => {
   setPageTitle({
-    title: 'Kitchen Orders Board',
-    caption: 'Manage incoming meals, prep stages, Trove Rider handoffs & delivery PINs'
+    title: 'Kitchen Display & Orders',
+    caption: 'Live prep tickets, modifier breakdowns, and Trove Rider handoffs'
   })
 })
 </script>
-
 <template>
-  <div class="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
-    <!-- Filter Tabs & Refresh -->
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <div class="flex flex-wrap gap-1.5">
-        <UButton
-          size="xs"
-          :color="activeTab === 'active' ? 'primary' : 'neutral'"
-          :variant="activeTab === 'active' ? 'solid' : 'outline'"
-          class="rounded-full px-3.5"
-          @click="activeTab = 'active'"
+  <div class="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
+    <!-- Top KDS Command Bar -->
+    <div
+      class="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-default bg-default p-4 shadow-xs sm:p-5"
+    >
+      <div class="flex items-center gap-3">
+        <span
+          class="grid size-12 shrink-0 place-items-center rounded-2xl bg-warning/15 text-warning"
         >
-          Active Prep ({{ activeOrders.length }})
-        </UButton>
-        <UButton
-          size="xs"
-          :color="activeTab === 'transit' ? 'primary' : 'neutral'"
-          :variant="activeTab === 'transit' ? 'solid' : 'outline'"
-          class="rounded-full px-3.5"
-          @click="activeTab = 'transit'"
-        >
-          Out for Delivery ({{ transitOrders.length }})
-        </UButton>
-        <UButton
-          size="xs"
-          :color="activeTab === 'delivered' ? 'primary' : 'neutral'"
-          :variant="activeTab === 'delivered' ? 'solid' : 'outline'"
-          class="rounded-full px-3.5"
-          @click="activeTab = 'delivered'"
-        >
-          Delivered ({{ deliveredOrders.length }})
-        </UButton>
-        <UButton
-          size="xs"
-          :color="activeTab === 'all' ? 'primary' : 'neutral'"
-          :variant="activeTab === 'all' ? 'solid' : 'outline'"
-          class="rounded-full px-3.5"
-          @click="activeTab = 'all'"
-        >
-          All ({{ orders.length }})
-        </UButton>
+          <UIcon name="i-mdi-pot-steam-outline" class="size-6" />
+        </span>
+        <div>
+          <h1 class="text-lg font-extrabold text-highlighted sm:text-xl"> Live Kitchen Display </h1>
+          <p class="text-xs text-muted">
+            {{ incomingOrders.length }} incoming • {{ cookingOrders.length }} cooking •
+            {{ dispatchOrders.length }} rider handoff
+          </p>
+        </div>
       </div>
 
-      <div class="flex items-center gap-2">
+      <div class="flex w-full items-center gap-2 sm:w-auto">
         <UButton
           to="/store/kitchen"
           size="md"
           color="primary"
           variant="outline"
           icon="i-mdi-silverware-fork-knife"
-          label="Kitchen Menu"
-          class="rounded-full px-3.5"
+          label="Menu"
+          class="min-h-11 flex-1 justify-center rounded-full px-4 font-bold sm:flex-initial"
         />
         <UButton
           size="md"
-          color="accent"
-          variant="outline"
+          color="warning"
+          variant="soft"
           icon="i-mdi-refresh"
-          label="Refresh Orders"
+          label="Refresh"
+          class="min-h-11 flex-1 justify-center rounded-full px-4 font-bold sm:flex-initial"
           :loading="status === 'pending'"
           @click="refreshOrders()"
         />
       </div>
     </div>
 
-    <!-- Loading Skeletons -->
-    <div v-if="status === 'pending'" class="space-y-4">
-      <USkeleton v-for="n in 4" :key="n" class="h-44 rounded-2xl" />
-    </div>
-
-    <!-- Empty State -->
-    <div
-      v-else-if="filteredOrders.length === 0"
-      class="flex flex-col items-center justify-center gap-2 rounded-2xl border border-default bg-default px-4 py-16 text-center"
-    >
-      <UIcon name="i-mdi-pot-steam-outline" class="size-10 text-muted" />
-      <h3 class="text-base font-bold text-highlighted">No kitchen orders in this stage</h3>
-      <p class="text-xs text-muted">
-        Incoming customer meal & catering orders will appear here immediately after payment.
-      </p>
-    </div>
-
-    <!-- Orders List -->
-    <div v-else class="space-y-4">
-      <div
-        v-for="order in filteredOrders"
-        :key="order.id"
-        class="space-y-4 rounded-2xl border border-default bg-default p-4 sm:p-5"
+    <!-- Mobile 2x2 Lane Switcher (Thumb-Friendly 48px Pills) -->
+    <div class="grid grid-cols-2 gap-2 lg:hidden">
+      <UButton
+        size="lg"
+        :color="mobileLane === 'incoming' ? 'warning' : 'neutral'"
+        :variant="mobileLane === 'incoming' ? 'solid' : 'outline'"
+        class="min-h-12 justify-between rounded-2xl px-3.5 font-extrabold"
+        @click="mobileLane = 'incoming'"
       >
-        <!-- Order Top Bar -->
-        <div class="flex flex-wrap items-start justify-between gap-3 border-b border-default pb-3">
+        <span>1. New</span>
+        <UBadge color="neutral" variant="solid" size="xs">{{ incomingOrders.length }}</UBadge>
+      </UButton>
+
+      <UButton
+        size="lg"
+        :color="mobileLane === 'cooking' ? 'info' : 'neutral'"
+        :variant="mobileLane === 'cooking' ? 'solid' : 'outline'"
+        class="min-h-12 justify-between rounded-2xl px-3.5 font-extrabold"
+        @click="mobileLane = 'cooking'"
+      >
+        <span>2. Cooking</span>
+        <UBadge color="neutral" variant="solid" size="xs">{{ cookingOrders.length }}</UBadge>
+      </UButton>
+
+      <UButton
+        size="lg"
+        :color="mobileLane === 'dispatch' ? 'primary' : 'neutral'"
+        :variant="mobileLane === 'dispatch' ? 'solid' : 'outline'"
+        class="min-h-12 justify-between rounded-2xl px-3.5 font-extrabold"
+        @click="mobileLane = 'dispatch'"
+      >
+        <span>3. Handoff</span>
+        <UBadge color="neutral" variant="solid" size="xs">{{ dispatchOrders.length }}</UBadge>
+      </UButton>
+
+      <UButton
+        size="lg"
+        :color="mobileLane === 'delivered' ? 'success' : 'neutral'"
+        :variant="mobileLane === 'delivered' ? 'solid' : 'outline'"
+        class="min-h-12 justify-between rounded-2xl px-3.5 font-extrabold"
+        @click="mobileLane = 'delivered'"
+      >
+        <span>Delivered</span>
+        <UBadge color="neutral" variant="solid" size="xs">{{ deliveredOrders.length }}</UBadge>
+      </UButton>
+    </div>
+
+    <!-- Mobile Active Lane Ticket Cards -->
+    <div class="space-y-4 lg:hidden">
+      <div
+        v-if="activeMobileOrders.length === 0"
+        class="flex flex-col items-center justify-center gap-2 rounded-3xl border border-default bg-default px-4 py-14 text-center"
+      >
+        <UIcon name="i-mdi-pot-steam-outline" class="size-10 text-muted" />
+        <h3 class="text-base font-bold text-highlighted">No tickets in this stage</h3>
+        <p class="text-xs text-muted">New orders appear here automatically right after payment.</p>
+      </div>
+
+      <article
+        v-for="order in activeMobileOrders"
+        :key="order.id"
+        class="space-y-3.5 rounded-3xl border border-default bg-default p-4 shadow-xs"
+      >
+        <div class="flex items-start justify-between gap-2 border-b border-default pb-3">
           <div class="space-y-1">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="font-mono text-sm font-extrabold text-highlighted">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="font-mono text-base font-extrabold text-highlighted">
                 {{ order.order_number }}
               </span>
-              <UBadge
-                :color="statusMeta(order.status).color as any"
-                variant="subtle"
-                size="xs"
-                :label="statusMeta(order.status).label"
-              />
+              <UBadge color="warning" variant="subtle" size="xs">
+                {{ elapsedLabel(order.created_at) }}
+              </UBadge>
               <UBadge
                 v-if="order.delivery_speed === 'express'"
                 color="error"
                 variant="solid"
                 size="xs"
                 icon="i-mdi-lightning-bolt"
-                label="Priority Express"
+                label="Express"
               />
               <UBadge
-                v-if="order.order_type === 'preorder'"
-                color="secondary"
+                v-if="order.distance_km != null"
+                color="info"
                 variant="subtle"
                 size="xs"
-                icon="i-mdi-calendar-clock-outline"
-                :label="
-                  order.scheduled_for
-                    ? `Scheduled: ${new Date(order.scheduled_for).toLocaleString()}`
-                    : 'Pre-Order'
-                "
+                :label="`${order.distance_km} km`"
               />
             </div>
-
             <div class="text-xs text-muted">
-              Ordered {{ new Date(order.created_at).toLocaleString() }} •
-              <span class="font-medium text-highlighted">
-                {{ (order.shipping_details as any)?.fullName || 'Customer' }}
+              <span class="font-semibold text-highlighted">
+                {{
+                  (order.shipping_details as { fullName?: string } | null)?.fullName || 'Customer'
+                }}
               </span>
-              ({{ (order.shipping_details as any)?.city }})
+              • {{ (order.shipping_details as { city?: string } | null)?.city }}
             </div>
           </div>
 
-          <div class="text-right">
-            <div class="text-xs text-muted">Kitchen Earnings Base</div>
-            <div class="text-base font-extrabold text-primary">
-              {{ formatPrice(Number(order.food_subtotal) + Number(order.packaging_total)) }}
-            </div>
-          </div>
+          <span class="text-base font-extrabold text-primary">
+            {{ formatPrice(Number(order.food_subtotal) + Number(order.packaging_total)) }}
+          </span>
         </div>
-        <!-- Ordered Dishes & Modifiers -->
-        <div class="divide-y divide-default rounded-xl border border-default bg-muted/20 px-4">
+
+        <div class="space-y-2.5">
           <div
             v-for="item in order.kitchen_order_items || []"
             :key="item.id"
-            class="flex flex-wrap items-start justify-between gap-3 py-3 text-xs"
+            class="rounded-2xl border border-default bg-elevated/40 p-3 text-xs"
           >
-            <div class="space-y-1">
-              <div class="font-bold text-highlighted">
-                {{ item.quantity }}× {{ item.item_name }}
-              </div>
+            <div class="text-sm font-extrabold text-highlighted">
+              {{ item.quantity }}× {{ item.item_name }}
+            </div>
+            <div
+              v-if="groupKitchenModifiers(item.selected_modifiers).length > 0"
+              class="mt-1.5 space-y-1.5"
+            >
               <div
-                v-if="groupKitchenModifiers(item.selected_modifiers).length > 0"
-                class="space-y-1.5 pt-1"
+                v-for="grp in groupKitchenModifiers(item.selected_modifiers)"
+                :key="grp.title"
+                class="rounded-xl border border-default bg-default px-2.5 py-1.5"
               >
-                <div
-                  v-for="grp in groupKitchenModifiers(item.selected_modifiers)"
-                  :key="grp.title"
-                  class="rounded-lg border border-default/60 bg-default/70 px-2.5 py-1.5"
-                >
-                  <div class="text-[11px] font-bold text-highlighted">
-                    Choices: {{ grp.title }}
-                  </div>
-                  <ul class="mt-0.5 list-disc space-y-0.5 pl-4 text-muted">
-                    <li v-for="(mod, idx) in grp.items" :key="`${grp.title}-${idx}`">
-                      <span class="font-semibold text-highlighted">{{ mod.quantity ?? 1 }}×</span>
-                      {{ mod.name }}
-                    </li>
-                  </ul>
-                </div>
-              </div>
-
-              <div v-if="item.selected_packaging" class="text-muted">
-                <span class="font-semibold">Pack:</span>
-                {{ (item.selected_packaging as { name: string }).name }}
-              </div>
-              <div
-                v-if="item.special_instructions"
-                class="rounded-md bg-warning/10 px-2 py-1 font-medium text-warning"
-              >
-                Note: {{ item.special_instructions }}
+                <div class="text-[11px] font-bold text-highlighted">Choices: {{ grp.title }}</div>
+                <ul class="mt-0.5 list-disc space-y-0.5 pl-4 text-muted">
+                  <li v-for="(mod, idx) in grp.items" :key="`${grp.title}-${idx}`">
+                    <span class="font-bold text-highlighted">{{ mod.quantity ?? 1 }}×</span>
+                    {{ mod.name }}
+                  </li>
+                </ul>
               </div>
             </div>
-
-            <div class="font-bold text-highlighted">
-              {{
-                formatPrice(Number(item.unit_price) * item.quantity + Number(item.packaging_fee))
-              }}
+            <div v-if="item.selected_packaging" class="mt-1.5 font-semibold text-primary">
+              Pack: {{ (item.selected_packaging as { name: string }).name }}
+            </div>
+            <div
+              v-if="item.special_instructions"
+              class="mt-1.5 rounded-lg bg-warning/10 px-2.5 py-1 font-medium text-warning"
+            >
+              Note: {{ item.special_instructions }}
             </div>
           </div>
         </div>
 
-        <!-- Stage Action Buttons -->
-        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <div class="text-xs text-muted">
-            Drop-off:
-            <span class="font-medium text-highlighted">
-              {{ (order.shipping_details as any)?.streetAddress }}
-            </span>
-          </div>
+        <div class="text-xs text-muted">
+          Drop-off:
+          <span class="font-semibold text-highlighted">
+            {{ (order.shipping_details as { streetAddress?: string } | null)?.streetAddress }}
+          </span>
+        </div>
 
-          <div class="flex flex-wrap items-center gap-2">
-            <UButton
-              v-if="order.status === 'received'"
-              color="primary"
-              variant="solid"
-              icon="i-mdi-pot-steam-outline"
-              label="Accept & Start Cooking"
-              class="rounded-full px-5 font-bold"
-              :loading="updatingOrderId === order.id"
-              @click="advanceOrderStatus(order.id, 'preparing')"
-            />
-
-            <UButton
-              v-else-if="order.status === 'preparing'"
-              color="info"
-              variant="solid"
-              icon="i-mdi-check-circle-outline"
-              label="Mark Ready for Trove Rider"
-              class="rounded-full px-5 font-bold"
-              :loading="updatingOrderId === order.id"
-              @click="advanceOrderStatus(order.id, 'ready_for_pickup')"
-            />
-
-            <UButton
-              v-else-if="order.status === 'ready_for_pickup'"
-              color="secondary"
-              variant="solid"
-              icon="i-mdi-moped-outline"
-              label="Handed to Trove Rider"
-              class="rounded-full px-5 font-bold"
-              :loading="updatingOrderId === order.id"
-              @click="advanceOrderStatus(order.id, 'out_for_delivery')"
-            />
-
-            <UButton
-              v-else-if="order.status === 'out_for_delivery'"
-              color="success"
-              variant="solid"
-              icon="i-mdi-shield-check-outline"
-              label="Enter 6-Digit Delivery PIN"
-              class="rounded-full px-5 font-bold"
-              @click="openPinModal(order)"
-            />
-
-            <span
-              v-else-if="order.status === 'delivered'"
-              class="inline-flex items-center gap-1 text-xs font-bold text-success"
-            >
-              <UIcon name="i-mdi-check-decagram" class="size-4" />
+        <div class="pt-1">
+          <UButton
+            v-if="order.status === 'received'"
+            block
+            size="lg"
+            color="warning"
+            variant="solid"
+            icon="i-mdi-pot-steam-outline"
+            label="Accept & Start Cooking"
+            class="min-h-12 rounded-2xl font-extrabold"
+            :loading="updatingOrderId === order.id"
+            @click="advanceOrderStatus(order.id, 'preparing')"
+          />
+          <UButton
+            v-else-if="order.status === 'preparing'"
+            block
+            size="lg"
+            color="info"
+            variant="solid"
+            icon="i-mdi-check-circle-outline"
+            label="Mark Ready for Trove Rider"
+            class="min-h-12 rounded-2xl font-extrabold"
+            :loading="updatingOrderId === order.id"
+            @click="advanceOrderStatus(order.id, 'ready_for_pickup')"
+          />
+          <UButton
+            v-else-if="order.status === 'ready_for_pickup'"
+            block
+            size="lg"
+            color="secondary"
+            variant="solid"
+            icon="i-mdi-moped-outline"
+            label="Handed to Trove Rider"
+            class="min-h-12 rounded-2xl font-extrabold"
+            :loading="updatingOrderId === order.id"
+            @click="advanceOrderStatus(order.id, 'out_for_delivery')"
+          />
+          <UButton
+            v-else-if="order.status === 'out_for_delivery'"
+            block
+            size="lg"
+            color="success"
+            variant="solid"
+            icon="i-mdi-shield-check-outline"
+            label="Enter 6-Digit Delivery PIN"
+            class="min-h-12 rounded-2xl font-extrabold"
+            @click="openPinModal(order)"
+          />
+          <div
+            v-else-if="order.status === 'delivered'"
+            class="flex items-center justify-center gap-1.5 rounded-2xl bg-success/10 py-2.5 text-xs font-bold text-success"
+          >
+            <UIcon name="i-mdi-check-decagram" class="size-4" />
+            <span>
               Delivered
               {{ order.delivered_at ? new Date(order.delivered_at).toLocaleDateString() : '' }}
             </span>
           </div>
         </div>
+      </article>
+    </div>
+    <!-- Desktop 3-Column Live KDS Board -->
+    <div class="hidden grid-cols-3 items-start gap-4 lg:grid">
+      <!-- Lane 1: New Incoming -->
+      <div class="space-y-3 rounded-3xl border border-warning/40 bg-warning/5 p-4">
+        <div class="flex items-center justify-between border-b border-warning/20 pb-3">
+          <span class="text-sm font-extrabold text-highlighted">1. New Incoming</span>
+          <UBadge color="warning" variant="solid" size="sm">{{ incomingOrders.length }}</UBadge>
+        </div>
+
+        <div v-if="incomingOrders.length === 0" class="py-12 text-center text-xs text-muted">
+          No new incoming tickets.
+        </div>
+
+        <article
+          v-for="order in incomingOrders"
+          :key="order.id"
+          class="space-y-3 rounded-2xl border border-default bg-default p-4 shadow-xs"
+        >
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="font-mono text-sm font-extrabold text-highlighted">
+                {{ order.order_number }}
+              </div>
+              <div class="text-[11px] text-muted">
+                {{ elapsedLabel(order.created_at) }}
+                <span v-if="order.distance_km != null"> • {{ order.distance_km }} km</span>
+              </div>
+            </div>
+            <span class="text-sm font-extrabold text-primary">
+              {{ formatPrice(Number(order.food_subtotal) + Number(order.packaging_total)) }}
+            </span>
+          </div>
+
+          <div class="space-y-2">
+            <div
+              v-for="item in order.kitchen_order_items || []"
+              :key="item.id"
+              class="rounded-xl border border-default bg-elevated/40 p-2.5 text-xs"
+            >
+              <div class="font-bold text-highlighted"
+                >{{ item.quantity }}× {{ item.item_name }}</div
+              >
+              <div
+                v-for="grp in groupKitchenModifiers(item.selected_modifiers)"
+                :key="grp.title"
+                class="mt-1 text-[11px] text-muted"
+              >
+                <span class="font-semibold text-highlighted">{{ grp.title }}:</span>
+                {{ grp.items.map(m => `${m.quantity ?? 1}× ${m.name}`).join(', ') }}
+              </div>
+            </div>
+          </div>
+
+          <UButton
+            block
+            size="md"
+            color="primary"
+            variant="solid"
+            icon="i-mdi-pot-steam-outline"
+            label="Accept & Start Cooking"
+            class="min-h-11 rounded-xl font-bold"
+            :loading="updatingOrderId === order.id"
+            @click="advanceOrderStatus(order.id, 'preparing')"
+          />
+        </article>
+      </div>
+
+      <!-- Lane 2: Cooking Now -->
+      <div class="space-y-3 rounded-3xl border border-info/40 bg-info/5 p-4">
+        <div class="flex items-center justify-between border-b border-info/20 pb-3">
+          <span class="text-sm font-extrabold text-highlighted">2. Cooking Now</span>
+          <UBadge color="info" variant="solid" size="sm">{{ cookingOrders.length }}</UBadge>
+        </div>
+
+        <div v-if="cookingOrders.length === 0" class="py-12 text-center text-xs text-muted">
+          No meals cooking right now.
+        </div>
+
+        <article
+          v-for="order in cookingOrders"
+          :key="order.id"
+          class="space-y-3 rounded-2xl border border-default bg-default p-4 shadow-xs"
+        >
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="font-mono text-sm font-extrabold text-highlighted">
+                {{ order.order_number }}
+              </div>
+              <div class="text-[11px] text-muted">{{ elapsedLabel(order.created_at) }}</div>
+            </div>
+            <span class="text-sm font-extrabold text-primary">
+              {{ formatPrice(Number(order.food_subtotal) + Number(order.packaging_total)) }}
+            </span>
+          </div>
+
+          <div class="space-y-2">
+            <div
+              v-for="item in order.kitchen_order_items || []"
+              :key="item.id"
+              class="rounded-xl border border-default bg-elevated/40 p-2.5 text-xs"
+            >
+              <div class="font-bold text-highlighted"
+                >{{ item.quantity }}× {{ item.item_name }}</div
+              >
+              <div
+                v-for="grp in groupKitchenModifiers(item.selected_modifiers)"
+                :key="grp.title"
+                class="mt-1 text-[11px] text-muted"
+              >
+                <span class="font-semibold text-highlighted">{{ grp.title }}:</span>
+                {{ grp.items.map(m => `${m.quantity ?? 1}× ${m.name}`).join(', ') }}
+              </div>
+              <div
+                v-if="item.selected_packaging"
+                class="mt-1 text-[11px] font-semibold text-primary"
+              >
+                Pack: {{ (item.selected_packaging as { name: string }).name }}
+              </div>
+            </div>
+          </div>
+
+          <UButton
+            block
+            size="md"
+            color="info"
+            variant="solid"
+            icon="i-mdi-check-circle-outline"
+            label="Mark Ready for Trove Rider"
+            class="min-h-11 rounded-xl font-bold"
+            :loading="updatingOrderId === order.id"
+            @click="advanceOrderStatus(order.id, 'ready_for_pickup')"
+          />
+        </article>
+      </div>
+
+      <!-- Lane 3: Rider Handoff & Delivery -->
+      <div class="space-y-3 rounded-3xl border border-success/40 bg-success/5 p-4">
+        <div class="flex items-center justify-between border-b border-success/20 pb-3">
+          <span class="text-sm font-extrabold text-highlighted">3. Rider Handoff</span>
+          <UBadge color="success" variant="solid" size="sm">{{ dispatchOrders.length }}</UBadge>
+        </div>
+
+        <div v-if="dispatchOrders.length === 0" class="py-12 text-center text-xs text-muted">
+          No orders awaiting rider handoff.
+        </div>
+
+        <article
+          v-for="order in dispatchOrders"
+          :key="order.id"
+          class="space-y-3 rounded-2xl border border-default bg-default p-4 shadow-xs"
+        >
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="font-mono text-sm font-extrabold text-highlighted">
+                {{ order.order_number }}
+              </div>
+              <div class="text-[11px] text-muted">
+                {{ (order.shipping_details as { fullName?: string } | null)?.fullName }} •
+                {{ (order.shipping_details as { phone?: string } | null)?.phone }}
+              </div>
+            </div>
+            <UBadge
+              :color="statusMeta(order.status).color as any"
+              variant="subtle"
+              size="xs"
+              :label="statusMeta(order.status).label"
+            />
+          </div>
+
+          <div class="text-xs text-muted">
+            Drop-off:
+            <span class="font-semibold text-highlighted">
+              {{ (order.shipping_details as { streetAddress?: string } | null)?.streetAddress }}
+            </span>
+          </div>
+
+          <UButton
+            v-if="order.status === 'ready_for_pickup'"
+            block
+            size="md"
+            color="secondary"
+            variant="solid"
+            icon="i-mdi-moped-outline"
+            label="Handed to Trove Rider"
+            class="min-h-11 rounded-xl font-bold"
+            :loading="updatingOrderId === order.id"
+            @click="advanceOrderStatus(order.id, 'out_for_delivery')"
+          />
+          <UButton
+            v-else-if="order.status === 'out_for_delivery'"
+            block
+            size="md"
+            color="success"
+            variant="solid"
+            icon="i-mdi-shield-check-outline"
+            label="Enter 6-Digit Delivery PIN"
+            class="min-h-11 rounded-xl font-bold"
+            @click="openPinModal(order)"
+          />
+        </article>
       </div>
     </div>
 
@@ -456,15 +705,17 @@ watchEffect(() => {
           <UFormField label="Buyer's 6-Digit Delivery PIN *">
             <UInput
               v-model="enteredPin"
+              size="xl"
               maxlength="6"
               placeholder="e.g., 482910"
-              class="w-full font-mono text-lg tracking-widest"
+              class="w-full font-mono text-xl tracking-widest"
             />
           </UFormField>
 
           <div class="flex justify-end gap-2">
             <UButton
               type="button"
+              size="md"
               color="neutral"
               variant="ghost"
               label="Cancel"
@@ -472,11 +723,12 @@ watchEffect(() => {
             />
             <UButton
               type="submit"
+              size="md"
               color="success"
               variant="solid"
               icon="i-mdi-check-circle-outline"
               label="Confirm Delivery"
-              class="rounded-full px-6 font-bold"
+              class="min-h-11 rounded-full px-6 font-bold"
               :loading="isVerifyingPin"
             />
           </div>

@@ -99,7 +99,7 @@ function makePrimaryExisting(imgUrl: string) {
 </script>
 
 <template>
-  <div class="w-full space-y-2">
+  <div class="w-full space-y-3">
     <input
       ref="fileInputRef"
       type="file"
@@ -109,23 +109,24 @@ function makePrimaryExisting(imgUrl: string) {
       @change="handleFileSelect"
     />
 
-    <div class="flex flex-wrap items-center gap-2.5">
+    <div class="grid grid-cols-3 gap-3 sm:flex sm:flex-wrap sm:items-center">
       <!-- Add Tile -->
       <button
         v-if="totalCount < CONFIG.maxFilesCount!"
         type="button"
-        class="grid size-20 shrink-0 place-items-center rounded-xl border-2 border-dashed border-default bg-muted/20 text-muted transition hover:border-primary hover:text-primary"
+        class="flex aspect-square w-full flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-default bg-elevated/40 text-muted transition hover:border-primary hover:bg-primary/5 hover:text-primary active:scale-[0.98] sm:size-26"
         aria-label="Add product photos"
         @click="fileInputRef?.click()"
       >
-        <UIcon name="i-mdi-plus" class="size-7" />
+        <UIcon name="i-mdi-camera-plus-outline" class="size-7" />
+        <span class="text-[11px] font-bold">Add Photo</span>
       </button>
 
       <!-- Existing Server Images -->
       <div
         v-for="(img, idx) in existingImages"
         :key="img"
-        class="relative size-20 shrink-0 overflow-hidden rounded-xl border border-default bg-muted/40"
+        class="relative aspect-square w-full overflow-hidden rounded-2xl border border-default bg-muted/40 shadow-xs sm:size-26"
       >
         <img :src="img" alt="Product photo" class="size-full object-cover" />
 
@@ -135,29 +136,29 @@ function makePrimaryExisting(imgUrl: string) {
           variant="solid"
           size="xs"
           label="Cover"
-          class="absolute top-1 left-1"
+          class="absolute top-1.5 left-1.5 font-extrabold"
         />
 
         <UButton
           v-else
           round
-          size="xs"
+          size="sm"
           color="success"
           variant="solid"
           icon="i-mdi-star-outline"
           aria-label="Set as cover image"
-          class="absolute top-1 left-1"
+          class="absolute top-1.5 left-1.5 shadow-sm"
           @click="makePrimaryExisting(img)"
         />
 
         <UButton
           round
-          size="xs"
+          size="sm"
           color="error"
           variant="solid"
-          icon="i-mdi-delete"
+          icon="i-mdi-delete-outline"
           aria-label="Delete image"
-          class="absolute top-1 right-1"
+          class="absolute top-1.5 right-1.5 shadow-sm"
           @click="deleteExisting(img)"
         />
       </div>
@@ -166,22 +167,26 @@ function makePrimaryExisting(imgUrl: string) {
       <div
         v-for="item in pendingItems"
         :key="item.key"
-        class="relative size-20 shrink-0 overflow-hidden rounded-xl border border-default bg-muted/40"
+        class="relative aspect-square w-full overflow-hidden rounded-2xl border border-primary/40 bg-muted/40 shadow-xs sm:size-26"
       >
-        <img
-          :src="item.previewUrl"
-          :alt="item.file.name"
-          class="size-full object-cover rounded-xl"
+        <img :src="item.previewUrl" :alt="item.file.name" class="size-full object-cover" />
+
+        <UBadge
+          color="neutral"
+          variant="solid"
+          size="xs"
+          label="New"
+          class="absolute bottom-1.5 left-1.5 font-bold"
         />
 
         <UButton
           round
-          size="xs"
+          size="sm"
           color="error"
           variant="solid"
           icon="i-mdi-close"
           aria-label="Remove file"
-          class="absolute top-1 right-1"
+          class="absolute top-1.5 right-1.5 shadow-sm"
           @click="deletePending(item.key)"
         />
       </div>

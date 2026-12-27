@@ -42,16 +42,21 @@ const actions = [
 </script>
 
 <template>
-  <div class="w-full overflow-hidden rounded-xl border border-default bg-default">
-    <div class="flex flex-wrap items-center gap-1 border-b border-default bg-muted/30 px-2 py-1.5">
+  <div
+    class="w-full overflow-hidden rounded-2xl border border-default bg-default transition focus-within:border-primary"
+  >
+    <div
+      class="flex flex-wrap items-center gap-1.5 border-b border-default bg-elevated/50 px-2.5 py-2"
+    >
       <UButton
         v-for="act in actions"
         :key="act.cmd"
-        size="xs"
+        size="sm"
         color="neutral"
         variant="ghost"
         :icon="act.icon"
         :aria-label="act.label"
+        class="min-h-9 min-w-9 justify-center rounded-xl"
         @click.prevent="exec(act.cmd)"
       />
     </div>
@@ -60,7 +65,7 @@ const actions = [
       ref="editorRef"
       contenteditable="true"
       aria-label="Description editor"
-      class="prose prose-sm min-h-28 max-w-none p-3 text-sm text-default focus:outline-none dark:prose-invert"
+      class="prose prose-sm min-h-32 max-w-none p-3.5 text-sm leading-relaxed text-default focus:outline-none dark:prose-invert"
       @input="handleInput"
     />
   </div>

@@ -23,7 +23,6 @@ function handleCardCartClick() {
     return
   }
 
-  // If product requires color/size selection, open Quick View instead of adding blind
   if (hasVariants.value) {
     quickViewOpen.value = true
     return
@@ -40,38 +39,39 @@ function handleCardCartClick() {
 <template>
   <article
     v-bind="$attrs"
-    class="group bg-elevated/30 flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-default transition duration-300 hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg"
+    class="group flex cursor-pointer flex-col overflow-hidden rounded-xl border border-default bg-default transition duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md sm:rounded-2xl"
     @click="navigateTo(`/${item.slug}`)"
   >
-    <!-- Product Image -->
-    <div class="relative aspect-square w-full overflow-hidden bg-white">
+    <!-- Compact Product Image -->
+    <div class="relative aspect-[4/3] w-full overflow-hidden bg-white sm:aspect-square">
       <img
         :src="item.images?.[0] || '/store/bg-1.jpg'"
         :alt="item.name"
         loading="lazy"
-        class="size-full object-contain transition duration-300 group-hover:scale-105"
+        class="size-full object-contain p-1.5 transition duration-300 group-hover:scale-105 sm:p-2"
       />
-      <!-- Top-Left Discount / New Badge -->
-      <div class="absolute top-3 left-3 flex flex-wrap gap-1.5">
+
+      <!-- Top-Left Badges -->
+      <div class="absolute top-2 left-2 flex flex-col gap-1 sm:top-2.5 sm:left-2.5 sm:flex-row">
         <UBadge
           :color="conditionBadge.color"
           variant="solid"
           size="xs"
-          :icon="conditionBadge.icon"
           :label="conditionBadge.label"
+          class="px-1.5 py-0.5 text-[10px] font-bold"
         />
         <UBadge
           v-if="pricing.hasDiscount"
           color="error"
           variant="solid"
           size="xs"
-          class="font-bold"
+          class="px-1.5 py-0.5 text-[10px] font-bold"
         >
           -{{ pricing.discountPercent }}%
         </UBadge>
       </div>
 
-      <!-- Top-Right Wishlist Button -->
+      <!-- Top-Right Wishlist Button (Touch-Friendly) -->
       <UButton
         round
         size="sm"
@@ -79,12 +79,12 @@ function handleCardCartClick() {
         variant="solid"
         :icon="isFavorite ? 'i-mdi-heart' : 'i-mdi-heart-outline'"
         :aria-label="isFavorite ? 'Remove from wishlist' : 'Add to wishlist'"
-        class="absolute top-3 right-3 z-10 bg-white/95 shadow-sm hover:scale-105 dark:bg-slate-900/90"
+        class="absolute top-2 right-2 z-10 bg-white/95 shadow-xs hover:scale-105 sm:top-2.5 sm:right-2.5 dark:bg-slate-900/90"
         :class="isFavorite ? 'text-error' : 'text-highlighted'"
         @click.stop="toggleWishlist(item.item_id)"
       />
 
-      <!-- Bottom-Right Quick View Button -->
+      <!-- Desktop Hover Quick View Button -->
       <UButton
         round
         size="sm"
@@ -92,72 +92,75 @@ function handleCardCartClick() {
         variant="soft"
         icon="i-mdi-eye-outline"
         aria-label="Quick view"
-        class="absolute right-3 bottom-3 bg-default/80 backdrop-blur-xs transition sm:translate-y-2 sm:opacity-0 sm:group-hover:translate-y-0 sm:group-hover:opacity-100"
+        class="absolute right-2.5 bottom-2.5 hidden bg-default/85 backdrop-blur-xs transition sm:inline-flex sm:translate-y-2 sm:opacity-0 sm:group-hover:translate-y-0 sm:group-hover:opacity-100"
         @click.stop="quickViewOpen = true"
       />
     </div>
 
-    <!-- Details -->
-    <div class="flex flex-1 flex-col justify-between p-3 sm:p-3.5">
+    <!-- Compact Card Body -->
+    <div class="flex flex-1 flex-col justify-between p-2.5 sm:p-3.5">
       <div>
-        <div class="flex items-center justify-between gap-2">
-          <span class="truncate text-[11px] font-semibold tracking-wider text-muted uppercase">
+        <div class="flex items-center justify-between gap-1.5">
+          <span
+            class="truncate text-[10px] font-semibold tracking-wider text-muted uppercase sm:text-[11px]"
+          >
             {{ item.categories?.name || 'General' }}
           </span>
 
           <div
             v-if="(item.review_count ?? 0) > 0"
-            class="inline-flex shrink-0 items-center gap-1 text-xs font-semibold"
+            class="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-semibold sm:text-xs"
           >
             <UIcon
               name="i-mdi-star"
-              class="size-3.5"
+              class="size-3 sm:size-3.5"
               :class="item.rating ? 'text-amber-500' : 'text-dimmed'"
             />
             <span class="text-highlighted">{{ Number(item.rating ?? 0).toFixed(1) }}</span>
-            <span class="font-normal text-dimmed">({{ item.review_count || 0 }})</span>
           </div>
-          <!-- <UBadge v-else variant="solid" class="font-bold bg-transparent text-muted"> NEW </UBadge> -->
         </div>
 
         <h3
-          class="mt-1 line-clamp-2 text-sm font-semibold leading-snug text-highlighted sm:text-[15px]"
+          class="mt-1 line-clamp-2 text-xs leading-snug font-semibold text-highlighted sm:text-sm"
         >
           {{ item.name }}
         </h3>
 
-        <div class="mt-2 flex flex-wrap items-baseline gap-1.5">
-          <span class="text-base font-extrabold text-primary sm:text-lg">
+        <div class="mt-1.5 flex flex-wrap items-baseline gap-1 sm:mt-2 sm:gap-1.5">
+          <span class="text-sm font-extrabold text-primary sm:text-base">
             {{ pricing.finalFormatted }}
           </span>
-          <del v-if="pricing.hasDiscount" class="truncate text-xs text-muted">
+          <del v-if="pricing.hasDiscount" class="truncate text-[11px] text-muted sm:text-xs">
             {{ pricing.originalFormatted }}
           </del>
         </div>
       </div>
 
-      <!-- Footer: Stock Status + Add to Cart -->
-      <div class="mt-3 flex items-center justify-between border-t border-default pt-2.5">
+      <!-- Compact Footer: Stock Status + Touch-Friendly Cart Button -->
+      <div
+        class="mt-2 flex items-center justify-between border-t border-default pt-2 sm:mt-3 sm:pt-2.5"
+      >
         <span
-          class="inline-flex items-center gap-1 text-[11px] font-semibold"
+          class="inline-flex items-center gap-1 text-[10px] font-semibold sm:text-[11px]"
           :class="isOutOfStock ? 'text-error' : 'text-success'"
         >
           <UIcon
             :name="isOutOfStock ? 'i-mdi-close-circle' : 'i-mdi-check-circle'"
-            class="size-3.5"
+            class="size-3 sm:size-3.5"
           />
-          {{ isOutOfStock ? 'Out of stock' : 'In stock' }}
+          <span class="truncate">{{ isOutOfStock ? 'Sold out' : 'In stock' }}</span>
         </span>
 
         <UTooltip :text="added ? 'Added to cart' : hasVariants ? 'Select options' : 'Add to cart'">
           <UButton
             round
-            size="md"
+            size="sm"
             color="primary"
             variant="solid"
             :icon="added ? 'i-mdi-check' : 'i-mdi-shopping-outline'"
+            :aria-label="hasVariants ? 'Select options' : 'Add to cart'"
             :disabled="isOutOfStock"
-            class="transition hover:scale-105"
+            class="transition hover:scale-105 sm:size-9"
             @click.stop="handleCardCartClick"
           />
         </UTooltip>

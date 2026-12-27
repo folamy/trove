@@ -21,7 +21,7 @@ useSeoMeta({
 watchEffect(() => {
   setPageTitle({
     title: 'Orders & Fulfillment',
-    caption: 'Confirm incoming paid orders, inspect delivery details, and update shipping status'
+    caption: 'Confirm incoming paid orders, inspect delivery details, and verify handover PINs'
   })
 })
 
@@ -114,6 +114,19 @@ function getStatusColor(st: string | null): BadgeColor {
   }
 }
 
+function getStepIndex(st: string | null): number {
+  if (st === 'delivered') {
+    return 4
+  }
+  if (st === 'shipped') {
+    return 3
+  }
+  if (st === 'confirmed') {
+    return 2
+  }
+  return 1
+}
+
 function getNextAction(st: string | null): {
   label: string
   next: 'confirmed' | 'shipped' | 'delivered'
@@ -122,7 +135,7 @@ function getNextAction(st: string | null): {
 } | null {
   if (!st || st === 'pending') {
     return {
-      label: 'Confirm',
+      label: 'Confirm Order',
       next: 'confirmed',
       color: 'info',
       icon: 'i-mdi-check-circle-outline'
@@ -138,10 +151,10 @@ function getNextAction(st: string | null): {
   }
   if (st === 'shipped') {
     return {
-      label: 'Mark Delivered',
+      label: 'Verify Handover PIN',
       next: 'delivered',
       color: 'success',
-      icon: 'i-mdi-package-check'
+      icon: 'i-mdi-shield-check-outline'
     }
   }
   return null
@@ -230,172 +243,268 @@ const disputesByOrderItemId = computed(() =>
 
 <template>
   <div class="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
-    <!-- Fulfillment KPI Summary -->
-    <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-      <div class="rounded-2xl border border-default bg-default p-4">
-        <div class="text-xs text-muted">To Confirm</div>
-        <div class="mt-1 text-xl font-bold text-warning">{{ stats.pending }}</div>
-      </div>
-      <div class="rounded-2xl border border-default bg-default p-4">
-        <div class="text-xs text-muted">Confirmed</div>
-        <div class="mt-1 text-xl font-bold text-info">{{ stats.confirmed }}</div>
-      </div>
-      <div class="rounded-2xl border border-default bg-default p-4">
-        <div class="text-xs text-muted">Shipped</div>
-        <div class="mt-1 text-xl font-bold text-primary">{{ stats.shipped }}</div>
-      </div>
-      <div class="rounded-2xl border border-default bg-default p-4">
-        <div class="text-xs text-muted">Delivered</div>
-        <div class="mt-1 text-xl font-bold text-success">{{ stats.delivered }}</div>
-      </div>
-    </div>
-
-    <!-- Search & Filter Toolbar -->
-    <div class="space-y-3 rounded-2xl border border-default bg-default p-3.5 sm:p-4">
-      <div class="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
-        <div class="w-full lg:max-w-md">
-          <UInput
-            v-model="search"
-            icon="i-mdi-magnify"
-            placeholder="Search Order ID, product, or customer..."
-            class="w-full"
+    <!-- Dark Fulfillment Command Header -->
+    <section
+      class="relative overflow-hidden rounded-3xl bg-slate-950 p-5 text-white shadow-lg sm:p-7"
+    >
+      <div class="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+        <div class="space-y-1.5">
+          <UBadge
+            color="primary"
+            variant="subtle"
+            size="sm"
+            icon="i-mdi-truck-delivery-outline"
+            label="RETAIL FULFILLMENT DESK"
+            class="font-extrabold"
           />
+          <h2 class="font-display text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+            Orders & Dispatch Pipeline
+          </h2>
+          <p class="max-w-xl text-xs text-slate-300 sm:text-sm">
+            Tap any stage card below to filter incoming orders, inspect buyer addresses, and verify
+            6-digit handover PINs.
+          </p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2.5">
           <UButton
-            size="md"
-            color="primary"
-            variant="outline"
+            size="lg"
+            color="neutral"
+            variant="solid"
             icon="i-mdi-refresh"
-            label="Refresh"
-            class="rounded-full"
+            label="Sync Orders"
+            class="min-h-11 rounded-2xl bg-white/15 px-4 font-bold text-white hover:bg-white/25"
             :loading="status === 'pending'"
             @click="refresh()"
           />
           <UButton
-            size="md"
+            size="lg"
             color="primary"
             variant="solid"
             icon="i-mdi-plus"
             label="Add Product"
             to="/store/products/new"
-            class="rounded-full font-semibold"
+            class="min-h-11 flex-1 justify-center rounded-2xl px-5 font-extrabold sm:flex-initial"
           />
         </div>
       </div>
 
-      <div class="flex flex-wrap gap-1.5 border-t border-default pt-3">
+      <!-- 4 Interactive Stage Filter Tiles -->
+      <div class="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3.5">
+        <button
+          type="button"
+          class="rounded-2xl border p-3.5 text-left transition sm:p-4"
+          :class="
+            filter === 'pending'
+              ? 'border-amber-400 bg-amber-500/20'
+              : 'border-white/15 bg-white/5 hover:bg-white/10'
+          "
+          @click="filter = filter === 'pending' ? 'all' : 'pending'"
+        >
+          <div class="text-[11px] font-semibold text-amber-300 sm:text-xs">1. To Confirm</div>
+          <div class="mt-1 text-2xl font-extrabold text-amber-400">{{ stats.pending }}</div>
+        </button>
+
+        <button
+          type="button"
+          class="rounded-2xl border p-3.5 text-left transition sm:p-4"
+          :class="
+            filter === 'confirmed'
+              ? 'border-sky-400 bg-sky-500/20'
+              : 'border-white/15 bg-white/5 hover:bg-white/10'
+          "
+          @click="filter = filter === 'confirmed' ? 'all' : 'confirmed'"
+        >
+          <div class="text-[11px] font-semibold text-sky-300 sm:text-xs">2. Confirmed</div>
+          <div class="mt-1 text-2xl font-extrabold text-sky-400">{{ stats.confirmed }}</div>
+        </button>
+
+        <button
+          type="button"
+          class="rounded-2xl border p-3.5 text-left transition sm:p-4"
+          :class="
+            filter === 'shipped'
+              ? 'border-primary bg-primary/20'
+              : 'border-white/15 bg-white/5 hover:bg-white/10'
+          "
+          @click="filter = filter === 'shipped' ? 'all' : 'shipped'"
+        >
+          <div class="text-[11px] font-semibold text-slate-200 sm:text-xs">3. Shipped</div>
+          <div class="mt-1 text-2xl font-extrabold text-white">{{ stats.shipped }}</div>
+        </button>
+
+        <button
+          type="button"
+          class="rounded-2xl border p-3.5 text-left transition sm:p-4"
+          :class="
+            filter === 'delivered'
+              ? 'border-emerald-400 bg-emerald-500/20'
+              : 'border-white/15 bg-white/5 hover:bg-white/10'
+          "
+          @click="filter = filter === 'delivered' ? 'all' : 'delivered'"
+        >
+          <div class="text-[11px] font-semibold text-emerald-300 sm:text-xs">4. Delivered</div>
+          <div class="mt-1 text-2xl font-extrabold text-emerald-400">{{ stats.delivered }}</div>
+        </button>
+      </div>
+    </section>
+
+    <!-- Search & Filter Pills -->
+    <section
+      class="flex flex-col justify-between gap-3 rounded-3xl border border-default bg-default p-4 shadow-xs lg:flex-row lg:items-center"
+    >
+      <div class="flex flex-wrap gap-2">
         <UButton
           v-for="opt in filterOptions"
           :key="opt.value"
-          size="sm"
+          size="md"
           :color="filter === opt.value ? 'primary' : 'neutral'"
           :variant="filter === opt.value ? 'solid' : 'outline'"
-          class="rounded-full px-3.5 font-medium"
+          :label="opt.label"
+          class="min-h-10 rounded-full px-4 font-bold"
           @click="filter = opt.value"
-        >
-          {{ opt.label }}
-        </UButton>
+        />
       </div>
-    </div>
+
+      <UInput
+        v-model="search"
+        size="md"
+        icon="i-mdi-magnify"
+        placeholder="Search Order ID, product, or buyer..."
+        class="w-full lg:w-72"
+      />
+    </section>
 
     <!-- Loading Skeletons -->
     <div v-if="status === 'pending'" class="space-y-3">
-      <USkeleton v-for="n in 4" :key="n" class="h-28 rounded-2xl" />
+      <USkeleton v-for="n in 4" :key="n" class="h-36 rounded-3xl" />
     </div>
 
     <!-- Empty State -->
     <div
       v-else-if="orderItems.length === 0"
-      class="flex flex-col items-center justify-center gap-2 rounded-2xl border border-default bg-default px-4 py-16 text-center"
+      class="flex flex-col items-center justify-center gap-2.5 rounded-3xl border border-default bg-default px-4 py-16 text-center"
     >
-      <UIcon name="i-mdi-clipboard-check-outline" class="size-12 text-dimmed" />
-      <h3 class="text-base font-bold text-highlighted">No orders in this view</h3>
-      <p class="text-xs text-muted">
+      <UIcon name="i-mdi-clipboard-check-outline" class="size-12 text-primary" />
+      <h3 class="text-base font-extrabold text-highlighted">No orders in this view</h3>
+      <p class="max-w-sm text-xs text-muted">
         Paid customer orders containing your products will appear here automatically.
       </p>
     </div>
 
-    <!-- Orders Fulfillment List -->
-    <div v-else class="space-y-3">
+    <!-- Orders Fulfillment Cards -->
+    <div v-else class="space-y-4">
       <article
         v-for="row in orderItems"
         :key="row.id"
-        class="rounded-2xl border border-default bg-default p-4"
+        class="space-y-4 rounded-3xl border border-default bg-default p-4 shadow-xs transition hover:border-primary/40 sm:p-5"
       >
+        <!-- Top Row: Image, Product Info & Subtotal -->
         <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-          <!-- Order & Product Info -->
-          <div class="flex min-w-0 flex-1 items-start gap-3">
+          <div class="flex min-w-0 flex-1 items-start gap-3.5">
             <img
               :src="getThumbnail(row)"
               :alt="row.items?.name || 'Product'"
-              class="size-14 shrink-0 rounded-xl border border-default object-cover"
+              class="size-16 shrink-0 rounded-2xl border border-default bg-white object-contain p-1 sm:size-18"
             />
 
             <div class="min-w-0 flex-1 space-y-1">
               <div class="flex flex-wrap items-center gap-2">
-                <span class="text-xs font-bold text-primary">
+                <span class="font-mono text-xs font-extrabold text-primary sm:text-sm">
                   #{{ row.order_id.slice(0, 8) }}
                 </span>
                 <span class="text-xs text-muted">{{ formatOrderDate(row.created_at) }}</span>
                 <UBadge
                   :color="getStatusColor(row.fulfillment_status)"
                   variant="solid"
-                  size="sm"
-                  class="font-bold uppercase"
+                  size="xs"
+                  class="font-extrabold uppercase"
                 >
                   {{ row.fulfillment_status || 'pending' }}
                 </UBadge>
               </div>
 
-              <div class="truncate text-sm font-bold text-highlighted">
+              <div class="truncate text-sm font-extrabold text-highlighted sm:text-base">
                 {{ row.items?.name || 'Product' }}
               </div>
 
               <div class="flex flex-wrap items-center gap-2 text-xs text-muted">
-                <span>Qty: {{ row.quantity }} × {{ formatPrice(row.unit_price) }}</span>
-                <UBadge v-if="row.selected_color" color="primary" variant="subtle" size="sm">
+                <span class="font-semibold text-highlighted">
+                  {{ row.quantity }} × {{ formatPrice(row.unit_price) }}
+                </span>
+                <UBadge v-if="row.selected_color" color="primary" variant="subtle" size="xs">
                   Color: {{ row.selected_color }}
                 </UBadge>
-                <UBadge v-if="row.selected_size" color="accent" variant="subtle" size="sm">
+                <UBadge v-if="row.selected_size" color="accent" variant="subtle" size="xs">
                   Size: {{ row.selected_size }}
                 </UBadge>
               </div>
             </div>
           </div>
 
-          <!-- Subtotal, Delivery Trigger & Next Fulfillment Action -->
-          <div
-            class="flex flex-1 flex-wrap items-center justify-between gap-3 border-t border-default pt-3 lg:justify-end lg:border-t-0 lg:pt-0"
-          >
-            <UButton
-              size="md"
-              color="primary"
-              variant="ghost"
-              icon="i-mdi-map-marker-radius-outline"
-              :label="`${getShippingInfo(row).fullName} (${getShippingInfo(row).state})`"
-              @click="inspectShipping(row)"
-            />
-
-            <span class="text-sm font-extrabold text-highlighted">
+          <div class="flex items-center justify-between gap-3 lg:flex-col lg:items-end lg:gap-1">
+            <span class="text-xs text-muted lg:hidden">Line Total</span>
+            <span class="text-base font-extrabold text-highlighted sm:text-lg">
               {{ formatPrice((row.unit_price ?? 0) * (row.quantity ?? 1)) }}
             </span>
-
-            <UButton
-              v-if="getNextAction(row.fulfillment_status)"
-              size="sm"
-              :color="getNextAction(row.fulfillment_status)!.color"
-              variant="solid"
-              :icon="getNextAction(row.fulfillment_status)!.icon"
-              :label="getNextAction(row.fulfillment_status)!.label"
-              :loading="updatingIds[row.id]"
-              class="rounded-full px-4 font-semibold"
-              @click="handleFulfillmentClick(row, getNextAction(row.fulfillment_status)!.next)"
-            />
-            <UBadge v-else color="success" variant="subtle" label="Completed" />
           </div>
         </div>
+
+        <!-- 4-Step Visual Progress Bar -->
+        <div
+          v-if="row.fulfillment_status !== 'cancelled'"
+          class="grid grid-cols-4 gap-1.5 rounded-2xl bg-elevated/50 p-2"
+        >
+          <div
+            v-for="(stepLabel, idx) in ['1. Paid', '2. Confirmed', '3. Shipped', '4. Delivered']"
+            :key="stepLabel"
+            class="rounded-xl py-1.5 text-center text-[11px] font-bold transition"
+            :class="
+              getStepIndex(row.fulfillment_status) >= idx + 1
+                ? 'bg-primary text-white shadow-2xs'
+                : 'text-muted'
+            "
+          >
+            {{ stepLabel }}
+          </div>
+        </div>
+
+        <!-- Bottom Action Bar: Buyer Address Pill + Primary Next Step Button -->
+        <div
+          class="flex flex-col gap-2.5 border-t border-default pt-3 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <UButton
+            size="md"
+            color="neutral"
+            variant="soft"
+            icon="i-mdi-map-marker-radius-outline"
+            :label="`${getShippingInfo(row).fullName} • ${getShippingInfo(row).city || getShippingInfo(row).state}`"
+            class="min-h-11 justify-start rounded-2xl px-4 font-bold"
+            @click="inspectShipping(row)"
+          />
+
+          <UButton
+            v-if="getNextAction(row.fulfillment_status)"
+            size="lg"
+            :color="getNextAction(row.fulfillment_status)!.color"
+            variant="solid"
+            :icon="getNextAction(row.fulfillment_status)!.icon"
+            :label="getNextAction(row.fulfillment_status)!.label"
+            :loading="updatingIds[row.id]"
+            class="min-h-11 justify-center rounded-2xl px-5 font-extrabold"
+            @click="handleFulfillmentClick(row, getNextAction(row.fulfillment_status)!.next)"
+          />
+          <UBadge
+            v-else
+            color="success"
+            variant="subtle"
+            size="md"
+            icon="i-mdi-check-decagram"
+            label="Completed & Verified"
+            class="justify-center rounded-full px-4 py-1.5 font-bold"
+          />
+        </div>
+
         <OrdersSellerDisputeBanner
           v-if="disputesByOrderItemId[row.id]"
           :dispute="disputesByOrderItemId[row.id]!"
@@ -419,39 +528,57 @@ const disputesByOrderItemId = computed(() =>
       :title="`Delivery Details • #${selectedOrderItem?.order_id.slice(0, 8) ?? ''}`"
     >
       <template #body>
-        <div v-if="selectedOrderItem" class="space-y-3 text-sm">
-          <div>
+        <div v-if="selectedOrderItem" class="space-y-4 text-sm">
+          <div class="rounded-2xl border border-default bg-elevated/40 p-3.5">
             <div class="text-xs text-muted">Recipient</div>
-            <div class="font-bold text-highlighted">{{ activeShipping.fullName }}</div>
-          </div>
-          <div>
-            <div class="text-xs text-muted">Phone Number</div>
+            <div class="text-base font-extrabold text-highlighted">{{
+              activeShipping.fullName
+            }}</div>
             <a
               :href="`tel:${activeShipping.phone}`"
-              class="font-medium text-primary hover:underline"
+              class="mt-1 inline-flex items-center gap-1.5 text-sm font-bold text-primary hover:underline"
             >
-              {{ activeShipping.phone }}
+              <UIcon name="i-mdi-phone" class="size-4" />
+              <span>{{ activeShipping.phone }}</span>
             </a>
           </div>
-          <div>
-            <div class="text-xs text-muted">State & City</div>
-            <div class="text-default">
-              {{ activeShipping.state }}
-              <template v-if="activeShipping.city"> — {{ activeShipping.city }}</template>
+
+          <div class="space-y-2 px-1">
+            <div>
+              <div class="text-xs text-muted">State & City / LGA</div>
+              <div class="font-semibold text-highlighted">
+                {{ activeShipping.state }}
+                <template v-if="activeShipping.city"> — {{ activeShipping.city }}</template>
+              </div>
+            </div>
+            <div>
+              <div class="text-xs text-muted">Street Address / Landmark</div>
+              <div class="text-default">{{ activeShipping.streetAddress }}</div>
+            </div>
+            <div v-if="activeShipping.notes">
+              <div class="text-xs text-muted">Delivery Notes</div>
+              <div class="rounded-xl bg-warning/10 p-2.5 text-xs text-warning italic">
+                "{{ activeShipping.notes }}"
+              </div>
             </div>
           </div>
-          <div>
-            <div class="text-xs text-muted">Street Address / Landmark</div>
-            <div class="text-default">{{ activeShipping.streetAddress }}</div>
-          </div>
-          <div v-if="activeShipping.notes">
-            <div class="text-xs text-muted">Delivery Notes</div>
-            <div class="text-muted italic">{{ activeShipping.notes }}</div>
-          </div>
+
+          <UButton
+            v-if="activeShipping.phone"
+            :href="`tel:${activeShipping.phone}`"
+            block
+            size="lg"
+            color="primary"
+            variant="solid"
+            icon="i-mdi-phone-outgoing"
+            label="Call Recipient"
+            class="min-h-12 rounded-2xl font-extrabold"
+          />
         </div>
       </template>
     </UModal>
-    <!-- Delivery pin  -->
+
+    <!-- 6-Digit Handover PIN Modal -->
     <UModal v-model:open="showPinModal" title="Verify Buyer Delivery PIN">
       <template #body>
         <form class="space-y-4 text-center" @submit.prevent="submitDeliveryPin">
@@ -463,18 +590,26 @@ const disputesByOrderItemId = computed(() =>
           </p>
 
           <div class="flex justify-center py-2">
-            <UPinInput v-model="pinDigits" :length="6" otp type="number" size="lg" />
+            <UPinInput v-model="pinDigits" :length="6" otp type="number" size="xl" />
           </div>
 
           <div class="flex justify-end gap-2 pt-2">
-            <UButton color="neutral" variant="ghost" label="Cancel" @click="showPinModal = false" />
+            <UButton
+              size="md"
+              color="neutral"
+              variant="ghost"
+              label="Cancel"
+              class="min-h-11 rounded-full px-4"
+              @click="showPinModal = false"
+            />
             <UButton
               type="submit"
+              size="lg"
               color="success"
               variant="solid"
               icon="i-mdi-check-decagram"
               label="Confirm Delivery"
-              class="rounded-full font-bold"
+              class="min-h-11 rounded-full px-6 font-extrabold"
               :loading="verifyingPin"
               :disabled="verifyingPin || pinDigits.join('').length !== 6"
             />

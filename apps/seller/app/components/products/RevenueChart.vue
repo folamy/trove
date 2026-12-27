@@ -28,15 +28,26 @@ ChartJS.register(
 export interface TrendPoint {
   date: string
   retailRevenue: number
+  kitchenRevenue: number
   rentalRevenue: number
   revenue: number
   orders: number
 }
 
-const { trend, formatDate, formatPrice } = defineProps<{
+const {
+  trend,
+  formatDate,
+  formatPrice,
+  hasRetail = true,
+  hasKitchen = false,
+  hasRentals = true
+} = defineProps<{
   trend: TrendPoint[]
   formatPrice: (amount: number) => string
   formatDate: (dateStr: string) => string
+  hasRetail?: boolean
+  hasKitchen?: boolean
+  hasRentals?: boolean
 }>()
 
 const colorMode = useColorMode()
@@ -44,79 +55,113 @@ const chartType = ref<'bar' | 'line'>('bar')
 
 const labels = computed(() => trend.map(p => formatDate(p.date)))
 const retailValues = computed(() => trend.map(p => Number(p.retailRevenue ?? 0)))
+const kitchenValues = computed(() => trend.map(p => Number(p.kitchenRevenue ?? 0)))
 const rentalValues = computed(() => trend.map(p => Number(p.rentalRevenue ?? 0)))
 const totalValues = computed(() => trend.map(p => Number(p.revenue ?? 0)))
 
-const barData = computed<ChartData<'bar'>>(() => ({
-  labels: labels.value,
-  datasets: [
-    {
+const barData = computed<ChartData<'bar'>>(() => {
+  const datasets: ChartData<'bar'>['datasets'] = []
+
+  if (hasRetail) {
+    datasets.push({
       label: 'Retail Revenue',
       data: retailValues.value,
       backgroundColor: '#ff4900',
       borderRadius: 6,
-      maxBarThickness: 20
-    },
-    {
+      maxBarThickness: 18
+    })
+  }
+  if (hasKitchen) {
+    datasets.push({
+      label: 'Kitchen Revenue',
+      data: kitchenValues.value,
+      backgroundColor: '#f59e0b',
+      borderRadius: 6,
+      maxBarThickness: 18
+    })
+  }
+  if (hasRentals) {
+    datasets.push({
       label: 'Rental Revenue',
       data: rentalValues.value,
       backgroundColor: '#00b4d8',
       borderRadius: 6,
-      maxBarThickness: 20
-    },
-    {
-      label: 'Total Revenue',
-      data: totalValues.value,
-      backgroundColor: '#21ba45',
-      borderRadius: 6,
-      maxBarThickness: 20
-    }
-  ]
-}))
+      maxBarThickness: 18
+    })
+  }
+
+  datasets.push({
+    label: 'Total Revenue',
+    data: totalValues.value,
+    backgroundColor: '#21ba45',
+    borderRadius: 6,
+    maxBarThickness: 18
+  })
+
+  return { labels: labels.value, datasets }
+})
 
 const lineData = computed<ChartData<'line'>>(() => {
   const radius = trend.length > 35 ? 0 : 3
-  return {
-    labels: labels.value,
-    datasets: [
-      {
-        label: 'Retail Revenue',
-        data: retailValues.value,
-        borderColor: '#ff4900',
-        backgroundColor: 'rgba(255, 73, 0, 0.12)',
-        fill: false,
-        tension: 0.35,
-        pointRadius: radius,
-        pointHoverRadius: 5,
-        pointBackgroundColor: '#ff4900',
-        borderWidth: 2
-      },
-      {
-        label: 'Rental Revenue',
-        data: rentalValues.value,
-        borderColor: '#00b4d8',
-        backgroundColor: 'rgba(0, 180, 216, 0.12)',
-        fill: false,
-        tension: 0.35,
-        pointRadius: radius,
-        pointHoverRadius: 5,
-        pointBackgroundColor: '#00b4d8',
-        borderWidth: 2
-      },
-      {
-        label: 'Total Revenue',
-        data: totalValues.value,
-        borderColor: '#21ba45',
-        backgroundColor: 'rgba(33, 186, 69, 0.14)',
-        fill: true,
-        tension: 0.35,
-        pointRadius: radius,
-        pointHoverRadius: 5,
-        pointBackgroundColor: '#21ba45',
-        borderWidth: 2.5
-      }
-    ]
+  const datasets: ChartData<'line'>['datasets'] = []
+
+  if (hasRetail) {
+    datasets.push({
+      label: 'Retail Revenue',
+      data: retailValues.value,
+      borderColor: '#ff4900',
+      backgroundColor: 'rgba(255, 73, 0, 0.12)',
+      fill: false,
+      tension: 0.35,
+      pointRadius: radius,
+      pointHoverRadius: 5,
+      pointBackgroundColor: '#ff4900',
+      borderWidth: 2
+    })
   }
+  if (hasKitchen) {
+    datasets.push({
+      label: 'Kitchen Revenue',
+      data: kitchenValues.value,
+      borderColor: '#f59e0b',
+      backgroundColor: 'rgba(245, 158, 11, 0.12)',
+      fill: false,
+      tension: 0.35,
+      pointRadius: radius,
+      pointHoverRadius: 5,
+      pointBackgroundColor: '#f59e0b',
+      borderWidth: 2
+    })
+  }
+  if (hasRentals) {
+    datasets.push({
+      label: 'Rental Revenue',
+      data: rentalValues.value,
+      borderColor: '#00b4d8',
+      backgroundColor: 'rgba(0, 180, 216, 0.12)',
+      fill: false,
+      tension: 0.35,
+      pointRadius: radius,
+      pointHoverRadius: 5,
+      pointBackgroundColor: '#00b4d8',
+      borderWidth: 2
+    })
+  }
+
+  datasets.push({
+    label: 'Total Revenue',
+    data: totalValues.value,
+    borderColor: '#21ba45',
+    backgroundColor: 'rgba(33, 186, 69, 0.14)',
+    fill: true,
+    tension: 0.35,
+    pointRadius: radius,
+    pointHoverRadius: 5,
+    pointBackgroundColor: '#21ba45',
+    borderWidth: 2.5
+  })
+
+  return { labels: labels.value, datasets }
 })
 
 const sharedOptions = computed(() => {
@@ -164,8 +209,10 @@ const sharedOptions = computed(() => {
         grid: { display: false },
         ticks: {
           color: textColor,
-          maxTicksLimit: 8,
-          font: { size: 11 }
+          autoSkip: false,
+          maxRotation: 45,
+          minRotation: 0,
+          font: { size: 10 }
         }
       },
       y: {
@@ -188,37 +235,39 @@ const lineOptions = computed(() => sharedOptions.value as ChartOptions<'line'>)
 </script>
 
 <template>
-  <div class="space-y-2">
+  <div class="space-y-3">
     <div class="flex justify-end">
       <div class="inline-flex rounded-full border border-default bg-elevated/40 p-1">
         <UButton
-          size="xs"
+          size="sm"
           :color="chartType === 'bar' ? 'primary' : 'neutral'"
           :variant="chartType === 'bar' ? 'solid' : 'ghost'"
           icon="i-mdi-chart-bar"
+          label="Bar"
           aria-label="Bar chart"
-          class="rounded-full"
+          class="min-h-9 rounded-full px-3 font-bold"
           @click="chartType = 'bar'"
         />
         <UButton
-          size="xs"
+          size="sm"
           :color="chartType === 'line' ? 'primary' : 'neutral'"
           :variant="chartType === 'line' ? 'solid' : 'ghost'"
           icon="i-mdi-chart-areaspline"
+          label="Line"
           aria-label="Line chart"
-          class="rounded-full"
+          class="min-h-9 rounded-full px-3 font-bold"
           @click="chartType = 'line'"
         />
       </div>
     </div>
 
-    <div class="relative h-60 w-full">
+    <div class="relative h-64 w-full sm:h-72">
       <ClientOnly>
         <Bar v-if="chartType === 'bar'" :data="barData" :options="barOptions" />
         <Line v-else :data="lineData" :options="lineOptions" />
 
         <template #fallback>
-          <USkeleton class="h-60 w-full rounded-xl" />
+          <USkeleton class="h-64 w-full rounded-2xl" />
         </template>
       </ClientOnly>
     </div>

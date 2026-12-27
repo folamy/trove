@@ -25,13 +25,13 @@ const fileInputRef = ref<HTMLInputElement | null>(null)
 const { data: ngStates } = await useGetNgState()
 const paymentPlanOpts: PaymentPlans[] = ['hour', 'day', 'week', 'month', 'year']
 
-const listCategories: { label: string; value: ListingCategoryValue }[] = [
-  { label: 'Car', value: 'car' },
-  { label: 'Motorcycle', value: 'motorcycle' },
-  { label: 'Building / Industrial Equipment', value: 'equipment' },
-  { label: 'Event Gear', value: 'event_gear' },
-  { label: 'House / Property / Space', value: 'property' },
-  { label: 'Others', value: 'other' }
+const listCategories: { label: string; value: ListingCategoryValue; icon: string }[] = [
+  { label: 'Car', value: 'car', icon: 'i-mdi-car-outline' },
+  { label: 'Motorcycle', value: 'motorcycle', icon: 'i-mdi-motorbike' },
+  { label: 'Equipment', value: 'equipment', icon: 'i-mdi-tools' },
+  { label: 'Event Gear', value: 'event_gear', icon: 'i-mdi-speaker' },
+  { label: 'Property / Space', value: 'property', icon: 'i-mdi-home-city-outline' },
+  { label: 'Others', value: 'other', icon: 'i-mdi-shape-outline' }
 ]
 
 const form = reactive({
@@ -51,6 +51,13 @@ const form = reactive({
 })
 
 const imagePreviews = ref<string[]>([])
+const previewCover = computed(() => imagePreviews.value[0] || '/store/bg-1.jpg')
+
+onBeforeUnmount(() => {
+  for (const url of imagePreviews.value) {
+    URL.revokeObjectURL(url)
+  }
+})
 
 async function handleFilesChange(e: Event) {
   const input = e.target as HTMLInputElement
@@ -181,54 +188,70 @@ watchEffect(() => {
 </script>
 
 <template>
-  <div class="mx-auto max-w-6xl p-4 sm:p-6">
+  <div class="mx-auto max-w-6xl p-4 pb-24 sm:p-6 lg:pb-8">
     <UForm :schema="rentalListingSchema" :state="form" class="space-y-5" @submit="handleSubmit">
-      <!-- Page Header -->
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-2.5">
+      <!-- Top Studio Bar -->
+      <div
+        class="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-default bg-default p-4 shadow-xs sm:p-5"
+      >
+        <div class="flex items-center gap-3">
           <UButton
-            round
-            size="sm"
-            color="neutral"
-            variant="ghost"
-            icon="i-mdi-arrow-left"
             to="/store/rentals"
+            size="md"
+            color="neutral"
+            variant="outline"
+            icon="i-mdi-arrow-left"
+            label="Rentals"
+            class="min-h-10 rounded-full px-4 font-bold"
           />
           <div>
-            <h1 class="text-xl font-bold text-highlighted sm:text-2xl">New Rental Listing</h1>
-            <p class="text-xs text-muted">
-              List a vehicle, motorcycle, power tool, or event equipment for rent
+            <h1 class="text-base font-extrabold text-highlighted sm:text-xl">
+              New Rental Listing
+            </h1>
+            <p class="hidden text-xs text-muted sm:block">
+              Publish a vehicle, motorcycle, property, or event gear for instant booking
             </p>
           </div>
         </div>
 
-        <div class="flex items-center gap-2 md:w-fit w-full justify-around">
-          <UButton color="neutral" variant="ghost" label="Cancel" to="/store/rentals" />
+        <div class="hidden items-center gap-2.5 lg:flex">
+          <UButton
+            color="neutral"
+            variant="ghost"
+            label="Cancel"
+            to="/store/rentals"
+            class="min-h-11 rounded-full px-5 font-semibold"
+          />
           <UButton
             type="submit"
-            color="primary"
+            size="lg"
+            color="accent"
             variant="solid"
             icon="i-mdi-check"
             label="Publish Listing"
-            class="rounded-full px-5 font-bold"
+            class="min-h-11 rounded-full px-6 font-extrabold"
             :loading="saving"
             :disabled="saving"
           />
         </div>
       </div>
 
-      <!-- 2-Column Responsive Layout -->
+      <!-- 2-Column Responsive Studio Layout -->
       <div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
         <!-- Left Column (8 cols) -->
         <div class="space-y-5 lg:col-span-8">
           <!-- Media Upload Card -->
-          <div class="space-y-3 rounded-2xl border border-default bg-default p-4 sm:p-5">
-            <div>
-              <h2 class="text-base font-bold text-highlighted">Photos *</h2>
-              <p class="text-xs text-muted">
-                Upload up to 5 clear photos showing the item's condition and features (JPG, PNG, or
-                WebP, max 5MB each).
-              </p>
+          <div class="space-y-3 rounded-3xl border border-default bg-default p-4 shadow-xs sm:p-6">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h2 class="text-base font-extrabold text-highlighted">1. Fleet / Item Photos *</h2>
+                <p class="text-xs text-muted">
+                  Upload up to 5 clear photos (JPG, PNG, or WebP • max 5MB each).
+                </p>
+              </div>
+              <UBadge color="accent" variant="subtle" size="md" class="font-extrabold">
+                {{ form.images.length }} / 5
+              </UBadge>
             </div>
 
             <UFormField name="images">
@@ -241,32 +264,40 @@ watchEffect(() => {
                 @change="handleFilesChange"
               />
 
-              <UButton
-                v-if="form.images.length < 5"
-                type="button"
-                color="primary"
-                variant="outline"
-                icon="i-mdi-camera-plus-outline"
-                :label="`Select Photos (${form.images.length}/5)`"
-                class="rounded-full"
-                @click="fileInputRef?.click()"
-              />
+              <div class="grid grid-cols-3 gap-3 sm:flex sm:flex-wrap">
+                <button
+                  v-if="form.images.length < 5"
+                  type="button"
+                  class="flex aspect-square w-full flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-default bg-elevated/40 text-muted transition hover:border-accent hover:bg-accent/5 hover:text-accent active:scale-[0.98] sm:size-26"
+                  @click="fileInputRef?.click()"
+                >
+                  <UIcon name="i-mdi-camera-plus-outline" class="size-7" />
+                  <span class="text-[11px] font-bold">Add Photo</span>
+                </button>
 
-              <div v-if="imagePreviews.length > 0" class="mt-3 flex flex-wrap gap-2.5">
                 <div
                   v-for="(src, idx) in imagePreviews"
                   :key="src"
-                  class="relative size-22 overflow-hidden rounded-xl border border-default bg-muted/40"
+                  class="relative aspect-square w-full overflow-hidden rounded-2xl border border-default bg-muted/40 shadow-xs sm:size-26"
                 >
-                  <img :src="src" alt="Preview" class="size-full object-contain" />
+                  <img :src="src" alt="Preview" class="size-full object-cover" />
+                  <UBadge
+                    v-if="idx === 0"
+                    color="accent"
+                    variant="solid"
+                    size="xs"
+                    label="Cover"
+                    class="absolute top-1.5 left-1.5 font-extrabold"
+                  />
                   <UButton
                     type="button"
                     round
-                    size="xs"
+                    size="sm"
                     color="error"
                     variant="solid"
                     icon="i-mdi-close"
-                    class="absolute top-1 right-1"
+                    aria-label="Remove photo"
+                    class="absolute top-1.5 right-1.5 shadow-sm"
                     @click="removeSelectedImage(idx)"
                   />
                 </div>
@@ -274,28 +305,40 @@ watchEffect(() => {
             </UFormField>
           </div>
 
-          <!-- Basic Details Card -->
-          <div class="space-y-4 rounded-2xl border border-default bg-default p-4 sm:p-5">
-            <h2 class="text-base font-bold text-highlighted">Listing Details</h2>
+          <!-- Basic Details & Category Card -->
+          <div class="space-y-4 rounded-3xl border border-default bg-default p-4 shadow-xs sm:p-6">
+            <h2 class="text-base font-extrabold text-highlighted">2. Listing Details</h2>
 
             <UFormField label="Title *" name="title">
               <UInput
                 v-model="form.title"
+                size="lg"
                 placeholder="e.g., 2023 Toyota Corolla LE or 5kVA Soundproof Generator"
                 class="w-full"
               />
             </UFormField>
 
             <UFormField label="Category *" name="category">
-              <USelect
-                v-model="form.category"
-                :items="listCategories"
-                value-key="value"
-                class="w-full"
-              />
+              <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                <button
+                  v-for="cat in listCategories"
+                  :key="cat.value"
+                  type="button"
+                  class="flex min-h-12 items-center gap-2.5 rounded-2xl border px-3.5 py-2.5 text-left text-xs font-extrabold transition active:scale-[0.99]"
+                  :class="
+                    form.category === cat.value
+                      ? 'border-accent bg-accent/15 text-accent shadow-2xs'
+                      : 'border-default text-default hover:border-accent/40'
+                  "
+                  @click="form.category = cat.value"
+                >
+                  <UIcon :name="cat.icon" class="size-5 shrink-0" />
+                  <span class="truncate">{{ cat.label }}</span>
+                </button>
+              </div>
             </UFormField>
 
-            <UFormField label="Description" name="description">
+            <UFormField label="Description & Terms" name="description">
               <UTextarea
                 v-model="form.description"
                 :rows="4"
@@ -306,10 +349,12 @@ watchEffect(() => {
           </div>
 
           <!-- Specifications Card -->
-          <div class="space-y-3 rounded-2xl border border-default bg-default p-4 sm:p-5">
+          <div class="space-y-3 rounded-3xl border border-default bg-default p-4 shadow-xs sm:p-6">
             <div class="flex items-start justify-between gap-2">
               <div>
-                <h2 class="text-base font-bold text-highlighted">Specifications (Optional)</h2>
+                <h2 class="text-base font-extrabold text-highlighted">
+                  3. Specifications (Optional)
+                </h2>
                 <p class="text-xs text-muted">
                   Add features like Transmission, Fuel Type, Seating Capacity, or Power Output
                 </p>
@@ -317,53 +362,114 @@ watchEffect(() => {
 
               <UButton
                 type="button"
-                size="xs"
-                color="primary"
-                variant="outline"
+                size="md"
+                color="accent"
+                variant="soft"
                 icon="i-mdi-plus"
                 label="Add Spec"
-                class="shrink-0 rounded-full px-3"
+                class="min-h-10 shrink-0 rounded-full px-4 font-bold"
                 @click="addSpec"
               />
             </div>
 
-            <p v-if="form.specifications.length === 0" class="text-xs text-muted">
-              No specifications added yet.
-            </p>
-
             <div
-              v-for="(spec, idx) in form.specifications"
-              :key="idx"
-              class="flex items-center gap-2"
+              v-if="form.specifications.length === 0"
+              class="rounded-2xl border border-dashed border-default p-5 text-center text-xs text-muted"
             >
-              <UInput v-model="spec.name" placeholder="Feature (e.g., Fuel)" class="w-2/5" />
-              <UInput v-model="spec.value" placeholder="Value (e.g., Petrol)" class="flex-1" />
-              <UButton
-                type="button"
-                round
-                size="xs"
-                color="error"
-                variant="ghost"
-                icon="i-mdi-delete-outline"
-                @click="removeSpec(idx)"
-              />
+              No specifications added yet.
+            </div>
+
+            <div v-else class="space-y-2.5">
+              <div
+                v-for="(spec, idx) in form.specifications"
+                :key="idx"
+                class="flex items-center gap-2"
+              >
+                <UInput
+                  v-model="spec.name"
+                  size="md"
+                  placeholder="Feature (e.g., Fuel)"
+                  class="w-2/5"
+                />
+                <UInput
+                  v-model="spec.value"
+                  size="md"
+                  placeholder="Value (e.g., Petrol)"
+                  class="flex-1"
+                />
+                <UButton
+                  type="button"
+                  size="md"
+                  color="error"
+                  variant="ghost"
+                  icon="i-mdi-delete-outline"
+                  aria-label="Remove spec"
+                  class="min-h-10 min-w-10 justify-center rounded-xl"
+                  @click="removeSpec(idx)"
+                />
+              </div>
             </div>
           </div>
         </div>
 
         <!-- Right Column (4 cols) -->
         <div class="space-y-5 lg:col-span-4">
-          <!-- Pricing Card -->
-          <div class="space-y-4 rounded-2xl border border-default bg-default p-4 sm:p-5">
-            <h2 class="text-base font-bold text-highlighted">Pricing & Deposit</h2>
+          <!-- Live Storefront Card Preview -->
+          <div class="space-y-3 rounded-3xl border border-default bg-default p-4 shadow-xs sm:p-5">
+            <div class="text-xs font-extrabold tracking-wider text-muted uppercase">
+              Storefront Preview
+            </div>
 
-            <div class="grid grid-cols-12 gap-2">
+            <div class="overflow-hidden rounded-2xl border border-default bg-elevated/30">
+              <div class="relative aspect-16/10 w-full bg-muted">
+                <img :src="previewCover" alt="Rental preview" class="size-full object-cover" />
+                <UBadge
+                  color="accent"
+                  variant="solid"
+                  size="xs"
+                  class="absolute top-2.5 left-2.5 font-extrabold uppercase"
+                >
+                  {{ form.category.replace('_', ' ') }}
+                </UBadge>
+              </div>
+
+              <div class="space-y-1 p-3.5">
+                <div class="text-[11px] text-muted">
+                  {{ [form.city, form.state].filter(Boolean).join(', ') || 'Pickup Location' }}
+                </div>
+                <div class="truncate text-sm font-extrabold text-highlighted">
+                  {{ form.title.trim() || 'Your Rental Title' }}
+                </div>
+                <div class="text-base font-extrabold text-primary">
+                  {{ usePriceFormatter(Number(form.rate_amount) || 0) }}
+                  <span class="text-xs font-normal text-muted">/ {{ form.rate_unit }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Pricing Card -->
+          <div class="space-y-4 rounded-3xl border border-default bg-default p-4 shadow-xs sm:p-5">
+            <h2 class="text-base font-extrabold text-highlighted">Pricing & Deposit</h2>
+
+            <div class="grid grid-cols-12 gap-2.5">
               <UFormField label="Rate Amount *" name="rate_amount" class="col-span-7">
-                <UInput v-model.number="form.rate_amount" type="number" min="1" class="w-full" />
+                <UInput
+                  v-model.number="form.rate_amount"
+                  size="lg"
+                  type="number"
+                  min="1"
+                  class="w-full"
+                />
               </UFormField>
 
               <UFormField label="Per *" name="rate_unit" class="col-span-5">
-                <USelect v-model="form.rate_unit" :items="paymentPlanOpts" class="w-full" />
+                <USelect
+                  v-model="form.rate_unit"
+                  size="lg"
+                  :items="paymentPlanOpts"
+                  class="w-full"
+                />
               </UFormField>
             </div>
 
@@ -372,17 +478,24 @@ watchEffect(() => {
               name="security_deposit"
               hint="Set to 0 if no deposit is required"
             >
-              <UInput v-model.number="form.security_deposit" type="number" min="0" class="w-full" />
+              <UInput
+                v-model.number="form.security_deposit"
+                size="lg"
+                type="number"
+                min="0"
+                class="w-full"
+              />
             </UFormField>
           </div>
 
           <!-- Location Card -->
-          <div class="space-y-4 rounded-2xl border border-default bg-default p-4 sm:p-5">
-            <h2 class="text-base font-bold text-highlighted">Pickup Location</h2>
+          <div class="space-y-4 rounded-3xl border border-default bg-default p-4 shadow-xs sm:p-5">
+            <h2 class="text-base font-extrabold text-highlighted">Pickup Location</h2>
 
             <UFormField label="State *" name="state">
               <USelect
                 v-model="form.state"
+                size="lg"
                 :items="ngStates"
                 class="w-full"
                 placeholder="Select a state"
@@ -392,55 +505,59 @@ watchEffect(() => {
             </UFormField>
 
             <UFormField label="City / Area *" name="city">
-              <UInput v-model="form.city" placeholder="e.g., Praia" class="w-full" />
+              <UInput v-model="form.city" size="lg" placeholder="e.g., Ikeja" class="w-full" />
             </UFormField>
 
             <UFormField label="Pickup Address / Landmark *" name="pickup_address">
               <UInput
                 v-model="form.pickup_address"
-                placeholder="e.g., Achada Santo António"
+                size="lg"
+                placeholder="e.g., Allen Avenue"
                 class="w-full"
               />
             </UFormField>
           </div>
 
           <!-- Visibility Card -->
-          <div class="space-y-3 rounded-2xl border border-default bg-default p-4 sm:p-5">
-            <h2 class="text-base font-bold text-highlighted">Visibility</h2>
+          <div class="space-y-3 rounded-3xl border border-default bg-default p-4 shadow-xs sm:p-5">
+            <h2 class="text-base font-extrabold text-highlighted">Visibility</h2>
 
-            <div class="flex items-center justify-between">
-              <span class="text-sm text-default">Available to Book</span>
+            <div class="flex min-h-11 items-center justify-between">
+              <span class="text-sm font-semibold text-default">Available to Book</span>
               <USwitch v-model="form.is_available" color="success" />
             </div>
 
-            <div class="flex items-center justify-between">
-              <span class="text-sm text-default">Published on Marketplace</span>
+            <div class="flex min-h-11 items-center justify-between">
+              <span class="text-sm font-semibold text-default">Published on Marketplace</span>
               <USwitch v-model="form.published" color="primary" />
             </div>
           </div>
-
-          <div
-            class="flex justify-around items-center rounded-2xl gap-3 lg:hidden border border-default bg-default p-4 sm:p-5"
-          >
-            <UButton
-              color="neutral"
-              variant="outline"
-              label="Cancel"
-              to="/store/rentals"
-              class="px-5"
-            />
-            <UButton
-              type="submit"
-              color="primary"
-              variant="solid"
-              icon="i-mdi-check"
-              label="Publish Listing"
-              class="rounded-full px-5 font-bold"
-              :loading="saving"
-              :disabled="saving"
-            />
-          </div>
         </div>
+      </div>
+
+      <!-- Fixed Thumb-Friendly Mobile Bottom Bar (< 1024px) -->
+      <div
+        class="fixed inset-x-0 bottom-16 z-30 flex items-center gap-2.5 border-t border-default bg-default/95 px-4 py-3 backdrop-blur-md lg:hidden"
+      >
+        <UButton
+          color="neutral"
+          variant="outline"
+          size="lg"
+          label="Cancel"
+          to="/store/rentals"
+          class="min-h-12 rounded-2xl px-4 font-bold"
+        />
+        <UButton
+          type="submit"
+          size="lg"
+          color="accent"
+          variant="solid"
+          icon="i-mdi-check"
+          label="Publish Listing"
+          class="min-h-12 flex-1 justify-center rounded-2xl font-extrabold"
+          :loading="saving"
+          :disabled="saving"
+        />
       </div>
     </UForm>
   </div>

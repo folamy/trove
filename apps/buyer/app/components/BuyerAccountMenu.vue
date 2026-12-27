@@ -42,19 +42,19 @@ const menuLinks = [
     label: 'Kitchen Orders',
     caption: 'Live meal prep & rider tracking',
     icon: 'i-mdi-pot-steam-outline',
-    to: '/users/kitchen-orders'
+    to: '/users/orders/kitchen-orders'
   },
   {
     label: 'My Rentals',
     caption: 'Active & upcoming bookings',
     icon: 'i-mdi-car-key',
-    to: '/users/rentals'
+    to: '/rentals/booking'
   },
   {
     label: 'Job Applications',
     caption: 'Submitted CVs & employer hub',
     icon: 'i-mdi-briefcase-check-outline',
-    to: '/users/jobs'
+    to: '/jobs'
   },
   {
     label: 'Saved Wishlist',

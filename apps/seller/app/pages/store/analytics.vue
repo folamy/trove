@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import type { TrendPoint } from '~/components/products/RevenueChart.vue'
+
+type DateRangeKey = '7d' | '30d' | '90d' | 'all'
+
 definePageMeta({
   middleware: ['seller-auth', 'reset-page-title'],
   layout: 'auth'
@@ -6,251 +10,262 @@ definePageMeta({
 
 const { pageTitle, setPageTitle } = usePageTitle()
 const supabase = useSupabaseClient<Database>()
-const user = useSupabaseUser()
-const { sellerProfile } = useSellerProfile()
-const { pay, closeModal } = useFlutterwave()
+const { sellerProfile, refresh: refreshSeller } = useSellerProfile()
 const formatPrice = (price: number) => usePriceFormatter(price)
 
-const uid = computed(() => user.value?.sub ?? user.value?.id ?? null)
-const showCreateModal = ref(false)
-const launching = ref(false)
-const togglingId = ref<string | null>(null)
+if (!sellerProfile.value) {
+  await refreshSeller()
+}
 
-const form = reactive({
-  targetType: 'item' as 'item' | 'rental' | 'kitchen',
-  targetId: '',
-  tier: 'standard' as 'standard' | 'featured',
-  durationDays: 3
+const sellerId = computed(() => sellerProfile.value?.id ?? null)
+const hasRetail = computed(() => sellerProfile.value?.has_retail ?? true)
+const hasRentals = computed(() => sellerProfile.value?.has_rentals ?? true)
+const hasKitchen = computed(() => Boolean(sellerProfile.value?.has_kitchen))
+
+const range = ref<DateRangeKey>('30d')
+
+const rangeOptions: { label: string; value: DateRangeKey }[] = [
+  { label: '7 Days', value: '7d' },
+  { label: '30 Days', value: '30d' },
+  { label: '90 Days', value: '90d' },
+  { label: 'All Time', value: 'all' }
+]
+
+const cutoffIso = computed(() => {
+  if (range.value === 'all') {
+    return null
+  }
+  const days = range.value === '7d' ? 7 : range.value === '30d' ? 30 : 90
+  const d = new Date()
+  d.setDate(d.getDate() - (days - 1))
+  d.setHours(0, 0, 0, 0)
+  return d.toISOString()
 })
 
+function formatShortDate(dateStr: string): string {
+  const [y, m, d] = dateStr.split('-').map(Number)
+  const localDate = y && m && d ? new Date(y, m - 1, d) : new Date(dateStr)
+  return new Intl.DateTimeFormat('en-NG', {
+    day: '2-digit',
+    month: 'short'
+  }).format(localDate)
+}
+
+function toLocalDateKey(iso: string): string {
+  const dt = new Date(iso)
+  const y = dt.getFullYear()
+  const m = String(dt.getMonth() + 1).padStart(2, '0')
+  const d = String(dt.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
 const {
-  data: adsData,
+  data: analytics,
   status,
   refresh
 } = await useAsyncData(
-  () => `seller-ads-${uid.value ?? 'anon'}`,
+  () => `seller-analytics-${sellerId.value ?? 'none'}-${range.value}`,
   async () => {
-    if (!uid.value) {
+    const sid = sellerId.value
+    if (!sid) {
       return {
-        standardRate: 1500,
-        featuredRate: 3500,
-        items: [],
-        rentals: [],
-        kitchenItems: [],
-        campaigns: []
+        retailRevenue: 0,
+        kitchenRevenue: 0,
+        rentalRevenue: 0,
+        totalOrders: 0,
+        avgOrderValue: 0,
+        trend: [] as TrendPoint[],
+        topProducts: [] as { name: string; qty: number; revenue: number }[],
+        topDishes: [] as { name: string; qty: number; revenue: number }[],
+        topRentals: [] as { name: string; bookings: number; revenue: number }[]
       }
     }
 
-    const [settingsRes, itemsRes, rentalsRes, kitchenRes, campaignsRes] = await Promise.all([
-      supabase
-        .from('platform_settings')
-        .select('ad_daily_rate_ngn, ad_featured_daily_rate_ngn')
-        .eq('id', 1)
-        .maybeSingle(),
-      supabase
-        .from('items')
-        .select('item_id, name, price, images')
-        .eq('seller_id', uid.value)
-        .eq('published', true)
-        .order('created_at', { ascending: false }),
-      supabase
-        .from('rental_listings')
-        .select('id, title, rate_amount, rate_unit, images')
-        .eq('seller_id', uid.value)
-        .eq('published', true)
-        .order('created_at', { ascending: false }),
-      supabase
-        .from('kitchen_menu_items')
-        .select('id, name, price, images')
-        .eq('seller_id', uid.value)
-        .eq('published', true)
-        .order('created_at', { ascending: false }),
-      supabase
-        .from('sponsored_ads')
-        .select('*')
-        .eq('seller_id', uid.value)
-        .order('created_at', { ascending: false })
+    let retailQuery = supabase
+      .from('order_items')
+      .select(
+        'id, item_id, quantity, unit_price, created_at, items ( name ), orders!inner ( status )'
+      )
+      .eq('seller_id', sid)
+      .eq('orders.status', 'paid')
+
+    let kitchenQuery = supabase
+      .from('kitchen_orders')
+      .select(
+        'id, food_subtotal, packaging_total, created_at, kitchen_order_items ( item_name, quantity, unit_price )'
+      )
+      .eq('seller_id', sid)
+      .eq('status', 'delivered')
+
+    let rentalQuery = supabase
+      .from('rental_bookings')
+      .select('id, total_amount, created_at, rental_listings ( title )')
+      .eq('seller_id', sid)
+      .eq('payment_status', 'paid')
+
+    if (cutoffIso.value) {
+      retailQuery = retailQuery.gte('created_at', cutoffIso.value)
+      kitchenQuery = kitchenQuery.gte('created_at', cutoffIso.value)
+      rentalQuery = rentalQuery.gte('created_at', cutoffIso.value)
+    }
+
+    const [retailRes, kitchenRes, rentalRes] = await Promise.all([
+      hasRetail.value ? retailQuery : Promise.resolve({ data: [] }),
+      hasKitchen.value ? kitchenQuery : Promise.resolve({ data: [] }),
+      hasRentals.value ? rentalQuery : Promise.resolve({ data: [] })
     ])
 
+    const retailRows = retailRes.data ?? []
+    const kitchenRows = kitchenRes.data ?? []
+    const rentalRows = rentalRes.data ?? []
+
+    let retailRevenue = 0
+    let kitchenRevenue = 0
+    let rentalRevenue = 0
+
+    const dayBuckets = new Map<string, TrendPoint>()
+    const productMap = new Map<string, { name: string; qty: number; revenue: number }>()
+    const dishMap = new Map<string, { name: string; qty: number; revenue: number }>()
+    const rentalMap = new Map<string, { name: string; bookings: number; revenue: number }>()
+
+    const getBucketByKey = (date: string): TrendPoint => {
+      let existing = dayBuckets.get(date)
+      if (!existing) {
+        existing = {
+          date,
+          retailRevenue: 0,
+          kitchenRevenue: 0,
+          rentalRevenue: 0,
+          revenue: 0,
+          orders: 0
+        }
+        dayBuckets.set(date, existing)
+      }
+      return existing
+    }
+
+    // Pre-fill every calendar day in the selected window so 0-sale days render on the x-axis
+    if (range.value !== 'all') {
+      const totalDays = range.value === '7d' ? 7 : range.value === '30d' ? 30 : 90
+      const today = new Date()
+      for (let i = totalDays - 1; i >= 0; i--) {
+        const d = new Date(today)
+        d.setDate(today.getDate() - i)
+        getBucketByKey(toLocalDateKey(d.toISOString()))
+      }
+    }
+
+    for (const r of retailRows) {
+      const lineTotal = Number(r.unit_price ?? 0) * Number(r.quantity ?? 1)
+      retailRevenue += lineTotal
+
+      const bucket = getBucketByKey(toLocalDateKey(r.created_at))
+      bucket.retailRevenue += lineTotal
+      bucket.revenue += lineTotal
+      bucket.orders += 1
+
+      const pName = (r.items as { name?: string } | null)?.name || 'Product'
+      const prev = productMap.get(pName) ?? { name: pName, qty: 0, revenue: 0 }
+      prev.qty += Number(r.quantity ?? 1)
+      prev.revenue += lineTotal
+      productMap.set(pName, prev)
+    }
+
+    for (const k of kitchenRows) {
+      const orderTotal = Number(k.food_subtotal ?? 0) + Number(k.packaging_total ?? 0)
+      kitchenRevenue += orderTotal
+
+      const bucket = getBucketByKey(toLocalDateKey(k.created_at))
+      bucket.kitchenRevenue += orderTotal
+      bucket.revenue += orderTotal
+      bucket.orders += 1
+
+      const items = (k.kitchen_order_items ?? []) as {
+        item_name: string
+        quantity: number
+        unit_price: number
+      }[]
+      for (const it of items) {
+        const prev = dishMap.get(it.item_name) ?? { name: it.item_name, qty: 0, revenue: 0 }
+        prev.qty += Number(it.quantity ?? 1)
+        prev.revenue += Number(it.unit_price ?? 0) * Number(it.quantity ?? 1)
+        dishMap.set(it.item_name, prev)
+      }
+    }
+
+    for (const b of rentalRows) {
+      const amt = Number(b.total_amount ?? 0)
+      rentalRevenue += amt
+
+      const bucket = getBucketByKey(toLocalDateKey(b.created_at))
+      bucket.rentalRevenue += amt
+      bucket.revenue += amt
+      bucket.orders += 1
+
+      const rName = (b.rental_listings as { title?: string } | null)?.title || 'Rental Listing'
+      const prev = rentalMap.get(rName) ?? { name: rName, bookings: 0, revenue: 0 }
+      prev.bookings += 1
+      prev.revenue += amt
+      rentalMap.set(rName, prev)
+    }
+
+    // For 'all' time, fill any missing days between the earliest transaction and today
+    if (range.value === 'all' && dayBuckets.size > 0) {
+      const sortedKeys = [...dayBuckets.keys()].sort()
+      const [firstKey] = sortedKeys
+      if (firstKey) {
+        const [fy, fm, fd] = firstKey.split('-').map(Number)
+        const cursor = new Date(fy!, (fm ?? 1) - 1, fd ?? 1)
+        const today = new Date()
+        today.setHours(0, 0, 0, 0)
+        while (cursor <= today) {
+          getBucketByKey(toLocalDateKey(cursor.toISOString()))
+          cursor.setDate(cursor.getDate() + 1)
+        }
+      }
+    }
+
+    const totalOrders = retailRows.length + kitchenRows.length + rentalRows.length
+    const grandTotal = retailRevenue + kitchenRevenue + rentalRevenue
+    const avgOrderValue = totalOrders > 0 ? Math.round(grandTotal / totalOrders) : 0
+
+    const trend = [...dayBuckets.values()].sort((a, b) => a.date.localeCompare(b.date))
+    const topProducts = [...productMap.values()].sort((a, b) => b.revenue - a.revenue).slice(0, 5)
+    const topDishes = [...dishMap.values()].sort((a, b) => b.revenue - a.revenue).slice(0, 5)
+    const topRentals = [...rentalMap.values()].sort((a, b) => b.revenue - a.revenue).slice(0, 5)
+
     return {
-      standardRate: Number(settingsRes.data?.ad_daily_rate_ngn ?? 1500),
-      featuredRate: Number(settingsRes.data?.ad_featured_daily_rate_ngn ?? 3500),
-      items: itemsRes.data ?? [],
-      rentals: rentalsRes.data ?? [],
-      kitchenItems: kitchenRes.data ?? [],
-      campaigns: campaignsRes.data ?? []
+      retailRevenue,
+      kitchenRevenue,
+      rentalRevenue,
+      totalOrders,
+      avgOrderValue,
+      trend,
+      topProducts,
+      topDishes,
+      topRentals
     }
   },
   {
     default: () => ({
-      standardRate: 1500,
-      featuredRate: 3500,
-      items: [],
-      rentals: [],
-      kitchenItems: [],
-      campaigns: []
+      retailRevenue: 0,
+      kitchenRevenue: 0,
+      rentalRevenue: 0,
+      totalOrders: 0,
+      avgOrderValue: 0,
+      trend: [],
+      topProducts: [],
+      topDishes: [],
+      topRentals: []
     }),
-    watch: [uid]
+    watch: [sellerId, range, hasRetail, hasKitchen, hasRentals]
   }
 )
 
-const hasAnyPromotableListing = computed(
+const totalPeriodRevenue = computed(
   () =>
-    adsData.value.items.length > 0 ||
-    adsData.value.rentals.length > 0 ||
-    adsData.value.kitchenItems.length > 0
+    analytics.value.retailRevenue + analytics.value.kitchenRevenue + analytics.value.rentalRevenue
 )
-
-const listingOptions = computed(() => {
-  if (form.targetType === 'item') {
-    return adsData.value.items.map(i => ({
-      label: `${i.name} (${formatPrice(Number(i.price))})`,
-      value: i.item_id
-    }))
-  }
-  if (form.targetType === 'rental') {
-    return adsData.value.rentals.map(r => ({
-      label: `${r.title} (${formatPrice(Number(r.rate_amount))}/${r.rate_unit})`,
-      value: r.id
-    }))
-  }
-  return adsData.value.kitchenItems.map(k => ({
-    label: `${k.name} (${formatPrice(Number(k.price))})`,
-    value: k.id
-  }))
-})
-
-watch(
-  () => form.targetType,
-  () => {
-    const [firstOption] = listingOptions.value
-    form.targetId = firstOption?.value ?? ''
-  }
-)
-
-function openCreateModal() {
-  form.targetType =
-    adsData.value.items.length > 0
-      ? 'item'
-      : adsData.value.rentals.length > 0
-        ? 'rental'
-        : 'kitchen'
-  const [firstOption] = listingOptions.value
-  form.targetId = firstOption?.value ?? ''
-  form.tier = 'standard'
-  form.durationDays = 3
-  showCreateModal.value = true
-}
-
-const activeDailyRate = computed(() =>
-  form.tier === 'featured' ? adsData.value.featuredRate : adsData.value.standardRate
-)
-
-const totalCampaignCost = computed(
-  () => Math.max(1, Math.floor(Number(form.durationDays) || 1)) * activeDailyRate.value
-)
-
-function resolveCampaignTitle(ad: (typeof adsData.value.campaigns)[number]) {
-  if (ad.target_type === 'item') {
-    return adsData.value.items.find(i => i.item_id === ad.item_id)?.name || 'Sponsored Product'
-  }
-  if (ad.target_type === 'rental') {
-    return adsData.value.rentals.find(r => r.id === ad.rental_id)?.title || 'Sponsored Rental'
-  }
-  return (
-    adsData.value.kitchenItems.find(k => k.id === ad.kitchen_item_id)?.name ||
-    'Sponsored Kitchen Dish'
-  )
-}
-
-async function handleLaunchCampaign() {
-  if (!uid.value || !form.targetId) {
-    return
-  }
-
-  const email = user.value?.email
-  if (!email) {
-    notify({ message: 'Missing account email', type: 'negative' })
-    return
-  }
-
-  launching.value = true
-  showCreateModal.value = false
-  const txRef = `AD-${uid.value.slice(0, 8)}-${Date.now()}`
-
-  try {
-    await pay({
-      tx_ref: txRef,
-      amount: totalCampaignCost.value,
-      currency: 'NGN',
-      customerEmail: email,
-      customerPhone: sellerProfile.value?.support_phone || '',
-      customerName: sellerProfile.value?.business_name || 'Trove Advertiser',
-      meta: {
-        purpose: 'sponsored_ad',
-        seller_id: uid.value,
-        title: 'Trove Sponsored Ad',
-        description: `${form.tier.toUpperCase()} Ad (${form.durationDays} days)`
-      },
-      onSuccess: async response => {
-        try {
-          await $fetch('/api/seller/ads-payment', {
-            method: 'POST',
-            body: {
-              transactionId: String(response.transaction_id),
-              txRef,
-              targetType: form.targetType,
-              targetId: form.targetId,
-              tier: form.tier,
-              durationDays: form.durationDays
-            }
-          })
-          closeModal()
-          showCreateModal.value = false
-          notify({ message: 'Sponsored ad campaign is now LIVE!', type: 'positive' })
-          await refresh()
-        } catch (error) {
-          launching.value = false
-          showCreateModal.value = true
-          notify({
-            message: error instanceof Error ? error.message : 'Payment initialization failed',
-            type: 'negative'
-          })
-        } finally {
-          launching.value = false
-        }
-      },
-      onClose: () => {
-        launching.value = false
-        showCreateModal.value = true
-      }
-    })
-  } catch (error) {
-    launching.value = false
-    notify({
-      message: error instanceof Error ? error.message : 'Payment initialization failed',
-      type: 'negative'
-    })
-  }
-}
-
-async function toggleCampaignStatus(ad: (typeof adsData.value.campaigns)[number]) {
-  const nextStatus = ad.status === 'active' ? 'paused' : 'active'
-  togglingId.value = ad.id
-  try {
-    const { error } = await supabase
-      .from('sponsored_ads')
-      .update({ status: nextStatus, updated_at: new Date().toISOString() })
-      .eq('id', ad.id)
-
-    if (error) {
-      throw error
-    }
-    await refresh()
-  } finally {
-    togglingId.value = null
-  }
-}
 
 useSeoMeta({
   title: () => pageTitle.value.title,
@@ -259,260 +274,238 @@ useSeoMeta({
 
 watchEffect(() => {
   setPageTitle({
-    title: 'Sponsored Ads',
-    caption: 'Promote your products, rentals, and kitchen dishes across Trove'
+    title: 'Revenue & Analytics',
+    caption: 'Sales performance, vertical breakdown, and top-selling items'
   })
 })
 </script>
+
 <template>
-  <div class="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
-    <!-- Top Banner & CTA -->
-    <div
-      class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-default bg-default p-4 sm:p-5"
+  <div class="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
+    <!-- Dark Revenue Command Banner -->
+    <section
+      class="relative overflow-hidden rounded-3xl bg-slate-950 p-5 text-white shadow-lg sm:p-7"
     >
+      <div class="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+        <div class="space-y-1.5">
+          <UBadge
+            color="success"
+            variant="subtle"
+            size="sm"
+            icon="i-mdi-chart-areaspline"
+            label="PERFORMANCE & REVENUE STUDIO"
+            class="font-extrabold"
+          />
+          <div class="font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+            {{ formatPrice(totalPeriodRevenue) }}
+          </div>
+          <p class="text-xs text-slate-300 sm:text-sm">
+            {{ analytics.totalOrders }} completed entry/entries • Avg. ticket
+            <strong class="text-white">{{ formatPrice(analytics.avgOrderValue) }}</strong>
+          </p>
+        </div>
+
+        <!-- Touch-Friendly Range Selector Pills -->
+        <div class="flex flex-wrap items-center gap-2">
+          <UButton
+            v-for="opt in rangeOptions"
+            :key="opt.value"
+            size="md"
+            :color="range === opt.value ? 'primary' : 'neutral'"
+            :variant="range === opt.value ? 'solid' : 'ghost'"
+            :label="opt.label"
+            class="min-h-10 rounded-full px-4 font-bold"
+            :class="
+              range === opt.value
+                ? ''
+                : 'border border-white/25 bg-white/10 text-white hover:bg-white/20'
+            "
+            @click="range = opt.value"
+          />
+          <UButton
+            size="md"
+            color="neutral"
+            variant="ghost"
+            icon="i-mdi-refresh"
+            aria-label="Refresh analytics"
+            class="min-h-10 min-w-10 justify-center rounded-full border border-white/25 bg-white/10 text-white hover:bg-white/20"
+            :loading="status === 'pending'"
+            @click="refresh()"
+          />
+        </div>
+      </div>
+
+      <!-- Vertical Revenue Breakdown Strip -->
+      <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div v-if="hasRetail" class="rounded-2xl border border-white/15 bg-white/5 p-4">
+          <div class="text-xs font-semibold text-slate-300">Retail Store Sales</div>
+          <div class="mt-1 text-xl font-extrabold text-white">
+            {{ formatPrice(analytics.retailRevenue) }}
+          </div>
+        </div>
+
+        <div v-if="hasKitchen" class="rounded-2xl border border-white/15 bg-white/5 p-4">
+          <div class="text-xs font-semibold text-amber-300">Trove Kitchen Sales</div>
+          <div class="mt-1 text-xl font-extrabold text-amber-400">
+            {{ formatPrice(analytics.kitchenRevenue) }}
+          </div>
+        </div>
+
+        <div v-if="hasRentals" class="rounded-2xl border border-white/15 bg-white/5 p-4">
+          <div class="text-xs font-semibold text-sky-300">Rental Bookings</div>
+          <div class="mt-1 text-xl font-extrabold text-sky-400">
+            {{ formatPrice(analytics.rentalRevenue) }}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Chart.js Revenue Trend Card -->
+    <section class="space-y-3 rounded-3xl border border-default bg-default p-4 shadow-xs sm:p-6">
       <div>
-        <h2 class="text-base font-bold text-highlighted">
-          Sponsored Campaigns ({{ adsData.campaigns.length }})
-        </h2>
+        <h2 class="text-base font-extrabold text-highlighted">Revenue & Order Trend</h2>
         <p class="text-xs text-muted">
-          Standard: <strong>{{ formatPrice(adsData.standardRate) }}/day</strong> • Homepage
-          Featured:
-          <strong>{{ formatPrice(adsData.featuredRate) }}/day</strong>
+          Interactive daily breakdown across your enabled verticals
         </p>
       </div>
 
-      <div class="flex items-center gap-2">
-        <UButton
-          round
-          size="md"
-          color="neutral"
-          variant="outline"
-          icon="i-mdi-refresh"
-          :loading="status === 'pending'"
-          @click="refresh()"
-        />
-        <UButton
-          size="md"
-          color="primary"
-          variant="solid"
-          icon="i-mdi-bullhorn-outline"
-          label="Promote a Listing"
-          class="rounded-full font-bold"
-          :disabled="!hasAnyPromotableListing"
-          @click="openCreateModal"
-        />
-      </div>
-    </div>
-
-    <!-- Campaigns List -->
-    <div
-      v-if="adsData.campaigns.length === 0"
-      class="flex flex-col items-center justify-center gap-2 rounded-2xl border border-default bg-default px-4 py-16 text-center"
-    >
-      <UIcon name="i-mdi-bullhorn-outline" class="size-12 text-dimmed" />
-      <h3 class="text-base font-bold text-highlighted">No ad campaigns yet</h3>
-      <p class="max-w-md text-xs text-muted">
-        Boost any published retail product, rental listing, or kitchen dish to appear in top
-        Sponsored slots.
-      </p>
-      <UButton
-        color="primary"
-        label="Launch Your First Ad"
-        class="mt-2 rounded-full font-bold"
-        :disabled="!hasAnyPromotableListing"
-        @click="openCreateModal"
-      />
-    </div>
-
-    <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-2">
-      <article
-        v-for="ad in adsData.campaigns"
-        :key="ad.id"
-        class="flex flex-col justify-between gap-3 rounded-2xl border border-default bg-default p-4"
+      <div
+        v-if="analytics.trend.length === 0 && status !== 'pending'"
+        class="flex flex-col items-center justify-center gap-2 py-12 text-center"
       >
-        <div class="flex items-start justify-between gap-3">
-          <div class="space-y-1">
-            <div class="flex flex-wrap items-center gap-1.5">
-              <UBadge
-                :color="ad.tier === 'featured' ? 'warning' : 'primary'"
-                variant="subtle"
-                size="xs"
-                class="uppercase"
-              >
-                {{ ad.tier }}
-              </UBadge>
-              <UBadge color="neutral" variant="outline" size="xs" class="uppercase">
-                {{ ad.target_type }}
-              </UBadge>
-            </div>
-            <h3 class="text-sm font-bold text-highlighted">{{ resolveCampaignTitle(ad) }}</h3>
-          </div>
+        <UIcon name="i-mdi-chart-bar" class="size-10 text-muted" />
+        <div class="text-sm font-bold text-highlighted">No sales data in this period</div>
+        <p class="text-xs text-muted">Try expanding your filter window to 90 Days or All Time.</p>
+      </div>
 
-          <UBadge
-            :color="
-              new Date(ad.ends_at).getTime() <= Date.now()
-                ? 'neutral'
-                : ad.status === 'active'
-                  ? 'success'
-                  : 'warning'
-            "
-            variant="subtle"
-            size="xs"
-            class="uppercase"
-          >
-            {{ new Date(ad.ends_at).getTime() <= Date.now() ? 'Expired' : ad.status }}
-          </UBadge>
-        </div>
-
-        <div
-          class="grid grid-cols-3 gap-2 rounded-xl border border-default bg-muted/20 p-2.5 text-center text-xs"
-        >
-          <div>
-            <div class="text-[11px] text-muted">Clicks</div>
-            <div class="font-extrabold text-primary">{{ ad.clicks_count }}</div>
-          </div>
-          <div>
-            <div class="text-[11px] text-muted">Duration</div>
-            <div class="font-extrabold text-highlighted">{{ ad.duration_days }}d</div>
-          </div>
-          <div>
-            <div class="text-[11px] text-muted">Spent</div>
-            <div class="font-extrabold text-success">{{ formatPrice(Number(ad.total_paid)) }}</div>
-          </div>
-        </div>
-
-        <div
-          class="flex flex-wrap items-center justify-between gap-2 border-t border-default pt-2.5 text-xs text-muted"
-        >
-          <div>
-            <div>Ends {{ new Date(ad.ends_at).toLocaleDateString() }}</div>
-            <div v-if="new Date(ad.ends_at).getTime() > Date.now()" class="text-[11px] text-dimmed">
-              Expiry timer continues running while paused
-            </div>
-          </div>
-
-          <USwitch
-            v-if="new Date(ad.ends_at).getTime() > Date.now()"
-            :model-value="ad.status === 'active'"
-            :label="ad.status === 'active' ? 'Active' : 'Paused'"
+      <ProductsRevenueChart
+        v-else
+        :trend="analytics.trend"
+        :format-date="formatShortDate"
+        :format-price="formatPrice"
+        :has-retail="hasRetail"
+        :has-kitchen="hasKitchen"
+        :has-rentals="hasRentals"
+      />
+    </section>
+    <!-- Top Performers Leaderboards (Scoped to Enabled Verticals) -->
+    <section class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div
+        v-if="hasRetail"
+        class="space-y-3 rounded-3xl border border-default bg-default p-4 shadow-xs sm:p-6"
+      >
+        <div class="flex items-center justify-between border-b border-default pb-3">
+          <h3 class="text-base font-extrabold text-highlighted">Top Retail Products</h3>
+          <UButton
+            to="/store/products"
             size="sm"
-            :color="ad.status === 'active' ? 'success' : undefined"
-            :disabled="togglingId === ad.id"
-            @update:model-value="toggleCampaignStatus(ad)"
+            color="primary"
+            variant="ghost"
+            label="Catalog →"
           />
         </div>
-      </article>
-    </div>
 
-    <!-- Create Sponsored Ad Modal -->
-    <UModal v-model:open="showCreateModal" title="Launch Sponsored Ad Campaign">
-      <template #body>
-        <UForm
-          :schema="sponsoredAdSchema"
-          :state="form"
-          class="space-y-4"
-          @submit="handleLaunchCampaign"
-        >
-          <div class="flex flex-wrap gap-2">
-            <UButton
-              v-if="sellerProfile?.has_retail ?? true"
-              type="button"
-              class="flex-1"
-              :color="form.targetType === 'item' ? 'primary' : 'neutral'"
-              :variant="form.targetType === 'item' ? 'solid' : 'outline'"
-              label="Retail Product"
-              :disabled="adsData.items.length === 0"
-              @click="form.targetType = 'item'"
-            />
-            <UButton
-              v-if="sellerProfile?.has_rentals ?? true"
-              type="button"
-              class="flex-1"
-              :color="form.targetType === 'rental' ? 'primary' : 'neutral'"
-              :variant="form.targetType === 'rental' ? 'solid' : 'outline'"
-              label="Rental Listing"
-              :disabled="adsData.rentals.length === 0"
-              @click="form.targetType = 'rental'"
-            />
-            <UButton
-              v-if="sellerProfile?.has_kitchen"
-              type="button"
-              class="flex-1"
-              :color="form.targetType === 'kitchen' ? 'primary' : 'neutral'"
-              :variant="form.targetType === 'kitchen' ? 'solid' : 'outline'"
-              label="Kitchen Dish"
-              :disabled="adsData.kitchenItems.length === 0"
-              @click="form.targetType = 'kitchen'"
-            />
-          </div>
+        <div v-if="analytics.topProducts.length === 0" class="py-8 text-center text-xs text-muted">
+          No paid product sales in this window yet.
+        </div>
 
-          <UFormField label="Select Listing to Promote *" name="targetId">
-            <USelect
-              v-model="form.targetId"
-              :items="listingOptions"
-              value-key="value"
-              class="w-full"
-            />
-          </UFormField>
-
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <UFormField label="Ad Placement Tier *" name="tier">
-              <USelect
-                v-model="form.tier"
-                :items="[
-                  {
-                    label: `Standard (${formatPrice(adsData.standardRate)}/day)`,
-                    value: 'standard'
-                  },
-                  {
-                    label: `Featured (${formatPrice(adsData.featuredRate)}/day)`,
-                    value: 'featured'
-                  }
-                ]"
-                value-key="value"
-                class="w-full"
-              />
-            </UFormField>
-
-            <UFormField label="Duration (Days) *" name="durationDays">
-              <UInput
-                v-model.number="form.durationDays"
-                type="number"
-                min="1"
-                max="60"
-                class="w-full"
-              />
-            </UFormField>
-          </div>
-
+        <div v-else class="divide-y divide-default">
           <div
-            class="flex items-center justify-between rounded-xl border border-primary/30 bg-primary/10 p-3.5 text-sm"
+            v-for="(prod, idx) in analytics.topProducts"
+            :key="prod.name"
+            class="flex items-center justify-between gap-3 py-3"
           >
-            <span class="font-medium text-highlighted">Total Ad Budget</span>
-            <span class="text-lg font-extrabold text-primary">
-              {{ formatPrice(totalCampaignCost) }}
+            <div class="flex min-w-0 items-center gap-3">
+              <span
+                class="grid size-8 shrink-0 place-items-center rounded-xl bg-primary/10 text-xs font-extrabold text-primary"
+              >
+                #{{ idx + 1 }}
+              </span>
+              <div class="min-w-0">
+                <div class="truncate text-sm font-bold text-highlighted">{{ prod.name }}</div>
+                <div class="text-xs text-muted">{{ prod.qty }} unit(s) sold</div>
+              </div>
+            </div>
+            <span class="shrink-0 text-sm font-extrabold text-highlighted">
+              {{ formatPrice(prod.revenue) }}
             </span>
           </div>
+        </div>
+      </div>
 
-          <div class="flex justify-end gap-2 pt-1">
-            <UButton
-              color="neutral"
-              variant="ghost"
-              label="Cancel"
-              @click="showCreateModal = false"
-            />
-            <UButton
-              type="submit"
-              color="primary"
-              variant="solid"
-              icon="i-mdi-rocket-launch-outline"
-              :label="`Pay ${formatPrice(totalCampaignCost)} & Launch`"
-              class="rounded-full font-bold"
-              :loading="launching"
-            />
+      <div
+        v-if="hasKitchen"
+        class="space-y-3 rounded-3xl border border-default bg-default p-4 shadow-xs sm:p-6"
+      >
+        <div class="flex items-center justify-between border-b border-default pb-3">
+          <h3 class="text-base font-extrabold text-highlighted">Top Kitchen Dishes</h3>
+          <UButton to="/store/kitchen" size="sm" color="warning" variant="ghost" label="Menu →" />
+        </div>
+
+        <div v-if="analytics.topDishes.length === 0" class="py-8 text-center text-xs text-muted">
+          No delivered kitchen orders in this window yet.
+        </div>
+
+        <div v-else class="divide-y divide-default">
+          <div
+            v-for="(dish, idx) in analytics.topDishes"
+            :key="dish.name"
+            class="flex items-center justify-between gap-3 py-3"
+          >
+            <div class="flex min-w-0 items-center gap-3">
+              <span
+                class="grid size-8 shrink-0 place-items-center rounded-xl bg-warning/15 text-xs font-extrabold text-warning"
+              >
+                #{{ idx + 1 }}
+              </span>
+              <div class="min-w-0">
+                <div class="truncate text-sm font-bold text-highlighted">{{ dish.name }}</div>
+                <div class="text-xs text-muted">{{ dish.qty }} plate(s) ordered</div>
+              </div>
+            </div>
+            <span class="shrink-0 text-sm font-extrabold text-highlighted">
+              {{ formatPrice(dish.revenue) }}
+            </span>
           </div>
-        </UForm>
-      </template>
-    </UModal>
+        </div>
+      </div>
+
+      <div
+        v-if="hasRentals"
+        class="space-y-3 rounded-3xl border border-default bg-default p-4 shadow-xs sm:p-6"
+      >
+        <div class="flex items-center justify-between border-b border-default pb-3">
+          <h3 class="text-base font-extrabold text-highlighted">Top Rental Listings</h3>
+          <UButton to="/store/rentals" size="sm" color="accent" variant="ghost" label="Rentals →" />
+        </div>
+
+        <div v-if="analytics.topRentals.length === 0" class="py-8 text-center text-xs text-muted">
+          No paid rental bookings in this window yet.
+        </div>
+
+        <div v-else class="divide-y divide-default">
+          <div
+            v-for="(rent, idx) in analytics.topRentals"
+            :key="rent.name"
+            class="flex items-center justify-between gap-3 py-3"
+          >
+            <div class="flex min-w-0 items-center gap-3">
+              <span
+                class="grid size-8 shrink-0 place-items-center rounded-xl bg-accent/15 text-xs font-extrabold text-accent"
+              >
+                #{{ idx + 1 }}
+              </span>
+              <div class="min-w-0">
+                <div class="truncate text-sm font-bold text-highlighted">{{ rent.name }}</div>
+                <div class="text-xs text-muted">{{ rent.bookings }} paid booking(s)</div>
+              </div>
+            </div>
+            <span class="shrink-0 text-sm font-extrabold text-highlighted">
+              {{ formatPrice(rent.revenue) }}
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
   </div>
 </template>

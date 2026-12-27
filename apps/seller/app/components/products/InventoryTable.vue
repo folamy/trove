@@ -44,70 +44,71 @@ function getThumbnail(item: ItemRow): string {
 
 <template>
   <div class="space-y-4">
-    <!-- Loading Skeletons -->
     <div v-if="props.loading" class="space-y-3">
-      <USkeleton v-for="n in 4" :key="n" class="h-20 rounded-2xl" />
+      <USkeleton v-for="n in 4" :key="n" class="h-24 rounded-3xl" />
     </div>
 
-    <!-- Empty State -->
     <div
       v-else-if="props.rows.length === 0"
-      class="flex flex-col items-center justify-center gap-2 rounded-2xl border border-default bg-default px-4 py-16 text-center"
+      class="flex flex-col items-center justify-center gap-3 rounded-3xl border border-default bg-default px-4 py-16 text-center"
     >
-      <UIcon name="i-mdi-package-variant-closed" class="size-12 text-dimmed" />
-      <h3 class="text-base font-bold text-highlighted">No products found</h3>
+      <UIcon name="i-mdi-package-variant-closed" class="size-12 text-primary" />
+      <h3 class="text-base font-extrabold text-highlighted">No products found</h3>
       <p class="text-xs text-muted">Add your first product to start selling on Trove.</p>
       <UButton
+        size="lg"
         color="primary"
         variant="solid"
         icon="i-mdi-plus"
         label="Create First Product"
         to="/store/products/new"
-        class="mt-2 rounded-full px-5 font-semibold"
+        class="mt-1 min-h-11 rounded-full px-6 font-bold"
       />
     </div>
 
     <template v-else>
-      <!-- Mobile Stacked Cards (< md) -->
+      <!-- Mobile Touch-Friendly Stacked Rows (< md) -->
       <div class="space-y-3 md:hidden">
         <div
           v-for="row in props.rows"
           :key="row.item_id"
-          class="space-y-3 rounded-2xl border border-default bg-default p-3.5"
+          class="space-y-3 rounded-3xl border border-default bg-default p-4 shadow-xs"
         >
           <div class="flex items-start gap-3">
             <img
               :src="getThumbnail(row)"
               :alt="row.name"
-              class="size-14 shrink-0 rounded-xl border border-default object-cover"
+              class="size-16 shrink-0 rounded-2xl border border-default bg-white object-contain p-1"
             />
             <div class="min-w-0 flex-1">
               <NuxtLink
                 :to="`/store/products/${row.item_id}`"
-                class="block truncate text-sm font-bold text-primary hover:underline"
+                class="block truncate text-sm font-extrabold text-primary hover:underline"
               >
                 {{ row.name }}
               </NuxtLink>
-              <div class="mt-0.5 text-sm font-bold text-highlighted">
+              <div class="mt-0.5 text-base font-extrabold text-highlighted">
                 {{ usePriceFormatter(row.price) }}
               </div>
             </div>
-            <div class="flex shrink-0 items-center">
+            <div class="flex shrink-0 items-center gap-1">
               <UButton
-                round
                 size="md"
                 color="primary"
-                variant="ghost"
+                variant="soft"
                 icon="i-mdi-pencil-outline"
+                aria-label="Edit product"
                 :to="`/store/products/${row.item_id}`"
+                class="min-h-10 min-w-10 justify-center rounded-xl"
               />
               <UButton
-                round
                 size="md"
                 color="error"
-                variant="ghost"
+                variant="outline"
                 icon="i-mdi-delete-outline"
+                aria-label="Delete product"
                 :disabled="props.isSaving"
+                class="min-h-10 min-w-10 justify-center rounded-xl"
                 @click="emit('deleteItem', row)"
               />
             </div>
@@ -117,13 +118,13 @@ function getThumbnail(item: ItemRow): string {
 
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2">
-              <span class="text-xs text-muted">Stock:</span>
+              <span class="text-xs font-semibold text-muted">Stock:</span>
               <UInput
                 :model-value="props.stockDrafts[row.item_id] ?? row.qty_in_store ?? 0"
                 type="number"
                 min="0"
-                class="w-20"
-                size="sm"
+                size="md"
+                class="w-24"
                 :disabled="props.updatingStockIds[row.item_id]"
                 @update:model-value="val => (props.stockDrafts[row.item_id] = Number(val ?? 0))"
                 @blur="emit('commitStock', row)"
@@ -139,7 +140,9 @@ function getThumbnail(item: ItemRow): string {
             </div>
 
             <div class="flex items-center gap-2">
-              <span class="text-xs text-muted">{{ row.published ? 'Live' : 'Draft' }}</span>
+              <span class="text-xs font-bold text-highlighted">
+                {{ row.published ? 'Live' : 'Draft' }}
+              </span>
               <USwitch
                 :model-value="Boolean(row.published)"
                 color="success"
@@ -150,60 +153,58 @@ function getThumbnail(item: ItemRow): string {
           </div>
         </div>
       </div>
-
       <!-- Desktop Table (>= md) -->
-      <div class="hidden overflow-hidden rounded-2xl border border-default bg-default md:block">
+      <div
+        class="hidden overflow-hidden rounded-3xl border border-default bg-default shadow-xs md:block"
+      >
         <table class="w-full divide-y divide-default text-left text-sm">
-          <thead class="bg-muted/30 text-xs font-bold tracking-wider text-muted uppercase">
+          <thead class="bg-elevated/60 text-xs font-extrabold tracking-wider text-muted uppercase">
             <tr>
-              <th class="px-4 py-3">Product</th>
-              <th class="px-4 py-3 text-right">Price</th>
-              <th class="px-4 py-3 text-center">Stock</th>
-              <th class="px-4 py-3 text-center">Published</th>
-              <th class="px-4 py-3 text-right">Actions</th>
+              <th class="px-5 py-3.5">Product</th>
+              <th class="px-5 py-3.5 text-right">Price</th>
+              <th class="px-5 py-3.5 text-center">Stock</th>
+              <th class="px-5 py-3.5 text-center">Published</th>
+              <th class="px-5 py-3.5 text-right">Actions</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-default">
-            <tr v-for="row in props.rows" :key="row.item_id" class="hover:bg-muted/20">
-              <td class="px-4 py-3">
-                <div class="flex items-center gap-3">
+            <tr v-for="row in props.rows" :key="row.item_id" class="transition hover:bg-muted/20">
+              <td class="px-5 py-3.5">
+                <div class="flex items-center gap-3.5">
                   <img
                     :src="getThumbnail(row)"
                     :alt="row.name"
-                    class="size-12 shrink-0 rounded-xl border border-default object-cover"
+                    class="size-13 shrink-0 rounded-2xl border border-default bg-white object-contain p-1"
                   />
                   <div class="min-w-0 max-w-xs">
                     <NuxtLink
                       :to="`/store/products/${row.item_id}`"
-                      class="block truncate font-bold text-primary hover:underline"
+                      class="block truncate font-extrabold text-primary hover:underline"
                     >
                       {{ row.name }}
                     </NuxtLink>
                     <div class="text-xs text-muted">
-                      Category:
-                      <span class="ml-1">
-                        {{
-                          (row as { categories?: { name?: string } | null }).categories?.name ||
-                          'General'
-                        }}
-                      </span>
+                      {{
+                        (row as { categories?: { name?: string } | null }).categories?.name ||
+                        'General'
+                      }}
                     </div>
                   </div>
                 </div>
               </td>
 
-              <td class="px-4 py-3 text-right font-semibold text-highlighted">
+              <td class="px-5 py-3.5 text-right font-extrabold text-highlighted">
                 {{ usePriceFormatter(row.price) }}
               </td>
 
-              <td class="px-4 py-3">
+              <td class="px-5 py-3.5">
                 <div class="flex items-center justify-center gap-1.5">
                   <UInput
                     v-model.number="props.stockDrafts[row.item_id]"
                     type="number"
                     min="0"
-                    size="sm"
-                    class="w-20"
+                    size="md"
+                    class="w-24"
                     :disabled="props.updatingStockIds[row.item_id]"
                     @blur="emit('commitStock', row)"
                     @keyup.enter="emit('commitStock', row)"
@@ -218,7 +219,7 @@ function getThumbnail(item: ItemRow): string {
                 </div>
               </td>
 
-              <td class="px-4 py-3 text-center">
+              <td class="px-5 py-3.5 text-center">
                 <div class="inline-flex justify-center">
                   <USwitch
                     :model-value="Boolean(row.published)"
@@ -229,23 +230,25 @@ function getThumbnail(item: ItemRow): string {
                 </div>
               </td>
 
-              <td class="px-4 py-3 text-right">
-                <div class="inline-flex items-center gap-1">
+              <td class="px-5 py-3.5 text-right">
+                <div class="inline-flex items-center gap-1.5">
                   <UButton
-                    round
                     size="md"
                     color="primary"
-                    variant="ghost"
+                    variant="soft"
                     icon="i-mdi-pencil-outline"
+                    label="Edit"
                     :to="`/store/products/${row.item_id}`"
+                    class="min-h-10 rounded-xl font-bold"
                   />
                   <UButton
-                    round
                     size="md"
                     color="error"
-                    variant="ghost"
+                    variant="outline"
                     icon="i-mdi-delete-outline"
+                    aria-label="Delete product"
                     :disabled="props.isSaving"
+                    class="min-h-10 min-w-10 justify-center rounded-xl"
                     @click="emit('deleteItem', row)"
                   />
                 </div>

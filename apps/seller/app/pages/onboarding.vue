@@ -37,7 +37,7 @@ const {
   isUploadingAsset
 } = useSellerProfile()
 
-const currentStep = ref(1)
+const currentStep = ref(0)
 const steps = [
   {
     title: 'Brand Identity',
@@ -297,27 +297,32 @@ async function handleCreateStore() {
   }
 }
 </script>
-
 <template>
   <UApp>
-    <div class="min-h-dvh bg-muted/30 text-default">
+    <div class="min-h-dvh bg-elevated/35 text-default">
       <!-- Minimal Onboarding Header -->
-      <header class="border-b border-default bg-default/85 backdrop-blur-md">
+      <header class="sticky top-0 z-30 border-b border-default bg-default/90 backdrop-blur-md">
         <div class="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
           <div class="flex items-center gap-2.5">
-            <img src="/icons/light-logo.png" alt="Trove" class="h-10 w-auto dark:hidden" />
-            <img src="/icons/dark-logo.png" alt="Trove" class="hidden h-10 w-auto dark:block" />
-            <UBadge color="primary" variant="subtle" label="SELLER SETUP" class="font-bold" />
+            <img src="/icons/light-logo.png" alt="Trove" class="h-9 w-auto dark:hidden" />
+            <img src="/icons/dark-logo.png" alt="Trove" class="hidden h-9 w-auto dark:block" />
+            <UBadge
+              color="primary"
+              variant="subtle"
+              label="MERCHANT SETUP"
+              class="font-extrabold"
+            />
           </div>
 
           <div class="flex items-center gap-2">
-            <DarkModeSwitch variant="ghost" color="neutral" />
+            <DarkModeSwitch variant="ghost" color="neutral" size="md" />
             <UButton
-              size="sm"
+              size="md"
               color="error"
-              variant="ghost"
+              variant="soft"
               icon="i-mdi-logout"
               label="Sign Out"
+              class="min-h-10 rounded-full px-4 font-bold"
               :loading="isLoadingUser"
               @click="logOut('/login')"
             />
@@ -326,8 +331,39 @@ async function handleCreateStore() {
       </header>
 
       <!-- Main Split Workspace -->
-      <main class="mx-auto max-w-6xl p-4 py-8 sm:p-6 lg:py-10">
-        <div class="mb-8">
+      <main class="mx-auto max-w-6xl space-y-6 p-4 py-6 sm:p-6 lg:py-10">
+        <!-- Dark Launchpad Hero Banner -->
+        <section class="rounded-3xl bg-slate-950 p-5 text-white shadow-lg sm:p-7">
+          <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <div class="space-y-1">
+              <UBadge
+                color="primary"
+                variant="subtle"
+                size="sm"
+                icon="i-mdi-rocket-launch-outline"
+                label="ONE WORKSPACE • THREE VERTICALS"
+                class="font-extrabold"
+              />
+              <h1
+                class="font-display text-2xl font-extrabold tracking-tight text-white sm:text-3xl"
+              >
+                Launch Your Trove Storefront
+              </h1>
+              <p class="max-w-xl text-xs text-slate-300 sm:text-sm">
+                Set up your retail store, kitchen & catering menu, or rental fleet in under 2
+                minutes.
+              </p>
+            </div>
+
+            <div class="rounded-2xl border border-white/15 bg-white/10 px-4 py-2.5 text-xs">
+              <span class="text-slate-300">Step </span>
+              <strong class="text-white">{{ currentStep + 1 }} of 3</strong>
+            </div>
+          </div>
+        </section>
+
+        <!-- Stepper -->
+        <div class="rounded-3xl border border-default bg-default p-4 shadow-xs sm:p-5">
           <UStepper
             v-model="currentStep"
             :items="steps"
@@ -339,7 +375,7 @@ async function handleCreateStore() {
         <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
           <!-- Left: Active Step Form (7 cols) -->
           <div
-            class="rounded-3xl border border-default bg-default p-6 shadow-sm sm:p-8 lg:col-span-7 h-full"
+            class="rounded-3xl border border-default bg-default p-5 shadow-xs sm:p-8 lg:col-span-7"
           >
             <!-- STEP 1: BRAND IDENTITY & VERTICALS -->
             <UForm
@@ -349,60 +385,60 @@ async function handleCreateStore() {
               class="space-y-5"
               @submit="handleSteps"
             >
-              <div class="space-y-2">
-                <label class="block text-xs font-bold text-highlighted">
-                  What will you offer on Trove? *
+              <div class="space-y-2.5">
+                <label class="block text-xs font-extrabold text-highlighted">
+                  1. What will you offer on Trove? *
                   <span class="font-normal text-muted">(Select one or more)</span>
                 </label>
                 <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                   <button
                     type="button"
-                    class="flex items-center gap-2.5 rounded-xl border p-3 text-left transition"
+                    class="flex min-h-14 items-center gap-2.5 rounded-2xl border p-3.5 text-left transition active:scale-[0.99]"
                     :class="
                       form.hasRetail
-                        ? 'border-primary bg-primary/10 text-primary'
+                        ? 'border-primary bg-primary/10 text-primary shadow-2xs'
                         : 'border-default text-muted hover:border-primary/40'
                     "
                     @click="form.hasRetail = !form.hasRetail"
                   >
                     <UIcon name="i-mdi-shopping-outline" class="size-5 shrink-0" />
-                    <span class="text-xs font-bold">Retail Store</span>
+                    <span class="text-xs font-extrabold">Retail Store</span>
                   </button>
 
                   <button
                     type="button"
-                    class="flex items-center gap-2.5 rounded-xl border p-3 text-left transition"
+                    class="flex min-h-14 items-center gap-2.5 rounded-2xl border p-3.5 text-left transition active:scale-[0.99]"
                     :class="
                       form.hasRentals
-                        ? 'border-primary bg-primary/10 text-primary'
-                        : 'border-default text-muted hover:border-primary/40'
+                        ? 'border-accent bg-accent/10 text-accent shadow-2xs'
+                        : 'border-default text-muted hover:border-accent/40'
                     "
                     @click="form.hasRentals = !form.hasRentals"
                   >
                     <UIcon name="i-mdi-car-key" class="size-5 shrink-0" />
-                    <span class="text-xs font-bold">Rentals</span>
+                    <span class="text-xs font-extrabold">Rentals</span>
                   </button>
 
                   <button
                     type="button"
-                    class="flex items-center gap-2.5 rounded-xl border p-3 text-left transition"
+                    class="flex min-h-14 items-center gap-2.5 rounded-2xl border p-3.5 text-left transition active:scale-[0.99]"
                     :class="
                       form.hasKitchen
-                        ? 'border-primary bg-primary/10 text-primary'
-                        : 'border-default text-muted hover:border-primary/40'
+                        ? 'border-warning bg-warning/10 text-warning shadow-2xs'
+                        : 'border-default text-muted hover:border-warning/40'
                     "
                     @click="form.hasKitchen = !form.hasKitchen"
                   >
                     <UIcon name="i-mdi-silverware-fork-knife" class="size-5 shrink-0" />
-                    <span class="text-xs font-bold">Kitchen & Food</span>
+                    <span class="text-xs font-extrabold">Kitchen & Food</span>
                   </button>
                 </div>
               </div>
 
               <div>
-                <h1 class="text-xl font-extrabold text-highlighted sm:text-2xl">
+                <h2 class="text-xl font-extrabold text-highlighted sm:text-2xl">
                   Give your store an identity
-                </h1>
+                </h2>
                 <p class="mt-1 text-xs text-muted">
                   Choose your business name, claim a custom URL, and add branding.
                 </p>
@@ -412,6 +448,7 @@ async function handleCreateStore() {
                 <UFormField label="Store / Kitchen Name *" name="businessName">
                   <UInput
                     v-model="form.businessName"
+                    size="lg"
                     icon="i-mdi-storefront-outline"
                     placeholder="e.g., Mama Put Express"
                     class="w-full"
@@ -426,6 +463,7 @@ async function handleCreateStore() {
                 >
                   <UInput
                     v-model="form.slug"
+                    size="lg"
                     placeholder="mama-put-express"
                     class="w-full"
                     @input="slugEditedManually = true"
@@ -457,10 +495,10 @@ async function handleCreateStore() {
               <!-- Optional Logo & Cover Uploads -->
               <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div
-                  class="flex items-center justify-between rounded-2xl border border-default bg-muted/20 p-3.5"
+                  class="flex min-h-16 items-center justify-between gap-2 rounded-2xl border border-default bg-elevated/40 p-3.5"
                 >
                   <div class="min-w-0">
-                    <div class="text-xs font-bold text-highlighted">Store Logo</div>
+                    <div class="text-xs font-extrabold text-highlighted">Store Logo</div>
                     <div class="truncate text-[11px] text-muted">
                       {{ pendingLogoFile ? pendingLogoFile.name : 'Square PNG/WebP (optional)' }}
                     </div>
@@ -474,21 +512,21 @@ async function handleCreateStore() {
                   />
                   <UButton
                     type="button"
-                    size="xs"
+                    size="md"
                     color="primary"
-                    variant="outline"
+                    variant="soft"
                     icon="i-mdi-upload"
                     label="Upload"
-                    class="rounded-full"
+                    class="min-h-10 shrink-0 rounded-full px-4 font-bold"
                     @click="logoInputRef?.click()"
                   />
                 </div>
 
                 <div
-                  class="flex items-center justify-between rounded-2xl border border-default bg-muted/20 p-3.5"
+                  class="flex min-h-16 items-center justify-between gap-2 rounded-2xl border border-default bg-elevated/40 p-3.5"
                 >
                   <div class="min-w-0">
-                    <div class="text-xs font-bold text-highlighted">Cover Banner</div>
+                    <div class="text-xs font-extrabold text-highlighted">Cover Banner</div>
                     <div class="truncate text-[11px] text-muted">
                       {{
                         pendingBannerFile ? pendingBannerFile.name : 'Wide cover photo (optional)'
@@ -504,12 +542,12 @@ async function handleCreateStore() {
                   />
                   <UButton
                     type="button"
-                    size="xs"
+                    size="md"
                     color="primary"
-                    variant="outline"
+                    variant="soft"
                     icon="i-mdi-image-plus"
                     label="Upload"
-                    class="rounded-full"
+                    class="min-h-10 shrink-0 rounded-full px-4 font-bold"
                     @click="bannerInputRef?.click()"
                   />
                 </div>
@@ -527,11 +565,12 @@ async function handleCreateStore() {
               <div class="flex justify-end pt-2">
                 <UButton
                   type="submit"
+                  size="lg"
                   color="primary"
                   variant="solid"
                   label="Continue to Location"
                   trailing-icon="i-mdi-arrow-right"
-                  class="rounded-full px-6 font-bold"
+                  class="min-h-12 w-full justify-center rounded-2xl px-6 font-extrabold sm:w-auto"
                   :disabled="slugStatus === 'taken' || slugStatus === 'checking'"
                 />
               </div>
@@ -557,6 +596,7 @@ async function handleCreateStore() {
                 <UFormField label="State *" name="state">
                   <USelectMenu
                     v-model="form.state"
+                    size="lg"
                     :items="stateItems"
                     icon="i-mdi-map-outline"
                     placeholder="Select state"
@@ -568,6 +608,7 @@ async function handleCreateStore() {
                 <UFormField label="City / LGA *" name="city">
                   <USelectMenu
                     v-model="form.city"
+                    size="lg"
                     :items="ngLocations.combined"
                     icon="i-mdi-map-marker-outline"
                     :placeholder="form.state ? 'Search or select city / LGA' : 'Select state first'"
@@ -580,6 +621,7 @@ async function handleCreateStore() {
                 <UFormField label="Customer Support Phone *" name="supportPhone">
                   <UInput
                     v-model="form.supportPhone"
+                    size="lg"
                     type="tel"
                     icon="i-mdi-phone-outline"
                     placeholder="e.g., 0801 234 5678"
@@ -590,6 +632,7 @@ async function handleCreateStore() {
                 <UFormField label="Customer Support Email *" name="supportEmail">
                   <UInput
                     v-model="form.supportEmail"
+                    size="lg"
                     type="email"
                     icon="i-mdi-email-outline"
                     class="w-full"
@@ -597,22 +640,25 @@ async function handleCreateStore() {
                 </UFormField>
               </div>
 
-              <div class="flex items-center justify-between pt-2">
+              <div class="flex items-center justify-between gap-3 pt-2">
                 <UButton
                   type="button"
+                  size="lg"
                   color="neutral"
-                  variant="ghost"
+                  variant="outline"
                   icon="i-mdi-arrow-left"
                   label="Back"
+                  class="min-h-12 rounded-2xl px-5 font-bold"
                   @click="currentStep = 0"
                 />
                 <UButton
                   type="submit"
+                  size="lg"
                   color="primary"
                   variant="solid"
                   label="Review & Launch"
                   trailing-icon="i-mdi-arrow-right"
-                  class="rounded-full px-6 font-bold"
+                  class="min-h-12 flex-1 justify-center rounded-2xl px-6 font-extrabold sm:flex-initial"
                 />
               </div>
             </UForm>
@@ -629,13 +675,13 @@ async function handleCreateStore() {
               </div>
 
               <div
-                class="divide-y divide-default rounded-2xl border border-default bg-muted/20 text-sm"
+                class="divide-y divide-default rounded-2xl border border-default bg-elevated/40 text-sm"
               >
-                <div class="flex items-center justify-between px-4 py-3">
+                <div class="flex items-center justify-between px-4 py-3.5">
                   <span class="text-muted">Business Name</span>
-                  <span class="font-bold text-highlighted">{{ form.businessName }}</span>
+                  <span class="font-extrabold text-highlighted">{{ form.businessName }}</span>
                 </div>
-                <div class="flex items-center justify-between gap-2 px-4 py-3">
+                <div class="flex items-center justify-between gap-2 px-4 py-3.5">
                   <span class="shrink-0 text-muted">Active Verticals</span>
                   <div class="flex flex-wrap justify-end gap-1">
                     <UBadge
@@ -648,40 +694,39 @@ async function handleCreateStore() {
                     />
                   </div>
                 </div>
-                <div class="flex items-center justify-between px-4 py-3">
+                <div class="flex items-center justify-between px-4 py-3.5">
                   <span class="text-muted">Public URL</span>
-                  <span class="font-medium text-primary"
-                    >{{ buyerHost }}/stores/{{ form.slug }}</span
-                  >
+                  <span class="font-bold text-primary">{{ buyerHost }}/stores/{{ form.slug }}</span>
                 </div>
-                <div class="flex items-center justify-between px-4 py-3">
+                <div class="flex items-center justify-between px-4 py-3.5">
                   <span class="text-muted">Location</span>
-                  <span class="font-medium text-highlighted"
-                    >{{ form.city }}, {{ form.state }}</span
-                  >
+                  <span class="font-bold text-highlighted">{{ form.city }}, {{ form.state }}</span>
                 </div>
-                <div class="flex items-center justify-between gap-2 px-4 py-3">
+                <div class="flex items-center justify-between gap-2 px-4 py-3.5">
                   <span class="shrink-0 text-muted">Support Contact</span>
-                  <span class="truncate text-right font-medium text-highlighted">
+                  <span class="truncate text-right font-semibold text-highlighted">
                     {{ form.supportPhone }} • {{ form.supportEmail }}
                   </span>
                 </div>
               </div>
 
-              <div class="flex items-center justify-between pt-2">
+              <div class="flex items-center justify-between gap-3 pt-2">
                 <UButton
+                  size="lg"
                   color="neutral"
-                  variant="ghost"
+                  variant="outline"
                   icon="i-mdi-arrow-left"
                   label="Back"
+                  class="min-h-12 rounded-2xl px-5 font-bold"
                   @click="currentStep = 1"
                 />
                 <UButton
+                  size="lg"
                   color="primary"
                   variant="solid"
                   icon="i-mdi-rocket-launch-outline"
                   label="Launch My Store"
-                  class="rounded-full px-7 font-bold"
+                  class="min-h-12 flex-1 justify-center rounded-2xl px-7 font-extrabold sm:flex-initial"
                   :loading="isLoadingSeller || isUploadingAsset"
                   :disabled="isLoadingSeller || isUploadingAsset"
                   @click="handleCreateStore"
@@ -689,10 +734,9 @@ async function handleCreateStore() {
               </div>
             </div>
           </div>
-
           <!-- Right: Live Storefront Preview (5 cols) -->
-          <div class="lg:sticky lg:top-8 lg:col-span-5">
-            <div class="mb-2 flex items-center justify-between px-1">
+          <div class="lg:sticky lg:top-24 lg:col-span-5">
+            <div class="mb-2.5 flex items-center justify-between px-1">
               <span class="text-xs font-extrabold tracking-wider text-muted uppercase">
                 Live Storefront Preview
               </span>
@@ -700,7 +744,7 @@ async function handleCreateStore() {
             </div>
 
             <div class="overflow-hidden rounded-3xl border border-default bg-default shadow-md">
-              <div class="h-32 w-full overflow-hidden bg-muted">
+              <div class="h-36 w-full overflow-hidden bg-muted">
                 <img
                   :src="bannerPreview"
                   alt="Store cover preview"
@@ -713,12 +757,12 @@ async function handleCreateStore() {
                   <img
                     :src="logoPreview"
                     alt="Store logo preview"
-                    class="size-15 shrink-0 rounded-full border-2 border-default bg-default object-cover"
+                    class="size-16 shrink-0 rounded-2xl border-2 border-default bg-default object-cover shadow-xs"
                   />
 
                   <div class="min-w-0 flex-1">
                     <div class="flex items-center gap-1.5">
-                      <h3 class="truncate text-base font-bold text-highlighted">
+                      <h3 class="truncate text-base font-extrabold text-highlighted">
                         {{ form.businessName.trim() || 'Your Business Name' }}
                       </h3>
                       <UIcon name="i-mdi-check-decagram" class="size-4.5 shrink-0 text-primary" />
