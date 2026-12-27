@@ -43,7 +43,7 @@ function handleCardCartClick() {
     @click="navigateTo(`/${item.slug}`)"
   >
     <!-- Compact Product Image -->
-    <div class="relative aspect-[4/3] w-full overflow-hidden bg-white sm:aspect-square">
+    <div class="relative aspect-4/3 w-full overflow-hidden bg-white sm:aspect-square">
       <img
         :src="item.images?.[0] || '/store/bg-1.jpg'"
         :alt="item.name"

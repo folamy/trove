@@ -331,7 +331,7 @@ function incrementChoice(grp: ModifierGroup, choice: ModifierChoice) {
 }
 
 function decrementChoice(grp: ModifierGroup, choice: ModifierChoice) {
-  const groupMap = { ...(selectedChoiceQtys.value[grp.id] ?? {}) }
+  const groupMap = { ...selectedChoiceQtys.value[grp.id] }
   const currentQty = groupMap[choice.id] ?? 0
   if (currentQty <= 0) {
     return
@@ -847,7 +847,7 @@ useHead({
               class="flex flex-col justify-between overflow-hidden rounded-2xl border border-warning/50 bg-warning/5 transition hover:shadow-md"
             >
               <div>
-                <div class="relative aspect-[4/3] w-full bg-muted">
+                <div class="relative aspect-4/3 w-full bg-muted">
                   <img
                     :src="entry.dish.images?.[0] || '/store/bg-1.jpg'"
                     :alt="entry.dish.name"
@@ -914,7 +914,7 @@ useHead({
               class="flex flex-col justify-between overflow-hidden rounded-2xl border border-default bg-default shadow-xs transition hover:border-warning/60 hover:shadow-md"
             >
               <div>
-                <div class="relative aspect-[4/3] w-full bg-muted">
+                <div class="relative aspect-4/3 w-full bg-muted">
                   <img
                     :src="dish.images?.[0] || '/store/bg-1.jpg'"
                     :alt="dish.name"
