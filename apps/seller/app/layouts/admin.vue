@@ -51,6 +51,13 @@ provide('refreshAdminStats', refreshStats)
 
 const isSuperAdmin = computed(() => statsData.value.currentAdminRole === 'super_admin')
 
+const totalActionAlerts = computed(
+  () =>
+    Number(statsData.value.kpis.pendingPayouts ?? 0) +
+    Number(statsData.value.kpis.openDisputes ?? 0) +
+    (isSuperAdmin.value ? Number(statsData.value.kpis.pendingVerifications ?? 0) : 0)
+)
+
 const navSections = computed(() => {
   const operations: AdminNavItem[] = [
     { label: 'Overview', to: '/admin', icon: 'i-mdi-view-dashboard-outline' },
@@ -103,6 +110,23 @@ const navSections = computed(() => {
   ]
 })
 
+const mobileDockTabs = computed<AdminNavItem[]>(() => [
+  { label: 'Overview', to: '/admin', icon: 'i-mdi-view-dashboard-outline' },
+  {
+    label: 'Payouts',
+    to: '/admin/payouts',
+    icon: 'i-mdi-bank-transfer-out',
+    badge: statsData.value.kpis.pendingPayouts
+  },
+  {
+    label: 'Disputes',
+    to: '/admin/disputes',
+    icon: 'i-mdi-alert-circle-outline',
+    badge: statsData.value.kpis.openDisputes
+  },
+  { label: 'Merchants', to: '/admin/merchants', icon: 'i-mdi-storefront-outline' }
+])
+
 function isActiveRoute(to: string) {
   return to === '/admin' ? route.path === '/admin' : route.path.startsWith(to)
 }
@@ -119,121 +143,160 @@ async function handleSignOut() {
   }
 }
 </script>
-
 <template>
   <UApp>
-    <div class="min-h-dvh bg-muted/15">
-      <div
-        class="mx-auto flex min-h-dvh w-full max-w-7xl bg-default lg:border-x lg:border-default text-default"
-      >
-        <!-- Desktop Left Aside Navigation -->
-        <aside
-          class="sticky top-0 hidden [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden h-dvh w-72 shrink-0 overflow-y-auto border-r border-default bg-default lg:flex lg:flex-col"
-        >
-          <div class="flex items-center justify-between border-b border-default px-5 py-4">
-            <NuxtLink to="/admin" class="flex items-center gap-2">
-              <img src="/icons/light-logo.png" alt="Trove" class="h-8 w-auto dark:hidden" />
-              <img src="/icons/dark-logo.png" alt="Trove" class="hidden h-8 w-auto dark:block" />
-              <UBadge
-                color="primary"
-                variant="solid"
-                size="xs"
-                label="ADMIN"
-                class="font-extrabold"
-              />
-            </NuxtLink>
-          </div>
+    <div class="min-h-dvh bg-elevated/35 pb-20 text-default lg:pb-0">
+      <div class="mx-auto flex min-h-dvh w-full max-w-[1440px]">
+        <!-- Desktop Floating Operations Rail (>= 1024px) -->
+        <aside class="sticky top-0 hidden h-dvh w-76 shrink-0 p-4 lg:flex lg:flex-col">
+          <div
+            class="flex h-full flex-col justify-between overflow-hidden rounded-3xl border border-default bg-default p-4 shadow-sm"
+          >
+            <div class="flex min-h-0 flex-1 flex-col gap-4">
+              <div class="rounded-2xl bg-slate-950 p-4 text-white shadow-xs">
+                <div class="flex items-center justify-between gap-2">
+                  <NuxtLink to="/admin" class="flex items-center gap-2">
+                    <img src="/icons/dark-logo.png" alt="Trove" class="h-8 w-auto" />
+                    <UBadge
+                      color="primary"
+                      variant="solid"
+                      size="xs"
+                      label="OPS"
+                      class="font-extrabold tracking-wider"
+                    />
+                  </NuxtLink>
 
-          <nav class="scroll-thin flex-1 space-y-5 overflow-y-auto px-3 py-4">
-            <div v-for="section in navSections" :key="section.title" class="space-y-1">
-              <div class="px-3 pb-1 text-[11px] font-bold tracking-wider text-dimmed uppercase">
-                {{ section.title }}
+                  <UBadge
+                    v-if="totalActionAlerts > 0"
+                    color="warning"
+                    variant="solid"
+                    size="xs"
+                    :label="`${totalActionAlerts} pending`"
+                    class="font-extrabold"
+                  />
+                </div>
+
+                <div class="mt-3 flex items-center justify-between gap-2">
+                  <UBadge
+                    color="primary"
+                    variant="subtle"
+                    size="xs"
+                    class="font-extrabold uppercase"
+                  >
+                    {{ statsData.currentAdminRole.replace('_', ' ') }}
+                  </UBadge>
+                </div>
+                <div v-if="user?.email" class="mt-1.5 truncate text-[11px] text-slate-300">
+                  {{ user.email }}
+                </div>
               </div>
 
-              <NuxtLink
-                v-for="item in section.items"
-                :key="item.to"
-                :to="item.to"
-                class="flex items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold transition"
-                :class="
-                  isActiveRoute(item.to)
-                    ? 'bg-primary text-white shadow-xs'
-                    : 'text-default hover:bg-muted/50 hover:text-highlighted'
-                "
+              <!-- Scrollable Categorized Nav -->
+              <nav
+                class="no-scrollbar flex-1 space-y-5 overflow-y-auto pr-0.5 [scrollbar-width:none]"
               >
-                <span class="flex items-center gap-2.5">
-                  <UIcon :name="item.icon" class="size-6 shrink-0" />
-                  <span>{{ item.label }}</span>
-                </span>
+                <div v-for="section in navSections" :key="section.title" class="space-y-1">
+                  <div
+                    class="px-3 pb-1 text-[11px] font-extrabold tracking-wider text-dimmed uppercase"
+                  >
+                    {{ section.title }}
+                  </div>
 
-                <UBadge
-                  v-if="item.badge && item.badge > 0"
-                  :color="isActiveRoute(item.to) ? 'neutral' : 'warning'"
-                  variant="solid"
-                  size="xs"
-                  :label="String(item.badge)"
-                />
-              </NuxtLink>
-            </div>
-          </nav>
+                  <NuxtLink
+                    v-for="item in section.items"
+                    :key="item.to"
+                    :to="item.to"
+                    class="flex min-h-11 items-center justify-between rounded-2xl px-3.5 py-2 text-xs font-bold transition"
+                    :class="
+                      isActiveRoute(item.to)
+                        ? 'bg-primary text-white shadow-xs'
+                        : 'text-default hover:bg-muted/80 hover:text-highlighted'
+                    "
+                  >
+                    <span class="flex items-center gap-3">
+                      <UIcon
+                        :name="item.icon"
+                        class="size-5 shrink-0"
+                        :class="isActiveRoute(item.to) ? 'text-white' : 'text-primary'"
+                      />
+                      <span>{{ item.label }}</span>
+                    </span>
 
-          <div class="space-y-2 border-t border-default p-4 text-xs">
-            <div class="flex items-center justify-between">
-              <UBadge color="primary" variant="subtle" size="xs" class="uppercase">
-                {{ statsData.currentAdminRole.replace('_', ' ') }}
-              </UBadge>
-              <DarkModeSwitch variant="soft" color="neutral" />
+                    <UBadge
+                      v-if="item.badge && item.badge > 0"
+                      :color="isActiveRoute(item.to) ? 'neutral' : 'warning'"
+                      variant="solid"
+                      size="xs"
+                      :label="String(item.badge)"
+                      class="font-extrabold"
+                    />
+                  </NuxtLink>
+                </div>
+              </nav>
             </div>
-            <div v-if="user?.email" class="truncate text-[11px] text-muted">{{ user.email }}</div>
-            <UButton
-              block
-              size="xs"
-              color="error"
-              variant="soft"
-              icon="i-mdi-logout"
-              label="Sign Out"
-              class="rounded-full font-semibold"
-              :loading="signingOut"
-              @click="handleSignOut"
-            />
+
+            <!-- Bottom Sign Out -->
+            <div class="border-t border-default pt-3">
+              <UButton
+                block
+                size="md"
+                color="error"
+                variant="soft"
+                icon="i-mdi-logout"
+                label="Sign Out"
+                class="min-h-11 rounded-2xl font-bold"
+                :loading="signingOut"
+                @click="handleSignOut"
+              />
+            </div>
           </div>
         </aside>
-
-        <!-- Main Column -->
+        <!-- Main Workspace Column -->
         <div class="flex min-w-0 flex-1 flex-col">
-          <!-- Top Bar -->
-          <header
-            class="sticky top-0 z-30 border-b border-default bg-default/95 backdrop-blur h-[65px] flex flex-col justify-center"
-          >
-            <div class="flex items-center justify-between gap-3 px-4 py-3 sm:px-6">
-              <div class="flex items-center gap-2">
+          <!-- Frosted Top Bar -->
+          <header class="sticky top-0 z-30 border-b border-default bg-default/90 backdrop-blur-md">
+            <div class="flex h-16 items-center justify-between gap-3 px-4 sm:px-6">
+              <div class="flex min-w-0 items-center gap-3">
                 <UButton
-                  round
-                  size="sm"
+                  size="md"
                   color="neutral"
-                  variant="ghost"
+                  variant="outline"
                   icon="i-mdi-menu"
-                  class="lg:hidden"
+                  aria-label="Open admin navigation"
+                  class="min-h-10 min-w-10 justify-center rounded-xl lg:hidden"
                   @click="mobileNavOpen = true"
                 />
-                <span class="text-sm font-extrabold text-highlighted">
-                  Trove Operations Portal
-                </span>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2">
+                    <span class="truncate text-sm font-extrabold text-highlighted sm:text-base">
+                      Trove Operations Portal
+                    </span>
+                    <UBadge
+                      color="primary"
+                      variant="subtle"
+                      size="xs"
+                      class="hidden font-bold uppercase sm:inline-flex"
+                    >
+                      {{ statsData.currentAdminRole.replace('_', ' ') }}
+                    </UBadge>
+                  </div>
+                </div>
               </div>
 
-              <div class="flex items-center gap-2">
+              <div class="flex shrink-0 items-center gap-2">
                 <NotificationsBell portal="seller" />
                 <UButton
                   v-if="buyerUrl"
-                  size="xs"
+                  size="md"
                   color="neutral"
                   variant="outline"
                   icon="i-mdi-open-in-new"
-                  label="View Storefront"
+                  label="Storefront"
                   :to="buyerUrl"
                   target="_blank"
-                  class="rounded-full"
+                  class="hidden min-h-10 rounded-full px-4 font-bold sm:inline-flex"
                 />
+                <DarkModeSwitch size="md" />
               </div>
             </div>
           </header>
@@ -242,47 +305,143 @@ async function handleSignOut() {
             <slot />
           </main>
         </div>
-
-        <!-- Mobile Drawer -->
-        <USlideover v-model:open="mobileNavOpen" side="left" title="Trove Admin">
+        <!-- Mobile Full Menu Slideover (< 1024px) -->
+        <USlideover v-model:open="mobileNavOpen" side="left" title="Trove Operations">
           <template #body>
-            <nav class="space-y-5">
-              <div v-for="section in navSections" :key="section.title" class="space-y-1">
-                <div class="px-2 pb-1 text-[11px] font-bold tracking-wider text-dimmed uppercase">
-                  {{ section.title }}
+            <div class="flex h-full flex-col justify-between gap-6">
+              <div class="space-y-5">
+                <!-- Staff Role Card -->
+                <div class="rounded-2xl bg-slate-950 p-4 text-white">
+                  <div class="flex items-center justify-between">
+                    <UBadge
+                      color="primary"
+                      variant="subtle"
+                      size="xs"
+                      class="font-extrabold uppercase"
+                    >
+                      {{ statsData.currentAdminRole.replace('_', ' ') }}
+                    </UBadge>
+                    <UBadge
+                      v-if="totalActionAlerts > 0"
+                      color="warning"
+                      variant="solid"
+                      size="xs"
+                      :label="`${totalActionAlerts} pending`"
+                    />
+                  </div>
+                  <div v-if="user?.email" class="mt-2 truncate text-xs text-slate-300">
+                    {{ user.email }}
+                  </div>
                 </div>
-                <NuxtLink
-                  v-for="item in section.items"
-                  :key="item.to"
-                  :to="item.to"
-                  class="flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-semibold"
-                  :class="
-                    isActiveRoute(item.to)
-                      ? 'bg-primary text-white'
-                      : 'text-default hover:bg-muted/50'
-                  "
-                  @click="mobileNavOpen = false"
-                >
-                  <span class="flex items-center gap-2.5">
-                    <UIcon :name="item.icon" class="size-4" />
-                    <span>{{ item.label }}</span>
-                  </span>
-                  <UBadge
-                    v-if="item.badge && item.badge > 0"
-                    color="warning"
-                    variant="solid"
-                    size="xs"
-                    :label="String(item.badge)"
-                  />
-                </NuxtLink>
+
+                <!-- Categorized Nav -->
+                <nav class="space-y-5">
+                  <div v-for="section in navSections" :key="section.title" class="space-y-1.5">
+                    <div
+                      class="px-2 pb-1 text-[11px] font-extrabold tracking-wider text-dimmed uppercase"
+                    >
+                      {{ section.title }}
+                    </div>
+                    <NuxtLink
+                      v-for="item in section.items"
+                      :key="item.to"
+                      :to="item.to"
+                      class="flex min-h-12 items-center justify-between rounded-2xl px-3.5 py-2.5 text-sm font-bold transition"
+                      :class="
+                        isActiveRoute(item.to)
+                          ? 'bg-primary text-white shadow-xs'
+                          : 'border border-default bg-default text-default hover:bg-muted/60'
+                      "
+                      @click="mobileNavOpen = false"
+                    >
+                      <span class="flex items-center gap-3">
+                        <UIcon
+                          :name="item.icon"
+                          class="size-5"
+                          :class="isActiveRoute(item.to) ? 'text-white' : 'text-primary'"
+                        />
+                        <span>{{ item.label }}</span>
+                      </span>
+                      <UBadge
+                        v-if="item.badge && item.badge > 0"
+                        :color="isActiveRoute(item.to) ? 'neutral' : 'warning'"
+                        variant="solid"
+                        size="xs"
+                        :label="String(item.badge)"
+                      />
+                    </NuxtLink>
+                  </div>
+                </nav>
               </div>
-            </nav>
+
+              <div class="space-y-2.5 border-t border-default pt-4">
+                <UButton
+                  v-if="buyerUrl"
+                  block
+                  size="lg"
+                  color="neutral"
+                  variant="outline"
+                  icon="i-mdi-open-in-new"
+                  label="View Buyer Storefront"
+                  :to="buyerUrl"
+                  target="_blank"
+                  class="min-h-12 rounded-2xl font-bold"
+                />
+                <UButton
+                  block
+                  size="lg"
+                  color="error"
+                  variant="soft"
+                  icon="i-mdi-logout"
+                  label="Sign Out"
+                  class="min-h-12 rounded-2xl font-bold"
+                  :loading="signingOut"
+                  @click="handleSignOut"
+                />
+              </div>
+            </div>
           </template>
         </USlideover>
 
         <!-- Global Seller Inspector Slideover available across all Admin pages -->
         <AdminSellerInspectorSlideover @updated="refreshStats()" />
       </div>
+
+      <!-- Fixed Thumb-Friendly Mobile Bottom Dock (< 1024px) -->
+      <nav
+        aria-label="Mobile admin quick navigation"
+        class="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-5 border-t border-default bg-default/95 backdrop-blur-md lg:hidden"
+      >
+        <NuxtLink
+          v-for="tab in mobileDockTabs"
+          :key="tab.to"
+          :to="tab.to"
+          class="relative flex flex-col items-center justify-center gap-0.5 text-[11px] transition"
+          :class="
+            isActiveRoute(tab.to) ? 'font-extrabold text-primary' : 'font-semibold text-muted'
+          "
+        >
+          <span class="relative">
+            <UIcon :name="tab.icon" class="size-5" />
+            <span
+              v-if="tab.badge && tab.badge > 0"
+              class="absolute -top-1 -right-2 grid min-w-4 place-items-center rounded-full bg-warning px-1 text-[9px] font-extrabold text-white"
+            >
+              {{ tab.badge }}
+            </span>
+          </span>
+          <span class="truncate">{{ tab.label }}</span>
+        </NuxtLink>
+
+        <button
+          type="button"
+          class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-muted hover:text-primary"
+          @click="mobileNavOpen = true"
+        >
+          <UIcon name="i-mdi-dots-grid" class="size-5" />
+          <span>More</span>
+        </button>
+      </nav>
     </div>
   </UApp>
 </template>

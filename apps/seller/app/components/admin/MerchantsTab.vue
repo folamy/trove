@@ -41,6 +41,16 @@ const {
   { default: () => [] }
 )
 
+const directoryMetrics = computed(() => {
+  const list = merchants.value
+  return {
+    total: list.length,
+    verified: list.filter(s => s.is_verified).length,
+    bankLinked: list.filter(s => Boolean(s.payout_account_number)).length,
+    suspended: list.filter(s => s.is_suspended).length
+  }
+})
+
 const filteredMerchants = computed(() => {
   const q = search.value.trim().toLowerCase()
   const list = merchants.value.filter(s => {
@@ -157,11 +167,75 @@ async function deleteMerchant(merchant: MerchantRow) {
   }
 }
 </script>
-
 <template>
-  <div class="space-y-3">
+  <div class="space-y-4">
+    <!-- 4 Interactive Directory KPI Cards -->
+    <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-4">
+      <button
+        type="button"
+        class="rounded-3xl border border-default bg-default p-4 text-left shadow-xs transition hover:border-primary/60"
+        @click="
+          () => {
+            verifyFilter = 'all'
+            activityFilter = 'all'
+          }
+        "
+      >
+        <div class="flex items-center justify-between text-xs font-semibold text-muted">
+          <span>Total Stores</span>
+          <UIcon name="i-mdi-storefront-outline" class="size-4 text-primary" />
+        </div>
+        <div class="mt-1 text-xl font-extrabold text-highlighted sm:text-2xl">
+          {{ directoryMetrics.total }}
+        </div>
+      </button>
+
+      <button
+        type="button"
+        class="rounded-3xl border border-default bg-default p-4 text-left shadow-xs transition hover:border-success/60"
+        @click="verifyFilter = verifyFilter === 'verified' ? 'all' : 'verified'"
+      >
+        <div class="flex items-center justify-between text-xs font-semibold text-muted">
+          <span>Verified</span>
+          <UIcon name="i-mdi-check-decagram" class="size-4 text-success" />
+        </div>
+        <div class="mt-1 text-xl font-extrabold text-success sm:text-2xl">
+          {{ directoryMetrics.verified }}
+        </div>
+      </button>
+
+      <button
+        type="button"
+        class="rounded-3xl border border-default bg-default p-4 text-left shadow-xs transition hover:border-info/60"
+        @click="activityFilter = activityFilter === 'bank_linked' ? 'all' : 'bank_linked'"
+      >
+        <div class="flex items-center justify-between text-xs font-semibold text-muted">
+          <span>Bank Linked</span>
+          <UIcon name="i-mdi-bank-check" class="size-4 text-info" />
+        </div>
+        <div class="mt-1 text-xl font-extrabold text-info sm:text-2xl">
+          {{ directoryMetrics.bankLinked }}
+        </div>
+      </button>
+
+      <button
+        type="button"
+        class="rounded-3xl border border-default bg-default p-4 text-left shadow-xs transition hover:border-error/60"
+        @click="verifyFilter = verifyFilter === 'suspended' ? 'all' : 'suspended'"
+      >
+        <div class="flex items-center justify-between text-xs font-semibold text-muted">
+          <span>Suspended</span>
+          <UIcon name="i-mdi-account-cancel-outline" class="size-4 text-error" />
+        </div>
+        <div class="mt-1 text-xl font-extrabold text-error sm:text-2xl">
+          {{ directoryMetrics.suspended }}
+        </div>
+      </button>
+    </div>
+
+    <!-- Filter & Search Toolbar -->
     <div
-      class="grid grid-cols-1 gap-2.5 rounded-2xl border border-default bg-default p-3.5 sm:grid-cols-12"
+      class="grid grid-cols-1 gap-3 rounded-3xl border border-default bg-default p-4 shadow-xs sm:grid-cols-12"
     >
       <div class="sm:col-span-4">
         <UInput
@@ -213,88 +287,105 @@ async function deleteMerchant(merchant: MerchantRow) {
           class="flex-1"
         />
         <UButton
-          round
           size="md"
           color="neutral"
           variant="outline"
           icon="i-mdi-refresh"
+          aria-label="Refresh merchants"
+          class="min-h-10 min-w-10 justify-center rounded-xl"
           :loading="status === 'pending'"
           @click="refresh()"
         />
       </div>
     </div>
 
+    <!-- Empty State -->
     <div
       v-if="filteredMerchants.length === 0"
-      class="rounded-2xl border border-default bg-default p-12 text-center text-xs text-muted"
+      class="flex flex-col items-center justify-center gap-2 rounded-3xl border border-default bg-default p-14 text-center shadow-xs"
     >
-      No matching merchants found.
+      <UIcon name="i-mdi-store-off-outline" class="size-11 text-muted" />
+      <div class="text-base font-extrabold text-highlighted">No matching merchants found</div>
+      <p class="text-xs text-muted">Try adjusting your verification or activity filters above.</p>
     </div>
 
+    <!-- Merchant Cards -->
     <article
       v-for="s in filteredMerchants"
       :key="s.id"
-      class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-default bg-default p-4"
+      class="flex flex-col justify-between gap-4 rounded-3xl border border-default bg-default p-4 shadow-xs transition hover:border-primary/40 sm:p-5 lg:flex-row lg:items-center"
     >
-      <div class="space-y-1">
-        <div class="flex flex-wrap items-center gap-1.5">
-          <span class="text-sm font-bold text-highlighted">{{ s.business_name }}</span>
-          <UIcon v-if="s.is_verified" name="i-mdi-check-decagram" class="size-4 text-primary" />
-          <UBadge v-if="s.is_suspended" color="error" variant="solid" size="xs" label="SUSPENDED" />
+      <div class="space-y-1.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-base font-extrabold text-highlighted">{{ s.business_name }}</span>
+          <UIcon v-if="s.is_verified" name="i-mdi-check-decagram" class="size-4.5 text-primary" />
+          <UBadge
+            v-if="s.is_suspended"
+            color="error"
+            variant="solid"
+            size="xs"
+            label="SUSPENDED"
+            class="font-extrabold"
+          />
           <UBadge
             :color="s.payout_account_number ? 'success' : 'neutral'"
             variant="subtle"
             size="xs"
             :label="s.payout_account_number ? 'Bank Linked' : 'No Bank'"
+            class="font-bold"
           />
-          <UBadge color="info" variant="soft" size="xs">
+          <UBadge color="info" variant="soft" size="xs" class="font-bold">
             {{ s.order_count }} orders • {{ s.rental_count }} rentals
           </UBadge>
         </div>
+
         <div class="text-xs text-muted">
           @{{ s.slug }} • {{ s.state || 'Nigeria' }} • Joined
           {{ new Date(s.created_at).toLocaleDateString('en-NG') }}
         </div>
       </div>
 
+      <!-- Touch-Friendly Governance Actions -->
       <div class="flex flex-wrap items-center gap-2.5">
         <UButton
-          size="xs"
+          size="md"
           color="neutral"
           variant="outline"
           icon="i-mdi-account-search-outline"
           label="Inspect"
-          class="rounded-full"
+          class="min-h-10 rounded-full px-4 font-bold"
           @click="openSellerInspector(s.id)"
         />
 
         <template v-if="isSuperAdmin">
-          <USwitch
-            :model-value="Boolean(s.is_verified)"
-            label="Verified"
-            color="primary"
-            size="sm"
-            :disabled="busyId === s.id"
-            @update:model-value="val => toggleVerification(s.id, Boolean(val))"
-          />
+          <div class="flex min-h-10 items-center rounded-full border border-default px-3.5">
+            <USwitch
+              :model-value="Boolean(s.is_verified)"
+              label="Verified"
+              color="primary"
+              size="md"
+              :disabled="busyId === s.id"
+              @update:model-value="val => toggleVerification(s.id, Boolean(val))"
+            />
+          </div>
 
           <UButton
-            size="xs"
+            size="md"
             :color="s.is_suspended ? 'success' : 'warning'"
-            variant="outline"
+            variant="soft"
             :label="s.is_suspended ? 'Restore' : 'Suspend'"
-            class="rounded-full"
+            class="min-h-10 rounded-full px-4 font-bold"
             :loading="busyId === s.id"
             @click="toggleSuspension(s)"
           />
 
           <UButton
-            round
-            size="xs"
+            size="md"
             color="error"
             variant="ghost"
             icon="i-mdi-delete-outline"
             aria-label="Remove seller"
+            class="min-h-10 min-w-10 justify-center rounded-xl"
             :loading="busyId === s.id"
             @click="deleteMerchant(s)"
           />

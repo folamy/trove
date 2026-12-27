@@ -9,7 +9,7 @@ const user = useSupabaseUser()
 const route = useRoute()
 const verifyPasswordSchema = createAdminVerifyPasswordSchema(() => isNewStaffSetup.value)
 const pwdVerified = useCookie<string | null>('trove_admin_pwd_ok', {
-  maxAge: 60 * 60 * 8, // 8-hour staff shift session
+  maxAge: 60 * 60 * 8,
   sameSite: 'lax'
 })
 
@@ -101,7 +101,6 @@ async function handleVerifyOrSetup() {
     return
   }
 
-  // Existing staff: verify existing password
   if (!form.password) {
     errorMsg.value = 'Enter your Admin password to continue.'
     return
@@ -126,10 +125,10 @@ async function handleVerifyOrSetup() {
       }
     )
 
-    useCookie<string | null>(`trove_admin_pwd_ok`, {
+    useCookie<string | null>('trove_admin_pwd_ok', {
       maxAge: 60 * 60 * 8,
       sameSite: 'lax'
-    }).value = uid as unknown as string
+    }).value = uid.value
 
     useCookie<string | null>('trove_admin_sid_client', {
       maxAge: 60 * 60 * 8,
@@ -158,131 +157,148 @@ useSeoMeta({
 
 <template>
   <UApp>
-    <main class="flex min-h-dvh items-center justify-center bg-muted/30 p-4">
+    <main
+      class="relative flex min-h-dvh items-center justify-center bg-slate-950 bg-cover bg-center p-4"
+      style="background-image: url('/store/bg-1.png')"
+    >
       <div
-        class="w-full max-w-md space-y-5 rounded-3xl border border-default bg-default p-6 shadow-xl sm:p-8"
+        class="pointer-events-none absolute inset-0 bg-linear-to-br from-slate-950/85 via-slate-950/80 to-slate-900/85 backdrop-blur-[2px]"
+      />
+
+      <div
+        class="relative z-10 w-full max-w-md overflow-hidden rounded-3xl border border-default bg-default shadow-2xl"
       >
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <img src="/icons/light-logo.png" alt="Trove" class="h-8 w-auto dark:hidden" />
-            <img src="/icons/dark-logo.png" alt="Trove" class="hidden h-8 w-auto dark:block" />
-            <UBadge color="warning" variant="subtle" size="xs" label="2FA SECURITY CHECK" />
-          </div>
-          <DarkModeSwitch variant="soft" color="neutral" />
-        </div>
-
-        <div v-if="status === 'pending'" class="space-y-3">
-          <USkeleton class="h-8 w-3/4 rounded-lg" />
-          <USkeleton class="h-24 w-full rounded-xl" />
-        </div>
-
-        <template v-else>
-          <div>
-            <h1 class="text-2xl font-extrabold tracking-tight text-highlighted">
-              {{ isNewStaffSetup ? 'Complete Your Staff Profile' : 'Verify Your Admin Password' }}
-            </h1>
-            <p class="mt-1 text-xs text-muted">
-              {{
-                isNewStaffSetup
-                  ? `Signed in as ${userEmail}. Confirm your display name and create a dedicated Admin password.`
-                  : `Google sign-in confirmed for ${userEmail}. Enter your Admin password to unlock the Operations Portal.`
-              }}
-            </p>
-          </div>
-
-          <UAlert
-            v-if="errorMsg"
-            color="error"
-            variant="solid"
-            icon="i-mdi-shield-alert-outline"
-            :description="errorMsg"
-          />
-
-          <UForm
-            :schema="verifyPasswordSchema"
-            :state="form"
-            class="space-y-4"
-            @submit="handleVerifyOrSetup"
-          >
-            <UFormField name="fullName" v-if="isNewStaffSetup" label="Display Name (Editable) *">
-              <UInput
-                v-model="form.fullName"
-                icon="i-mdi-account-edit-outline"
-                placeholder="Your full name"
-                class="w-full"
-              />
-            </UFormField>
-
-            <UFormField
-              name="password"
-              :label="isNewStaffSetup ? 'Create Admin Password *' : 'Admin Password *'"
-              :hint="isNewStaffSetup ? 'Minimum 8 characters' : undefined"
-            >
-              <UInput
-                v-model="form.password"
-                :type="showPassword ? 'text' : 'password'"
-                icon="i-mdi-lock-outline"
-                placeholder="••••••••"
-                class="w-full"
-              >
-                <template #trailing>
-                  <UButton
-                    type="button"
-                    round
-                    size="xs"
-                    color="neutral"
-                    variant="ghost"
-                    :icon="showPassword ? 'i-mdi-eye-off-outline' : 'i-mdi-eye-outline'"
-                    @click="showPassword = !showPassword"
-                  />
-                </template>
-              </UInput>
-            </UFormField>
-
-            <UFormField
-              v-if="isNewStaffSetup"
-              name="confirmPassword"
-              label="Confirm Admin Password *"
-            >
-              <UInput
-                v-model="form.confirmPassword"
-                :type="showPassword ? 'text' : 'password'"
-                icon="i-mdi-lock-check-outline"
-                placeholder="••••••••"
-                class="w-full"
-              />
-            </UFormField>
-
-            <UButton
-              type="submit"
-              block
-              size="lg"
-              color="primary"
-              variant="solid"
-              icon="i-mdi-shield-check-outline"
-              :label="isNewStaffSetup ? 'Save & Enter Admin Portal' : 'Unlock Admin Portal'"
-              class="rounded-full font-bold"
-              :loading="submitting"
+        <!-- Dark Security Header Strip -->
+        <div class="flex items-center justify-between bg-slate-950 px-6 py-4 text-white">
+          <div class="flex items-center gap-2.5">
+            <img src="/icons/dark-logo.png" alt="Trove" class="h-8 w-auto" />
+            <UBadge
+              color="warning"
+              variant="subtle"
+              size="xs"
+              icon="i-mdi-shield-lock-outline"
+              label="2FA SECURITY CHECK"
+              class="font-extrabold tracking-wider"
             />
-          </UForm>
-
-          <div class="flex items-center justify-between pt-1 text-xs">
-            <NuxtLink
-              to="/admin/forgot-password"
-              class="font-semibold text-primary hover:underline"
-            >
-              Forgot password?
-            </NuxtLink>
-
-            <button
-              type="button"
-              class="text-muted hover:text-error hover:underline"
-              @click="handleCancelAndSignOut"
-            >
-              Sign out & switch account
-            </button>
           </div>
-        </template>
+          <DarkModeSwitch variant="ghost" color="neutral" size="md" />
+        </div>
+
+        <div class="space-y-5 p-6 sm:p-8">
+          <div v-if="status === 'pending'" class="space-y-3">
+            <USkeleton class="h-8 w-3/4 rounded-xl" />
+            <USkeleton class="h-24 w-full rounded-2xl" />
+          </div>
+
+          <template v-else>
+            <div>
+              <h1 class="text-2xl font-extrabold tracking-tight text-highlighted">
+                {{ isNewStaffSetup ? 'Complete Your Staff Profile' : 'Verify Your Admin Password' }}
+              </h1>
+              <p class="mt-1 text-xs leading-relaxed text-muted">
+                {{
+                  isNewStaffSetup
+                    ? `Signed in as ${userEmail}. Confirm your display name and create a dedicated Admin password.`
+                    : `Google sign-in confirmed for ${userEmail}. Enter your Admin password to unlock the Operations Portal.`
+                }}
+              </p>
+            </div>
+
+            <UAlert
+              v-if="errorMsg"
+              color="error"
+              variant="solid"
+              icon="i-mdi-shield-alert-outline"
+              :description="errorMsg"
+            />
+
+            <UForm
+              :schema="verifyPasswordSchema"
+              :state="form"
+              class="space-y-4"
+              @submit="handleVerifyOrSetup"
+            >
+              <UFormField v-if="isNewStaffSetup" name="fullName" label="Display Name (Editable) *">
+                <UInput
+                  v-model="form.fullName"
+                  size="xl"
+                  icon="i-mdi-account-edit-outline"
+                  placeholder="Your full name"
+                  class="w-full"
+                />
+              </UFormField>
+
+              <UFormField
+                name="password"
+                :label="isNewStaffSetup ? 'Create Admin Password *' : 'Admin Password *'"
+                :hint="isNewStaffSetup ? 'Minimum 8 characters' : undefined"
+              >
+                <UInput
+                  v-model="form.password"
+                  size="xl"
+                  :type="showPassword ? 'text' : 'password'"
+                  icon="i-mdi-lock-outline"
+                  placeholder="••••••••"
+                  class="w-full"
+                >
+                  <template #trailing>
+                    <UButton
+                      type="button"
+                      round
+                      size="md"
+                      color="neutral"
+                      variant="ghost"
+                      :icon="showPassword ? 'i-mdi-eye-off-outline' : 'i-mdi-eye-outline'"
+                      aria-label="Toggle password visibility"
+                      @click="showPassword = !showPassword"
+                    />
+                  </template>
+                </UInput>
+              </UFormField>
+
+              <UFormField
+                v-if="isNewStaffSetup"
+                name="confirmPassword"
+                label="Confirm Admin Password *"
+              >
+                <UInput
+                  v-model="form.confirmPassword"
+                  size="xl"
+                  :type="showPassword ? 'text' : 'password'"
+                  icon="i-mdi-lock-check-outline"
+                  placeholder="••••••••"
+                  class="w-full"
+                />
+              </UFormField>
+
+              <UButton
+                type="submit"
+                block
+                size="xl"
+                color="primary"
+                variant="solid"
+                icon="i-mdi-shield-check-outline"
+                :label="isNewStaffSetup ? 'Save & Enter Admin Portal' : 'Unlock Admin Portal'"
+                class="min-h-12 rounded-2xl font-extrabold"
+                :loading="submitting"
+              />
+            </UForm>
+
+            <div class="flex items-center justify-between border-t border-default pt-4 text-xs">
+              <NuxtLink to="/admin/forgot-password" class="font-bold text-primary hover:underline">
+                Forgot password?
+              </NuxtLink>
+
+              <button
+                type="button"
+                class="font-semibold text-muted hover:text-error hover:underline"
+                @click="handleCancelAndSignOut"
+              >
+                Sign out & switch account
+              </button>
+            </div>
+          </template>
+        </div>
       </div>
     </main>
   </UApp>

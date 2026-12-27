@@ -171,22 +171,26 @@ async function handleSend() {
 <template>
   <div class="mx-auto max-w-4xl p-4 sm:p-6">
     <div
-      class="flex min-h-[70dvh] flex-col overflow-hidden rounded-2xl border border-default bg-default"
+      class="flex min-h-[72dvh] flex-col overflow-hidden rounded-3xl border border-default bg-default shadow-xs"
     >
-      <!-- Concierge Header -->
+      <!-- Dark Concierge Header -->
       <div
-        class="flex flex-wrap items-center justify-between gap-3 border-b border-default bg-elevated/30 px-4 py-3.5"
+        class="flex flex-wrap items-center justify-between gap-3 bg-slate-950 px-4 py-4 text-white sm:px-6"
       >
-        <div class="flex items-center gap-3">
-          <div class="grid size-10 place-items-center rounded-full bg-primary text-white">
-            <UIcon name="i-mdi-headset" class="size-5" />
+        <div class="flex items-center gap-3.5">
+          <div
+            class="grid size-11 shrink-0 place-items-center rounded-2xl bg-primary text-white shadow-sm"
+          >
+            <UIcon name="i-mdi-headset" class="size-6" />
           </div>
           <div>
             <div class="flex items-center gap-1.5">
-              <h2 class="text-sm font-extrabold text-highlighted">Trove Concierge & Support</h2>
+              <h2 class="text-sm font-extrabold text-white sm:text-base">
+                Trove Concierge & Support
+              </h2>
               <UIcon name="i-mdi-check-decagram" class="size-4 text-primary" />
             </div>
-            <p class="text-xs text-muted">
+            <p class="text-xs text-slate-300">
               {{
                 portal === 'buyer'
                   ? 'Ask about product specs, rental dates, or delivery — our team verifies directly with the merchant.'
@@ -197,11 +201,12 @@ async function handleSend() {
         </div>
 
         <UButton
-          round
-          size="xs"
+          size="md"
           color="neutral"
-          variant="outline"
+          variant="ghost"
           icon="i-mdi-refresh"
+          aria-label="Refresh messages"
+          class="min-h-10 min-w-10 justify-center rounded-xl border border-white/25 bg-white/10 text-white hover:bg-white/20"
           :loading="status === 'pending'"
           @click="refresh()"
         />
@@ -210,21 +215,22 @@ async function handleSend() {
       <!-- Active Inquiry Context Banner -->
       <div
         v-if="threadData.thread?.subject"
-        class="flex items-center gap-2 border-b border-default bg-primary/10 px-4 py-2 text-xs text-primary"
+        class="flex items-center gap-2 border-b border-default bg-primary/10 px-4 py-2.5 text-xs text-primary"
       >
         <UIcon name="i-mdi-tag-outline" class="size-4 shrink-0" />
-        <span class="truncate font-semibold">Inquiry Topic: {{ threadData.thread.subject }}</span>
+        <span class="truncate font-bold">Inquiry Topic: {{ threadData.thread.subject }}</span>
       </div>
-
       <!-- Messages Feed -->
-      <div class="flex-1 space-y-3 overflow-y-auto p-4" style="max-height: 54dvh">
+      <div class="flex-1 space-y-3 overflow-y-auto p-4 sm:p-5" style="max-height: 55dvh">
         <div
           v-if="threadData.messages.length === 0"
-          class="flex h-full flex-col items-center justify-center gap-2 py-12 text-center text-muted"
+          class="flex h-full flex-col items-center justify-center gap-2.5 py-12 text-center text-muted"
         >
-          <UIcon name="i-mdi-shield-check-outline" class="size-11 text-primary" />
-          <p class="text-sm font-bold text-highlighted">How can Trove Concierge help you today?</p>
-          <p class="max-w-md text-xs">
+          <span class="grid size-14 place-items-center rounded-2xl bg-primary/10 text-primary">
+            <UIcon name="i-mdi-shield-check-outline" class="size-8" />
+          </span>
+          <p class="text-sm font-extrabold text-highlighted">How can Trove Concierge help today?</p>
+          <p class="max-w-md text-xs leading-relaxed">
             Send a message below. Our team will confirm availability, pricing, or order details for
             you safely.
           </p>
@@ -238,15 +244,15 @@ async function handleSend() {
         >
           <span
             v-if="msg.sender_role === 'admin'"
-            class="mb-1 px-1 text-[10px] font-bold text-primary"
+            class="mb-1 px-1 text-[11px] font-extrabold text-primary"
           >
             Trove Concierge
           </span>
           <div
-            class="max-w-[82%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed"
+            class="max-w-[85%] rounded-2xl px-4 py-2.5 text-xs leading-relaxed sm:text-sm"
             :class="
               msg.sender_role === 'user'
-                ? 'bg-primary text-white'
+                ? 'bg-primary text-white shadow-2xs'
                 : 'border border-default bg-elevated text-highlighted'
             "
           >
@@ -264,24 +270,26 @@ async function handleSend() {
         <div ref="messagesEndRef" />
       </div>
 
-      <!-- Composer -->
+      <!-- Touch-Friendly Composer -->
       <form
-        class="flex items-center gap-2 border-t border-default p-3"
+        class="flex items-center gap-2.5 border-t border-default bg-elevated/20 p-3.5"
         @submit.prevent="handleSend"
       >
         <UInput
           v-model="messageInput"
+          size="lg"
           placeholder="Type your message to Trove Concierge..."
           class="flex-1"
           :disabled="sending"
         />
         <UButton
           type="submit"
+          size="lg"
           color="primary"
           variant="solid"
           icon="i-mdi-send"
           label="Send"
-          class="rounded-full px-4 font-bold"
+          class="min-h-11 rounded-2xl px-5 font-extrabold text-white"
           :loading="sending"
           :disabled="!messageInput.trim()"
         />

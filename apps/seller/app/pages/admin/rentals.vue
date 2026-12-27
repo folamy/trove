@@ -5,8 +5,41 @@ useSeoMeta({ title: 'Rental Bookings — Trove Admin' })
 </script>
 
 <template>
-  <div class="mx-auto max-w-6xl space-y-4 p-4 sm:p-6">
-    <h1 class="text-xl font-extrabold text-highlighted">Rental Bookings</h1>
+  <div class="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
+    <!-- Dark Fleet & Property Oversight Header Banner -->
+    <section
+      class="relative overflow-hidden rounded-3xl bg-slate-950 p-5 text-white shadow-lg sm:p-7"
+    >
+      <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div class="space-y-1.5">
+          <UBadge
+            color="accent"
+            variant="subtle"
+            size="sm"
+            icon="i-mdi-car-key"
+            label="FLEET & PROPERTY GOVERNANCE"
+            class="font-extrabold"
+          />
+          <h1 class="font-display text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+            Rental Bookings & Escrow
+          </h1>
+          <p class="max-w-xl text-xs text-slate-300 sm:text-sm">
+            Monitor active vehicle, stay, and equipment bookings across Trove and resolve overdue
+            returns or disputes.
+          </p>
+        </div>
+
+        <UBadge
+          color="primary"
+          variant="subtle"
+          size="md"
+          icon="i-mdi-calendar-check-outline"
+          label="Live Trip Oversight"
+          class="self-start rounded-full px-3.5 py-1 font-bold sm:self-center"
+        />
+      </div>
+    </section>
+
     <AdminRentalsTab @mutated="refreshStats()" />
   </div>
 </template>

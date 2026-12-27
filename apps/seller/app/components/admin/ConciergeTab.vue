@@ -35,11 +35,11 @@ const requestHeaders = useRequestHeaders(['cookie'])
 
 const portalFilter = ref<'all' | 'buyer' | 'seller'>('all')
 const activeThreadId = ref<string | null>(null)
+const mobileShowChat = ref(false)
 const replyInput = ref('')
 const sending = ref(false)
 const messagesEndRef = ref<HTMLElement | null>(null)
 
-// Quick-ping seller modal state (for relaying a buyer's question to the merchant)
 const pingModalOpen = ref(false)
 const pingMessage = ref('')
 const pingingSeller = ref(false)
@@ -69,6 +69,11 @@ watch(
 )
 
 const activeThread = computed(() => threads.value.find(t => t.id === activeThreadId.value) ?? null)
+
+function selectThread(id: string) {
+  activeThreadId.value = id
+  mobileShowChat.value = true
+}
 
 const { data: messages, refresh: refreshMessages } = await useAsyncData<ConciergeMessageRow[]>(
   () => `admin-concierge-msgs-${activeThreadId.value ?? 'none'}`,
@@ -163,7 +168,7 @@ async function handlePingSeller() {
     pingModalOpen.value = false
     notify({ message: 'Inquiry sent to merchant!', type: 'positive' })
     await refreshThreads()
-    activeThreadId.value = res.threadId
+    selectThread(res.threadId)
   } catch (error) {
     notify({
       message: error instanceof Error ? error.message : 'Could not message seller',
@@ -175,64 +180,68 @@ async function handlePingSeller() {
 }
 </script>
 <template>
-  <div class="space-y-3">
+  <div class="space-y-4">
     <div
-      class="grid min-h-[68dvh] grid-cols-1 overflow-hidden rounded-2xl border border-default bg-default md:grid-cols-12"
+      class="grid min-h-[70dvh] grid-cols-1 overflow-hidden rounded-3xl border border-default bg-default shadow-xs md:grid-cols-12"
     >
       <!-- Left Sidebar: Buyer & Seller Threads (4 cols) -->
-      <aside class="border-b border-default md:col-span-4 md:border-r md:border-b-0">
-        <div class="space-y-2.5 border-b border-default p-3.5">
+      <aside
+        class="border-default md:col-span-4 md:block md:border-r"
+        :class="mobileShowChat ? 'hidden' : 'block'"
+      >
+        <div class="space-y-3 border-b border-default p-4">
           <div class="flex items-center justify-between">
             <span class="text-xs font-extrabold tracking-wide text-highlighted uppercase">
-              Concierge Inbox ({{ filteredThreads.length }})
+              Threads ({{ filteredThreads.length }})
             </span>
             <UButton
-              round
-              size="xs"
+              size="md"
               color="neutral"
               variant="outline"
               icon="i-mdi-refresh"
+              aria-label="Refresh threads"
+              class="min-h-10 min-w-10 justify-center rounded-xl"
               :loading="status === 'pending'"
               @click="refreshThreads()"
             />
           </div>
 
-          <div class="flex gap-1.5">
+          <div class="grid grid-cols-3 gap-1.5">
             <UButton
               v-for="p in ['all', 'buyer', 'seller'] as const"
               :key="p"
-              size="xs"
+              size="md"
               :color="portalFilter === p ? 'primary' : 'neutral'"
               :variant="portalFilter === p ? 'solid' : 'outline'"
               :label="p.toUpperCase()"
-              class="rounded-full"
+              class="min-h-10 justify-center rounded-full font-bold"
               @click="portalFilter = p"
             />
           </div>
         </div>
 
-        <div v-if="filteredThreads.length === 0" class="p-8 text-center text-xs text-muted">
+        <div v-if="filteredThreads.length === 0" class="p-10 text-center text-xs text-muted">
           No concierge threads found.
         </div>
 
-        <div v-else class="divide-y divide-default">
+        <div v-else class="max-h-[58dvh] divide-y divide-default overflow-y-auto">
           <button
             v-for="t in filteredThreads"
             :key="t.id"
             type="button"
-            class="flex w-full items-start gap-3 p-3.5 text-left transition"
+            class="flex min-h-18 w-full items-start gap-3 p-4 text-left transition"
             :class="activeThreadId === t.id ? 'bg-primary/10' : 'hover:bg-muted/40'"
-            @click="activeThreadId = t.id"
+            @click="selectThread(t.id)"
           >
             <UAvatar
               :src="t.user?.avatar_url || undefined"
               :alt="t.user?.full_name || 'User'"
-              size="sm"
+              size="md"
             />
 
             <div class="min-w-0 flex-1">
               <div class="flex items-center justify-between gap-1">
-                <span class="truncate text-xs font-bold text-highlighted">
+                <span class="truncate text-xs font-extrabold text-highlighted sm:text-sm">
                   {{
                     t.portal === 'seller'
                       ? t.sellerProfile?.business_name || t.user?.full_name || 'Seller'
@@ -245,19 +254,20 @@ async function handlePingSeller() {
                   variant="solid"
                   size="xs"
                   :label="String(t.admin_unread_count)"
+                  class="font-extrabold"
                 />
               </div>
 
-              <div class="mt-0.5 flex items-center gap-1">
+              <div class="mt-0.5 flex items-center gap-1.5">
                 <UBadge
                   :color="t.portal === 'buyer' ? 'info' : 'secondary'"
                   variant="subtle"
                   size="xs"
-                  class="uppercase"
+                  class="font-bold uppercase"
                 >
                   {{ t.portal }}
                 </UBadge>
-                <span v-if="t.subject" class="truncate text-[11px] font-medium text-primary">
+                <span v-if="t.subject" class="truncate text-[11px] font-semibold text-primary">
                   {{ t.subject }}
                 </span>
               </div>
@@ -269,75 +279,89 @@ async function handlePingSeller() {
           </button>
         </div>
       </aside>
-
       <!-- Right Pane: Active Concierge Relay (8 cols) -->
-      <section class="flex flex-col md:col-span-8">
+      <section
+        class="flex flex-col md:col-span-8 md:flex"
+        :class="mobileShowChat ? 'flex' : 'hidden'"
+      >
         <template v-if="activeThread">
-          <!-- Thread Header + 1-Click Seller Relay Controls -->
+          <!-- Thread Header + Mobile Back + 1-Click Seller Relay -->
           <div
-            class="flex flex-wrap items-center justify-between gap-2 border-b border-default bg-elevated/20 px-4 py-3"
+            class="flex flex-wrap items-center justify-between gap-2.5 border-b border-default bg-elevated/30 px-4 py-3.5"
           >
-            <div>
-              <div class="flex items-center gap-2">
-                <span class="text-sm font-bold text-highlighted">
-                  {{
-                    activeThread.portal === 'seller'
-                      ? activeThread.sellerProfile?.business_name || activeThread.user?.full_name
-                      : activeThread.user?.full_name || activeThread.user?.email
-                  }}
-                </span>
-                <UBadge
-                  :color="activeThread.status === 'resolved' ? 'success' : 'warning'"
-                  variant="subtle"
-                  size="xs"
-                  class="uppercase"
-                >
-                  {{ activeThread.status }}
-                </UBadge>
-              </div>
-              <div v-if="activeThread.sellerProfile" class="mt-0.5 text-xs text-muted">
-                Linked Merchant:
-                <button
-                  type="button"
-                  class="font-bold text-primary hover:underline"
-                  @click="openSellerInspector(activeThread.sellerProfile.id)"
-                >
-                  {{ activeThread.sellerProfile.business_name }}
-                </button>
-                <span v-if="activeThread.contextItem">
-                  • Item: <strong>{{ activeThread.contextItem.name }}</strong>
-                </span>
-                <span v-else-if="activeThread.contextRental">
-                  • Rental: <strong>{{ activeThread.contextRental.title }}</strong>
-                </span>
+            <div class="flex min-w-0 items-center gap-2.5">
+              <UButton
+                size="md"
+                color="neutral"
+                variant="outline"
+                icon="i-mdi-arrow-left"
+                aria-label="Back to threads"
+                class="min-h-10 min-w-10 justify-center rounded-xl md:hidden"
+                @click="mobileShowChat = false"
+              />
+
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="truncate text-sm font-extrabold text-highlighted">
+                    {{
+                      activeThread.portal === 'seller'
+                        ? activeThread.sellerProfile?.business_name || activeThread.user?.full_name
+                        : activeThread.user?.full_name || activeThread.user?.email
+                    }}
+                  </span>
+                  <UBadge
+                    :color="activeThread.status === 'resolved' ? 'success' : 'warning'"
+                    variant="subtle"
+                    size="xs"
+                    class="font-bold uppercase"
+                  >
+                    {{ activeThread.status }}
+                  </UBadge>
+                </div>
+                <div v-if="activeThread.sellerProfile" class="mt-0.5 truncate text-xs text-muted">
+                  Merchant:
+                  <button
+                    type="button"
+                    class="font-extrabold text-primary hover:underline"
+                    @click="openSellerInspector(activeThread.sellerProfile.id)"
+                  >
+                    {{ activeThread.sellerProfile.business_name }}
+                  </button>
+                  <span v-if="activeThread.contextItem">
+                    • Item: <strong>{{ activeThread.contextItem.name }}</strong>
+                  </span>
+                  <span v-else-if="activeThread.contextRental">
+                    • Rental: <strong>{{ activeThread.contextRental.title }}</strong>
+                  </span>
+                </div>
               </div>
             </div>
 
-            <div class="flex flex-wrap items-center gap-1.5">
+            <div class="flex flex-wrap items-center gap-2">
               <UButton
                 v-if="activeThread.portal === 'buyer' && activeThread.sellerProfile"
-                size="xs"
+                size="md"
                 color="secondary"
                 variant="solid"
                 icon="i-mdi-storefront-outline"
                 label="Ping Merchant"
-                class="rounded-full font-bold"
+                class="min-h-10 rounded-full px-4 font-extrabold"
                 @click="openPingSellerModal"
               />
 
               <UButton
-                size="xs"
+                size="md"
                 color="neutral"
                 variant="outline"
                 :label="activeThread.status === 'resolved' ? 'Reopen' : 'Mark Resolved'"
-                class="rounded-full"
+                class="min-h-10 rounded-full px-4 font-bold"
                 @click="toggleThreadResolved"
               />
             </div>
           </div>
 
           <!-- Messages Feed -->
-          <div class="flex-1 space-y-3 overflow-y-auto p-4" style="max-height: 48dvh">
+          <div class="flex-1 space-y-3 overflow-y-auto p-4" style="max-height: 50dvh">
             <div
               v-for="msg in messages"
               :key="msg.id"
@@ -345,10 +369,10 @@ async function handlePingSeller() {
               :class="msg.sender_role === 'admin' ? 'items-end' : 'items-start'"
             >
               <div
-                class="max-w-[82%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed"
+                class="max-w-[85%] rounded-2xl px-4 py-2.5 text-xs leading-relaxed sm:text-sm"
                 :class="
                   msg.sender_role === 'admin'
-                    ? 'bg-primary text-white'
+                    ? 'bg-primary text-white shadow-2xs'
                     : 'border border-default bg-elevated text-highlighted'
                 "
               >
@@ -369,22 +393,24 @@ async function handlePingSeller() {
 
           <!-- Reply Composer -->
           <form
-            class="flex items-center gap-2 border-t border-default p-3"
+            class="flex items-center gap-2.5 border-t border-default bg-elevated/20 p-3.5"
             @submit.prevent="handleSendReply"
           >
             <UInput
               v-model="replyInput"
+              size="lg"
               :placeholder="`Reply to ${activeThread.portal} as Trove Concierge...`"
               class="flex-1"
               :disabled="sending"
             />
             <UButton
               type="submit"
+              size="lg"
               color="primary"
               variant="solid"
               icon="i-mdi-send"
               label="Reply"
-              class="rounded-full px-4 font-bold"
+              class="min-h-11 rounded-2xl px-5 font-extrabold text-white"
               :loading="sending"
               :disabled="!replyInput.trim()"
             />
@@ -396,7 +422,7 @@ async function handlePingSeller() {
           class="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center text-muted"
         >
           <UIcon name="i-mdi-headset" class="size-12 text-dimmed" />
-          <p class="text-sm font-bold text-highlighted">Select an inquiry thread</p>
+          <p class="text-sm font-extrabold text-highlighted">Select an inquiry thread</p>
           <p class="text-xs">Choose a buyer or seller thread on the left to reply.</p>
         </div>
       </section>
@@ -420,18 +446,22 @@ async function handlePingSeller() {
 
           <div class="flex justify-end gap-2">
             <UButton
+              type="button"
+              size="md"
               color="neutral"
               variant="ghost"
               label="Cancel"
+              class="min-h-11 rounded-full px-4"
               @click="pingModalOpen = false"
             />
             <UButton
               type="submit"
+              size="lg"
               color="secondary"
               variant="solid"
               icon="i-mdi-send"
               label="Send to Merchant"
-              class="rounded-full font-bold"
+              class="min-h-11 rounded-full px-5 font-extrabold"
               :loading="pingingSeller"
             />
           </div>

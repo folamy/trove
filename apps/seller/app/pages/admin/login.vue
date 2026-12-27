@@ -23,6 +23,24 @@ const loading = ref(false)
 const googleLoading = ref(false)
 const inlineError = ref('')
 
+const securityHighlights = [
+  {
+    icon: 'i-mdi-shield-lock-outline',
+    title: 'Single-Session Staff Guard',
+    caption: 'Automatic device session enforcement & allowlist verification'
+  },
+  {
+    icon: 'i-mdi-check-decagram-outline',
+    title: 'KYC, Payouts & Escrow Control',
+    caption: 'Review merchant verifications, bank disbursements & commission rules'
+  },
+  {
+    icon: 'i-mdi-gavel',
+    title: 'Dispute & Rider Governance',
+    caption: 'Resolve buyer-seller escalations and monitor live ecosystem operations'
+  }
+]
+
 const redirectTarget = computed(() =>
   typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/admin')
     ? route.query.redirect
@@ -174,149 +192,262 @@ useSeoMeta({
   title: 'Admin Sign In — Trove Operations'
 })
 </script>
-
 <template>
   <UApp>
-    <main class="flex min-h-dvh items-center justify-center bg-muted/30 p-4">
-      <div
-        class="w-full max-w-md space-y-5 rounded-3xl border border-default bg-default p-6 shadow-xl sm:p-8"
-      >
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <img src="/icons/light-logo.png" alt="Trove" class="h-8 w-auto dark:hidden" />
-            <img src="/icons/dark-logo.png" alt="Trove" class="hidden h-8 w-auto dark:block" />
-            <UBadge color="primary" variant="subtle" size="xs" label="INTERNAL OPS" />
+    <div class="min-h-dvh bg-default text-default">
+      <div class="grid min-h-dvh grid-cols-1 lg:grid-cols-12">
+        <!-- Left Dark Security & Ops Panel -->
+        <section
+          class="relative order-last flex flex-col justify-between gap-8 bg-slate-950 bg-cover bg-center p-6 text-white sm:p-10 lg:order-first lg:col-span-6 lg:p-14"
+          style="background-image: url('/store/bg2.png')"
+        >
+          <div
+            class="pointer-events-none absolute inset-0 bg-linear-to-br from-slate-950/82 via-slate-950/75 to-slate-900/82 backdrop-blur-[1px]"
+          />
+
+          <div class="relative z-10 flex h-full flex-col justify-between gap-8">
+            <div class="hidden items-center gap-2.5 lg:flex">
+              <img src="/icons/dark-logo.png" alt="Trove" class="h-10 w-auto" />
+              <UBadge
+                color="primary"
+                variant="subtle"
+                size="sm"
+                label="OPS COMMAND"
+                class="font-extrabold tracking-wider"
+              />
+            </div>
+
+            <div class="mx-auto w-full max-w-lg space-y-6">
+              <UBadge
+                color="warning"
+                variant="subtle"
+                size="md"
+                icon="i-mdi-shield-key-outline"
+                label="AUTHORIZED PERSONNEL ONLY"
+                class="rounded-full px-3.5 py-1 text-xs font-extrabold tracking-wider"
+              />
+
+              <h2
+                class="font-display text-3xl font-extrabold tracking-tight text-white sm:text-5xl sm:leading-tight"
+              >
+                Trove Internal
+                <span class="mt-1 block text-primary">Operations Console.</span>
+              </h2>
+
+              <p class="text-sm leading-relaxed text-slate-200 sm:text-base">
+                Central governance for merchant KYC approvals, escrow payouts, sponsored ad audits,
+                and marketplace trust & safety.
+              </p>
+
+              <div class="space-y-3 pt-1">
+                <div
+                  v-for="item in securityHighlights"
+                  :key="item.title"
+                  class="flex items-start gap-3.5 rounded-2xl border border-white/15 bg-slate-950/55 p-3.5 backdrop-blur-xs"
+                >
+                  <span
+                    class="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/20 text-primary"
+                  >
+                    <UIcon :name="item.icon" class="size-5" />
+                  </span>
+                  <div>
+                    <div class="text-sm font-extrabold text-white">{{ item.title }}</div>
+                    <div class="text-xs text-slate-300">{{ item.caption }}</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between text-xs text-slate-300">
+              <span>© {{ new Date().getFullYear() }} Trove Internal Operations</span>
+              <span class="font-mono text-[11px] text-slate-400">SESSION MONITORED</span>
+            </div>
           </div>
-          <DarkModeSwitch variant="soft" color="neutral" />
-        </div>
+        </section>
 
-        <div>
-          <h1 class="text-2xl font-extrabold tracking-tight text-highlighted">
-            {{ mode === 'signin' ? 'Admin Operations Sign In' : 'Activate Staff Account' }}
-          </h1>
-          <p class="mt-1 text-xs text-muted">
-            {{
-              mode === 'signin'
-                ? 'Restricted to authorized Trove Support, Operations, and Super Admin personnel.'
-                : 'Only emails pre-authorized by a Super Admin can register an Admin password.'
-            }}
-          </p>
-        </div>
+        <!-- Right Auth Form Panel -->
+        <section
+          class="order-first flex flex-col justify-between gap-6 bg-default p-5 sm:p-8 lg:order-last lg:col-span-6 lg:p-12"
+        >
+          <!-- Top Bar -->
+          <header class="flex w-full items-center justify-between">
+            <div class="flex items-center gap-2 lg:invisible">
+              <img src="/icons/light-logo.png" alt="Trove" class="h-9 w-auto dark:hidden" />
+              <img src="/icons/dark-logo.png" alt="Trove" class="hidden h-9 w-auto dark:block" />
+            </div>
 
-        <!-- Sign In / Register Switcher -->
-        <div class="grid grid-cols-2 rounded-xl border border-default bg-elevated/40 p-1">
-          <UButton
-            type="button"
-            block
-            size="sm"
-            :color="mode === 'signin' ? 'primary' : 'neutral'"
-            :variant="mode === 'signin' ? 'solid' : 'ghost'"
-            label="Sign In"
-            class="rounded-lg font-semibold"
-            @click="
-              () => {
-                mode = 'signin'
-                inlineError = ''
-              }
-            "
-          />
-          <UButton
-            type="button"
-            block
-            size="sm"
-            :color="mode === 'signup' ? 'primary' : 'neutral'"
-            :variant="mode === 'signup' ? 'solid' : 'ghost'"
-            label="Staff Register"
-            class="rounded-lg font-semibold"
-            @click="
-              () => {
-                mode = 'signup'
-                inlineError = ''
-              }
-            "
-          />
-        </div>
+            <div class="flex items-center gap-2">
+              <UBadge
+                color="primary"
+                variant="subtle"
+                size="md"
+                icon="i-mdi-shield-account-outline"
+                label="Internal Ops"
+                class="rounded-full px-3.5 py-1 font-extrabold"
+              />
+              <DarkModeSwitch variant="ghost" color="neutral" size="md" />
+            </div>
+          </header>
 
-        <UAlert
-          v-if="bannerMessage"
-          color="error"
-          variant="solid"
-          icon="i-mdi-shield-alert-outline"
-          title="Authorization Required"
-          :description="bannerMessage"
-        />
+          <!-- Centered Auth Card -->
+          <div class="mx-auto w-full max-w-md space-y-5">
+            <div>
+              <h1 class="text-2xl font-extrabold tracking-tight text-highlighted sm:text-3xl">
+                {{ mode === 'signin' ? 'Admin Operations Sign In' : 'Activate Staff Account' }}
+              </h1>
+              <p class="mt-1 text-xs leading-relaxed text-muted sm:text-sm">
+                {{
+                  mode === 'signin'
+                    ? 'Restricted to authorized Trove Support, Operations, and Super Admin personnel.'
+                    : 'Only emails pre-authorized by a Super Admin can register an Admin password.'
+                }}
+              </p>
+            </div>
 
-        <UForm :schema="adminAuthSchema" :state="form" class="space-y-4" @submit="handleFormSubmit">
-          <UFormField v-if="mode === 'signup'" label="Full Name *" name="fullName">
-            <UInput
-              v-model="form.fullName"
-              icon="i-mdi-account-outline"
-              placeholder="Enter your full name"
-              class="w-full"
-            />
-          </UFormField>
-
-          <UFormField label="Authorized Staff Email *" name="email">
-            <UInput
-              v-model="form.email"
-              type="email"
-              icon="i-mdi-email-outline"
-              placeholder="staff@trove.cv"
-              class="w-full"
-            />
-          </UFormField>
-
-          <UFormField label="Password *" name="password" hint="Minimum 6 characters">
-            <UInput
-              v-model="form.password"
-              :type="showPassword ? 'text' : 'password'"
-              icon="i-mdi-lock-outline"
-              placeholder="••••••••"
-              class="w-full"
+            <!-- Sign In / Register Switcher -->
+            <div
+              class="grid grid-cols-2 gap-1 rounded-2xl border border-default bg-elevated/50 p-1"
             >
-              <template #trailing>
-                <UButton
-                  type="button"
-                  round
-                  size="xs"
-                  color="neutral"
-                  variant="ghost"
-                  :icon="showPassword ? 'i-mdi-eye-off-outline' : 'i-mdi-eye-outline'"
-                  @click="showPassword = !showPassword"
+              <UButton
+                type="button"
+                block
+                size="lg"
+                :color="mode === 'signin' ? 'primary' : 'neutral'"
+                :variant="mode === 'signin' ? 'solid' : 'ghost'"
+                label="Sign In"
+                class="min-h-11 rounded-xl font-extrabold"
+                @click="
+                  () => {
+                    mode = 'signin'
+                    inlineError = ''
+                  }
+                "
+              />
+              <UButton
+                type="button"
+                block
+                size="lg"
+                :color="mode === 'signup' ? 'primary' : 'neutral'"
+                :variant="mode === 'signup' ? 'solid' : 'ghost'"
+                label="Staff Register"
+                class="min-h-11 rounded-xl font-extrabold"
+                @click="
+                  () => {
+                    mode = 'signup'
+                    inlineError = ''
+                  }
+                "
+              />
+            </div>
+
+            <UAlert
+              v-if="bannerMessage"
+              color="error"
+              variant="solid"
+              icon="i-mdi-shield-alert-outline"
+              title="Authorization Required"
+              :description="bannerMessage"
+            />
+            <UForm
+              :schema="adminAuthSchema"
+              :state="form"
+              class="space-y-4"
+              @submit="handleFormSubmit"
+            >
+              <UFormField v-if="mode === 'signup'" label="Full Name *" name="fullName">
+                <UInput
+                  v-model="form.fullName"
+                  size="xl"
+                  icon="i-mdi-account-outline"
+                  placeholder="Enter your full name"
+                  class="w-full"
                 />
-              </template>
-            </UInput>
-          </UFormField>
-          <div class="text-sm hover:text-error">
-            <NuxtLink to="/admin/forgot-password">Forgot password?</NuxtLink>
+              </UFormField>
+
+              <UFormField label="Authorized Staff Email *" name="email">
+                <UInput
+                  v-model="form.email"
+                  size="xl"
+                  type="email"
+                  icon="i-mdi-email-outline"
+                  placeholder="staff@trove.cv"
+                  class="w-full"
+                />
+              </UFormField>
+
+              <UFormField label="Password *" name="password" hint="Minimum 6 characters">
+                <UInput
+                  v-model="form.password"
+                  size="xl"
+                  :type="showPassword ? 'text' : 'password'"
+                  icon="i-mdi-lock-outline"
+                  placeholder="••••••••"
+                  class="w-full"
+                >
+                  <template #trailing>
+                    <UButton
+                      type="button"
+                      round
+                      size="md"
+                      color="neutral"
+                      variant="ghost"
+                      :icon="showPassword ? 'i-mdi-eye-off-outline' : 'i-mdi-eye-outline'"
+                      aria-label="Toggle password visibility"
+                      @click="showPassword = !showPassword"
+                    />
+                  </template>
+                </UInput>
+              </UFormField>
+
+              <div class="flex justify-end text-xs">
+                <NuxtLink
+                  to="/admin/forgot-password"
+                  class="font-bold text-primary hover:underline"
+                >
+                  Forgot password?
+                </NuxtLink>
+              </div>
+
+              <UButton
+                type="submit"
+                block
+                size="xl"
+                color="primary"
+                variant="solid"
+                icon="i-mdi-shield-check-outline"
+                :label="
+                  mode === 'signin' ? 'Sign In to Admin Portal' : 'Activate & Enter Admin Portal'
+                "
+                class="min-h-12 rounded-2xl font-extrabold"
+                :loading="loading"
+              />
+            </UForm>
+
+            <div class="flex items-center gap-3">
+              <USeparator class="flex-1" />
+              <span class="text-xs font-medium text-muted">or staff SSO</span>
+              <USeparator class="flex-1" />
+            </div>
+
+            <UButton
+              block
+              size="xl"
+              color="neutral"
+              variant="outline"
+              icon="i-logos-google-icon"
+              label="Continue with Staff Google Account"
+              class="min-h-12 rounded-2xl font-bold"
+              :loading="googleLoading"
+              @click="handleGoogleLogin"
+            />
           </div>
-          <UButton
-            type="submit"
-            block
-            size="lg"
-            color="primary"
-            variant="solid"
-            icon="i-mdi-shield-check-outline"
-            :label="mode === 'signin' ? 'Sign In to Admin Portal' : 'Activate & Enter Admin Portal'"
-            class="rounded-full font-bold"
-            :loading="loading"
-          />
-        </UForm>
 
-        <USeparator label="OR" />
-
-        <UButton
-          block
-          size="lg"
-          color="neutral"
-          variant="outline"
-          icon="i-logos-google-icon"
-          label="Continue with Staff Google Account"
-          class="rounded-full font-semibold"
-          :loading="googleLoading"
-          @click="handleGoogleLogin"
-        />
+          <footer class="flex items-center justify-between text-xs text-muted">
+            <span>Trove Operations Security</span>
+            <span>Need access? Contact a Super Admin</span>
+          </footer>
+        </section>
       </div>
-    </main>
+    </div>
   </UApp>
 </template>

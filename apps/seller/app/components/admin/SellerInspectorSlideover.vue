@@ -221,7 +221,6 @@ async function overrideRental(id: string, status: 'returned' | 'cancelled') {
   }
 }
 </script>
-
 <template>
   <USlideover
     v-model:open="inspectorOpen"
@@ -231,99 +230,126 @@ async function overrideRental(id: string, status: 'returned' | 'cancelled') {
   >
     <template #body>
       <div v-if="loading" class="space-y-4">
-        <USkeleton class="h-28 rounded-2xl" />
-        <USkeleton class="h-44 rounded-2xl" />
-        <USkeleton class="h-60 rounded-2xl" />
+        <USkeleton class="h-36 rounded-3xl" />
+        <USkeleton class="h-12 rounded-2xl" />
+        <USkeleton class="h-60 rounded-3xl" />
       </div>
 
       <div v-else-if="inspectorData" class="space-y-5">
-        <!-- Balance Summary Strip -->
-        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div class="rounded-xl border border-success/40 bg-success/10 p-3">
-            <div class="text-[11px] font-semibold text-success">Available Balance</div>
-            <div class="mt-0.5 text-base font-extrabold text-highlighted">
-              {{ formatPrice(inspectorData.balances.availableBalance) }}
-            </div>
+        <!-- Dark Treasury & Escrow Summary Banner -->
+        <div class="rounded-3xl bg-slate-950 p-4 text-white shadow-md sm:p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3">
+            <UBadge
+              :color="inspectorData.seller.is_verified ? 'success' : 'warning'"
+              variant="subtle"
+              size="sm"
+              :icon="
+                inspectorData.seller.is_verified
+                  ? 'i-mdi-check-decagram'
+                  : 'i-mdi-shield-alert-outline'
+              "
+              :label="inspectorData.seller.is_verified ? 'Verified Merchant' : 'Unverified Store'"
+              class="font-extrabold"
+            />
+            <span class="text-xs text-slate-400">
+              {{
+                [inspectorData.seller.city, inspectorData.seller.state]
+                  .filter(Boolean)
+                  .join(', ') || 'Nigeria'
+              }}
+            </span>
           </div>
 
-          <div class="rounded-xl border border-default bg-elevated/40 p-3">
-            <div class="text-[11px] text-muted">In Escrow</div>
-            <div class="mt-0.5 text-base font-extrabold text-warning">
-              {{ formatPrice(inspectorData.balances.inEscrow) }}
+          <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <div class="rounded-2xl border border-emerald-400/30 bg-emerald-500/15 p-3">
+              <div class="text-[11px] font-semibold text-emerald-300">Available</div>
+              <div class="mt-0.5 truncate text-base font-extrabold text-emerald-400">
+                {{ formatPrice(inspectorData.balances.availableBalance) }}
+              </div>
             </div>
-          </div>
 
-          <div class="rounded-xl border border-default bg-elevated/40 p-3">
-            <div class="text-[11px] text-muted">Pending Payouts</div>
-            <div class="mt-0.5 text-base font-extrabold text-info">
-              {{ formatPrice(inspectorData.balances.pendingPayouts) }}
+            <div class="rounded-2xl border border-white/15 bg-white/5 p-3">
+              <div class="text-[11px] text-amber-300">In Escrow</div>
+              <div class="mt-0.5 truncate text-base font-extrabold text-amber-400">
+                {{ formatPrice(inspectorData.balances.inEscrow) }}
+              </div>
             </div>
-          </div>
 
-          <div class="rounded-xl border border-default bg-elevated/40 p-3">
-            <div class="text-[11px] text-muted">Total Paid Out</div>
-            <div class="mt-0.5 text-base font-extrabold text-highlighted">
-              {{ formatPrice(inspectorData.balances.totalWithdrawn) }}
+            <div class="rounded-2xl border border-white/15 bg-white/5 p-3">
+              <div class="text-[11px] text-sky-300">Pending Payouts</div>
+              <div class="mt-0.5 truncate text-base font-extrabold text-sky-400">
+                {{ formatPrice(inspectorData.balances.pendingPayouts) }}
+              </div>
+            </div>
+
+            <div class="rounded-2xl border border-white/15 bg-white/5 p-3">
+              <div class="text-[11px] text-slate-300">Total Paid Out</div>
+              <div class="mt-0.5 truncate text-base font-extrabold text-white">
+                {{ formatPrice(inspectorData.balances.totalWithdrawn) }}
+              </div>
             </div>
           </div>
         </div>
 
-        <!-- Inner Navigation Tabs -->
-        <div class="flex flex-wrap gap-1.5 border-b border-default pb-2.5">
+        <!-- Touch-Friendly Inner Navigation Tabs -->
+        <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           <UButton
-            size="xs"
+            size="md"
             :color="innerTab === 'overview' ? 'primary' : 'neutral'"
-            :variant="innerTab === 'overview' ? 'solid' : 'ghost'"
-            label="Bank & Store Info"
-            class="rounded-full"
+            :variant="innerTab === 'overview' ? 'solid' : 'outline'"
+            label="Bank & Store"
+            class="min-h-10 justify-center rounded-full px-4 font-bold"
             @click="innerTab = 'overview'"
           />
           <UButton
-            size="xs"
+            size="md"
             :color="innerTab === 'payouts' ? 'primary' : 'neutral'"
-            :variant="innerTab === 'payouts' ? 'solid' : 'ghost'"
+            :variant="innerTab === 'payouts' ? 'solid' : 'outline'"
             :label="`Withdrawals (${inspectorData.payouts.length})`"
-            class="rounded-full"
+            class="min-h-10 justify-center rounded-full px-4 font-bold"
             @click="innerTab = 'payouts'"
           />
           <UButton
-            size="xs"
+            size="md"
             :color="innerTab === 'orders' ? 'primary' : 'neutral'"
-            :variant="innerTab === 'orders' ? 'solid' : 'ghost'"
-            :label="`Order Items (${inspectorData.orderItems.length})`"
-            class="rounded-full"
+            :variant="innerTab === 'orders' ? 'solid' : 'outline'"
+            :label="`Orders (${inspectorData.orderItems.length})`"
+            class="min-h-10 justify-center rounded-full px-4 font-bold"
             @click="innerTab = 'orders'"
           />
           <UButton
-            size="xs"
+            size="md"
             :color="innerTab === 'rentals' ? 'primary' : 'neutral'"
-            :variant="innerTab === 'rentals' ? 'solid' : 'ghost'"
+            :variant="innerTab === 'rentals' ? 'solid' : 'outline'"
             :label="`Rentals (${inspectorData.rentalBookings.length})`"
-            class="rounded-full"
+            class="min-h-10 justify-center rounded-full px-4 font-bold"
             @click="innerTab = 'rentals'"
           />
         </div>
 
         <!-- TAB A: BANK DETAILS & STORE PROFILE -->
         <div v-if="innerTab === 'overview'" class="space-y-4">
-          <div class="space-y-2.5 rounded-2xl border border-default bg-default p-4 text-xs">
-            <div class="flex items-center justify-between">
-              <span class="font-bold text-highlighted">Saved Payout Bank Account</span>
+          <div
+            class="space-y-3 rounded-3xl border border-default bg-default p-4 text-xs shadow-2xs"
+          >
+            <div class="flex items-center justify-between border-b border-default pb-2.5">
+              <span class="text-sm font-extrabold text-highlighted">Saved Payout Bank Account</span>
               <UBadge
                 :color="inspectorData.seller.payout_account_number ? 'success' : 'warning'"
                 variant="subtle"
-                size="xs"
+                size="sm"
                 :label="inspectorData.seller.payout_account_number ? 'Configured' : 'Not Set'"
+                class="font-bold"
               />
             </div>
 
             <div
               v-if="inspectorData.seller.payout_account_number"
-              class="grid grid-cols-2 gap-2 pt-1"
+              class="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2"
             >
               <div>
                 <span class="text-muted">Bank Name:</span>
-                <div class="font-bold text-highlighted">
+                <div class="mt-0.5 font-extrabold text-highlighted">
                   {{ inspectorData.seller.payout_bank_name }} ({{
                     inspectorData.seller.payout_bank_code || 'N/A'
                   }})
@@ -331,13 +357,13 @@ async function overrideRental(id: string, status: 'returned' | 'cancelled') {
               </div>
               <div>
                 <span class="text-muted">Account Number:</span>
-                <div class="font-mono text-sm font-extrabold text-primary">
+                <div class="mt-0.5 font-mono text-base font-extrabold text-primary">
                   {{ inspectorData.seller.payout_account_number }}
                 </div>
               </div>
-              <div class="col-span-2">
+              <div class="sm:col-span-2">
                 <span class="text-muted">Account Holder Name:</span>
-                <div class="font-bold text-highlighted">
+                <div class="mt-0.5 font-extrabold text-highlighted">
                   {{ inspectorData.seller.payout_account_name }}
                 </div>
               </div>
@@ -347,24 +373,28 @@ async function overrideRental(id: string, status: 'returned' | 'cancelled') {
             </p>
           </div>
 
-          <div class="space-y-2 rounded-2xl border border-default bg-default p-4 text-xs">
-            <div class="font-bold text-highlighted">Owner Contact & Store Metadata</div>
-            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div
+            class="space-y-3 rounded-3xl border border-default bg-default p-4 text-xs shadow-2xs"
+          >
+            <div class="border-b border-default pb-2.5 text-sm font-extrabold text-highlighted">
+              Owner Contact & Store Metadata
+            </div>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <span class="text-muted">Owner Name:</span>
-                <div class="font-medium text-highlighted">
+                <div class="mt-0.5 font-bold text-highlighted">
                   {{ inspectorData.ownerProfile?.full_name || 'N/A' }}
                 </div>
               </div>
               <div>
                 <span class="text-muted">Owner Email:</span>
-                <div class="font-medium text-highlighted">
+                <div class="mt-0.5 font-bold text-highlighted">
                   {{ inspectorData.ownerProfile?.email || 'N/A' }}
                 </div>
               </div>
               <div>
                 <span class="text-muted">Phone Number:</span>
-                <div class="font-medium text-highlighted">
+                <div class="mt-0.5 font-bold text-highlighted">
                   {{
                     inspectorData.ownerProfile?.phone_number || inspectorData.seller.phone || 'N/A'
                   }}
@@ -372,7 +402,7 @@ async function overrideRental(id: string, status: 'returned' | 'cancelled') {
               </div>
               <div>
                 <span class="text-muted">Location:</span>
-                <div class="font-medium text-highlighted">
+                <div class="mt-0.5 font-bold text-highlighted">
                   {{
                     [inspectorData.seller.city, inspectorData.seller.state]
                       .filter(Boolean)
@@ -383,21 +413,20 @@ async function overrideRental(id: string, status: 'returned' | 'cancelled') {
             </div>
           </div>
         </div>
-
         <!-- TAB B: PAYOUT LEDGER -->
-        <div v-else-if="innerTab === 'payouts'" class="space-y-2.5">
-          <p v-if="inspectorData.payouts.length === 0" class="py-8 text-center text-xs text-muted">
+        <div v-else-if="innerTab === 'payouts'" class="space-y-3">
+          <p v-if="inspectorData.payouts.length === 0" class="py-10 text-center text-xs text-muted">
             No withdrawal requests from this merchant.
           </p>
           <div
             v-for="p in inspectorData.payouts"
             :key="p.id"
-            class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-default p-3 text-xs"
+            class="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-default bg-default p-4 text-xs shadow-2xs"
           >
-            <div>
-              <div class="font-bold text-highlighted">
+            <div class="space-y-1">
+              <div class="text-sm font-extrabold text-highlighted">
                 {{ formatPrice(Number(p.amount)) }} •
-                <span class="font-mono text-muted">{{ p.reference }}</span>
+                <span class="font-mono text-xs font-normal text-muted">{{ p.reference }}</span>
               </div>
               <div class="text-muted">
                 {{ p.bank_name }} — {{ p.account_number }} ({{ p.account_name }})
@@ -412,21 +441,23 @@ async function overrideRental(id: string, status: 'returned' | 'cancelled') {
                 p.status === 'paid' ? 'success' : p.status === 'rejected' ? 'error' : 'warning'
               "
               variant="subtle"
-              class="uppercase"
+              size="sm"
+              class="font-extrabold uppercase"
             >
               {{ p.status }}
             </UBadge>
           </div>
         </div>
+
         <!-- TAB C: RETAIL ORDER ITEMS (WITH SEARCH & FULFILLMENT FILTERS) -->
         <div v-else-if="innerTab === 'orders'" class="space-y-3">
           <div
-            class="grid grid-cols-1 gap-2 rounded-xl border border-default bg-muted/20 p-3 sm:grid-cols-12"
+            class="grid grid-cols-1 gap-2.5 rounded-2xl border border-default bg-elevated/40 p-3 sm:grid-cols-12"
           >
             <div class="sm:col-span-5">
               <UInput
                 v-model="orderSearch"
-                size="xs"
+                size="md"
                 icon="i-mdi-magnify"
                 placeholder="Order ID, tx_ref, flw_ref or item..."
                 class="w-full"
@@ -435,7 +466,7 @@ async function overrideRental(id: string, status: 'returned' | 'cancelled') {
             <div class="sm:col-span-4">
               <USelect
                 v-model="orderFulfillmentFilter"
-                size="xs"
+                size="md"
                 :items="[
                   { label: 'All Fulfillment', value: 'all' },
                   { label: 'Pending', value: 'pending' },
@@ -451,7 +482,7 @@ async function overrideRental(id: string, status: 'returned' | 'cancelled') {
             <div class="sm:col-span-3">
               <USelect
                 v-model="orderPaymentFilter"
-                size="xs"
+                size="md"
                 :items="[
                   { label: 'All Payments', value: 'all' },
                   { label: 'Paid', value: 'paid' },
@@ -463,25 +494,25 @@ async function overrideRental(id: string, status: 'returned' | 'cancelled') {
             </div>
           </div>
 
-          <p v-if="filteredOrderItems.length === 0" class="py-8 text-center text-xs text-muted">
+          <p v-if="filteredOrderItems.length === 0" class="py-10 text-center text-xs text-muted">
             No matching retail order items found.
           </p>
 
           <div
             v-for="oi in filteredOrderItems"
             :key="oi.id"
-            class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-default p-3 text-xs"
+            class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-default bg-default p-4 text-xs shadow-2xs"
           >
             <div class="space-y-1">
               <div class="flex flex-wrap items-center gap-1.5">
-                <span class="font-bold text-highlighted">
+                <span class="text-sm font-extrabold text-highlighted">
                   {{ oi.items?.name || 'Item' }} × {{ oi.quantity }}
                 </span>
                 <UBadge
                   :color="oi.orders?.status === 'paid' ? 'success' : 'warning'"
                   variant="subtle"
                   size="xs"
-                  class="uppercase"
+                  class="font-bold uppercase"
                 >
                   {{ oi.orders?.status || 'pending' }}
                 </UBadge>
@@ -495,7 +526,7 @@ async function overrideRental(id: string, status: 'returned' | 'cancelled') {
                   "
                   variant="outline"
                   size="xs"
-                  class="uppercase"
+                  class="font-bold uppercase"
                 >
                   {{ oi.fulfillment_status }}
                 </UBadge>
@@ -503,7 +534,9 @@ async function overrideRental(id: string, status: 'returned' | 'cancelled') {
               <div class="text-muted">
                 Order
                 <span class="font-mono font-semibold text-highlighted">{{ oi.order_id }}</span> •
-                {{ formatPrice(Number(oi.subtotal ?? oi.quantity * oi.unit_price)) }}
+                <strong class="text-primary">
+                  {{ formatPrice(Number(oi.subtotal ?? oi.quantity * oi.unit_price)) }}
+                </strong>
               </div>
               <div
                 v-if="oi.orders?.tx_ref || oi.orders?.flw_ref"
@@ -516,38 +549,38 @@ async function overrideRental(id: string, status: 'returned' | 'cancelled') {
 
             <div
               v-if="oi.fulfillment_status !== 'delivered' && oi.fulfillment_status !== 'cancelled'"
-              class="flex gap-1.5"
+              class="flex gap-2"
             >
               <UButton
-                size="xs"
+                size="md"
                 color="success"
-                variant="outline"
+                variant="soft"
                 label="Force Deliver"
-                class="rounded-full"
+                class="min-h-10 rounded-full px-4 font-bold"
                 :loading="actionBusyId === oi.id"
                 @click="overrideOrderItem(oi.id, 'delivered')"
               />
               <UButton
-                size="xs"
+                size="md"
                 color="error"
                 variant="ghost"
                 label="Cancel"
+                class="min-h-10 rounded-full px-3 font-bold"
                 :loading="actionBusyId === oi.id"
                 @click="overrideOrderItem(oi.id, 'cancelled')"
               />
             </div>
           </div>
         </div>
-
         <!-- TAB D: RENTAL BOOKINGS (WITH SEARCH & STATUS FILTERS) -->
         <div v-else class="space-y-3">
           <div
-            class="grid grid-cols-1 gap-2 rounded-xl border border-default bg-muted/20 p-3 sm:grid-cols-12"
+            class="grid grid-cols-1 gap-2.5 rounded-2xl border border-default bg-elevated/40 p-3 sm:grid-cols-12"
           >
             <div class="sm:col-span-5">
               <UInput
                 v-model="rentalSearch"
-                size="xs"
+                size="md"
                 icon="i-mdi-magnify"
                 placeholder="Booking code, tx_ref, title or renter..."
                 class="w-full"
@@ -556,7 +589,7 @@ async function overrideRental(id: string, status: 'returned' | 'cancelled') {
             <div class="sm:col-span-4">
               <USelect
                 v-model="rentalStatusFilter"
-                size="xs"
+                size="md"
                 :items="[
                   { label: 'All Statuses', value: 'all' },
                   { label: 'Pending', value: 'pending' },
@@ -572,7 +605,7 @@ async function overrideRental(id: string, status: 'returned' | 'cancelled') {
             <div class="sm:col-span-3">
               <USelect
                 v-model="rentalPaymentFilter"
-                size="xs"
+                size="md"
                 :items="[
                   { label: 'All Payments', value: 'all' },
                   { label: 'Paid', value: 'paid' },
@@ -584,18 +617,21 @@ async function overrideRental(id: string, status: 'returned' | 'cancelled') {
             </div>
           </div>
 
-          <p v-if="filteredRentalBookings.length === 0" class="py-8 text-center text-xs text-muted">
+          <p
+            v-if="filteredRentalBookings.length === 0"
+            class="py-10 text-center text-xs text-muted"
+          >
             No matching rental bookings found.
           </p>
 
           <div
             v-for="rb in filteredRentalBookings"
             :key="rb.id"
-            class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-default p-3 text-xs"
+            class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-default bg-default p-4 text-xs shadow-2xs"
           >
             <div class="space-y-1">
               <div class="flex flex-wrap items-center gap-1.5">
-                <span class="font-bold text-highlighted">
+                <span class="text-sm font-extrabold text-highlighted">
                   {{ rb.rental_listings?.title || 'Rental' }}
                 </span>
                 <span class="font-mono text-muted">({{ rb.booking_code }})</span>
@@ -603,38 +639,42 @@ async function overrideRental(id: string, status: 'returned' | 'cancelled') {
                   :color="rb.payment_status === 'paid' ? 'success' : 'warning'"
                   variant="subtle"
                   size="xs"
-                  class="uppercase"
+                  class="font-bold uppercase"
                 >
                   {{ rb.payment_status }}
                 </UBadge>
-                <UBadge color="secondary" variant="outline" size="xs" class="uppercase">
+                <UBadge color="secondary" variant="outline" size="xs" class="font-bold uppercase">
                   {{ rb.status }}
                 </UBadge>
               </div>
               <div class="text-muted">
-                Renter: {{ rb.profiles?.full_name || rb.profiles?.email || 'Renter' }} •
-                {{ formatPrice(Number(rb.total_amount)) }}
+                Renter:
+                <strong class="text-highlighted">
+                  {{ rb.profiles?.full_name || rb.profiles?.email || 'Renter' }}
+                </strong>
+                • <strong class="text-primary">{{ formatPrice(Number(rb.total_amount)) }}</strong>
               </div>
               <div v-if="rb.tx_ref" class="font-mono text-[11px] text-dimmed">
                 tx_ref: {{ rb.tx_ref }}
               </div>
             </div>
 
-            <div v-if="rb.status !== 'returned' && rb.status !== 'cancelled'" class="flex gap-1.5">
+            <div v-if="rb.status !== 'returned' && rb.status !== 'cancelled'" class="flex gap-2">
               <UButton
-                size="xs"
+                size="md"
                 color="secondary"
-                variant="outline"
+                variant="soft"
                 label="Mark Returned"
-                class="rounded-full"
+                class="min-h-10 rounded-full px-4 font-bold"
                 :loading="actionBusyId === rb.id"
                 @click="overrideRental(rb.id, 'returned')"
               />
               <UButton
-                size="xs"
+                size="md"
                 color="error"
                 variant="ghost"
                 label="Cancel"
+                class="min-h-10 rounded-full px-3 font-bold"
                 :loading="actionBusyId === rb.id"
                 @click="overrideRental(rb.id, 'cancelled')"
               />

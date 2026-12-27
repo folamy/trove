@@ -175,14 +175,13 @@ function getRoleBadgeColor(role?: string | null) {
   return 'info' as const
 }
 </script>
-
 <template>
   <div class="space-y-5">
     <!-- Authorize New Staff Email Card -->
-    <div class="space-y-4 rounded-2xl border border-default bg-default p-5">
+    <div class="space-y-4 rounded-3xl border border-default bg-default p-4 shadow-xs sm:p-6">
       <div>
-        <h2 class="text-base font-bold text-highlighted">Authorize Staff Member</h2>
-        <p class="text-xs text-muted">
+        <h2 class="text-base font-extrabold text-highlighted">Authorize New Staff Member</h2>
+        <p class="mt-0.5 text-xs text-muted">
           Only emails listed here can sign in or register through <strong>/admin/login</strong>. If
           the staff member already has a Trove account, access is granted immediately.
         </p>
@@ -192,6 +191,7 @@ function getRoleBadgeColor(role?: string | null) {
         <UFormField label="Staff Google / Work Email *" class="sm:col-span-5">
           <UInput
             v-model="inviteForm.email"
+            size="lg"
             type="email"
             icon="i-mdi-email-plus-outline"
             placeholder="staff@trove.cv"
@@ -202,6 +202,7 @@ function getRoleBadgeColor(role?: string | null) {
         <UFormField label="Assigned Admin Role *" class="sm:col-span-4">
           <USelect
             v-model="inviteForm.adminRole"
+            size="lg"
             :items="roleOptions"
             value-key="value"
             class="w-full"
@@ -212,11 +213,12 @@ function getRoleBadgeColor(role?: string | null) {
           <UButton
             type="submit"
             block
+            size="lg"
             color="primary"
             variant="solid"
             icon="i-mdi-shield-plus-outline"
             label="Authorize Email"
-            class="rounded-full font-bold"
+            class="min-h-11 rounded-2xl font-extrabold"
             :loading="inviting"
             :disabled="inviting || !inviteForm.email.trim()"
           />
@@ -227,34 +229,32 @@ function getRoleBadgeColor(role?: string | null) {
     <!-- Pending Allowlist Invites -->
     <div
       v-if="teamData.pendingInvites.length > 0"
-      class="space-y-3 rounded-2xl border border-warning/40 bg-warning/5 p-5"
+      class="space-y-3 rounded-3xl border border-warning/40 bg-warning/5 p-4 sm:p-6"
     >
-      <div class="flex items-center justify-between">
-        <div>
-          <h3 class="text-sm font-bold text-highlighted">
-            Authorized Allowlist — Awaiting First Sign-In ({{ teamData.pendingInvites.length }})
-          </h3>
-          <p class="text-xs text-muted">
-            These staff emails are pre-approved and will receive their assigned role automatically
-            when they sign in at <strong>/admin/login</strong>.
-          </p>
-        </div>
+      <div>
+        <h3 class="text-sm font-extrabold text-highlighted">
+          Authorized Allowlist — Awaiting First Sign-In ({{ teamData.pendingInvites.length }})
+        </h3>
+        <p class="text-xs text-muted">
+          These staff emails are pre-approved and will receive their assigned role automatically
+          when they sign in at <strong>/admin/login</strong>.
+        </p>
       </div>
 
-      <div class="divide-y divide-default rounded-xl border border-default bg-default">
+      <div class="divide-y divide-default rounded-2xl border border-default bg-default">
         <div
           v-for="inv in teamData.pendingInvites"
           :key="inv.email"
-          class="flex flex-wrap items-center justify-between gap-3 p-3.5 text-xs"
+          class="flex flex-wrap items-center justify-between gap-3 p-4 text-xs"
         >
-          <div class="space-y-0.5">
-            <div class="flex items-center gap-2">
-              <span class="font-bold text-highlighted">{{ inv.email }}</span>
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-sm font-extrabold text-highlighted">{{ inv.email }}</span>
               <UBadge
                 :color="getRoleBadgeColor(inv.admin_role)"
                 variant="subtle"
                 size="xs"
-                class="uppercase"
+                class="font-extrabold uppercase"
               >
                 {{ inv.admin_role.replace('_', ' ') }}
               </UBadge>
@@ -265,12 +265,12 @@ function getRoleBadgeColor(role?: string | null) {
           </div>
 
           <UButton
-            size="xs"
+            size="md"
             color="error"
-            variant="ghost"
+            variant="soft"
             icon="i-mdi-close-circle-outline"
             label="Remove Invite"
-            class="rounded-full"
+            class="min-h-10 rounded-full px-4 font-bold"
             :loading="busyEmail === inv.email"
             @click="handleRevokeAccess(inv.email, true)"
           />
@@ -279,21 +279,22 @@ function getRoleBadgeColor(role?: string | null) {
     </div>
 
     <!-- Active Admin Team Members -->
-    <div class="space-y-3 rounded-2xl border border-default bg-default p-5">
-      <div class="flex items-center justify-between">
+    <div class="space-y-3 rounded-3xl border border-default bg-default p-4 shadow-xs sm:p-6">
+      <div class="flex items-center justify-between border-b border-default pb-3.5">
         <div>
-          <h3 class="text-base font-bold text-highlighted">
+          <h3 class="text-base font-extrabold text-highlighted">
             Active Admin Staff ({{ teamData.activeAdmins.length }})
           </h3>
           <p class="text-xs text-muted">Manage active team roles or revoke access</p>
         </div>
 
         <UButton
-          round
-          size="xs"
+          size="md"
           color="neutral"
           variant="outline"
           icon="i-mdi-refresh"
+          aria-label="Refresh team"
+          class="min-h-10 min-w-10 justify-center rounded-xl"
           :loading="status === 'pending'"
           @click="refresh()"
         />
@@ -303,18 +304,18 @@ function getRoleBadgeColor(role?: string | null) {
         <div
           v-for="member in teamData.activeAdmins"
           :key="member.id"
-          class="flex flex-wrap items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0 text-xs"
+          class="flex flex-col justify-between gap-3 py-4 text-xs first:pt-1 last:pb-1 sm:flex-row sm:items-center"
         >
-          <div class="space-y-0.5">
+          <div class="space-y-1">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="text-sm font-bold text-highlighted">
+              <span class="text-sm font-extrabold text-highlighted">
                 {{ member.full_name || 'Staff Member' }}
               </span>
               <UBadge
                 :color="getRoleBadgeColor(member.admin_role)"
                 variant="subtle"
                 size="xs"
-                class="uppercase"
+                class="font-extrabold uppercase"
               >
                 {{ (member.admin_role || 'support_admin').replace('_', ' ') }}
               </UBadge>
@@ -324,6 +325,7 @@ function getRoleBadgeColor(role?: string | null) {
                 variant="soft"
                 size="xs"
                 label="You"
+                class="font-bold"
               />
             </div>
             <div class="text-muted">{{ member.email }}</div>
@@ -341,19 +343,19 @@ function getRoleBadgeColor(role?: string | null) {
                 { label: 'Super Admin', value: 'super_admin' }
               ]"
               value-key="value"
-              size="xs"
-              class="w-40"
+              size="md"
+              class="w-44"
               :disabled="busyEmail === member.email"
               @update:model-value="val => handleRoleChange(member.email, val as AdminRole)"
             />
 
             <UButton
-              size="xs"
+              size="md"
               color="error"
               variant="outline"
               icon="i-mdi-account-remove-outline"
               label="Revoke"
-              class="rounded-full"
+              class="min-h-10 rounded-full px-4 font-bold"
               :loading="busyEmail === member.email"
               @click="handleRevokeAccess(member.email, false)"
             />

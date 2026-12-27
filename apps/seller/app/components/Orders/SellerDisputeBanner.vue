@@ -71,31 +71,42 @@ async function handleSendResponse() {
 
 <template>
   <div
-    class="space-y-2.5 rounded-xl border p-3.5 text-xs"
+    class="space-y-3 rounded-2xl border p-4 text-xs sm:p-4.5"
     :class="
       dispute.status === 'resolved'
-        ? 'border-success/30 bg-success/10'
-        : 'border-error/30 bg-error/10'
+        ? 'border-success/35 bg-success/10'
+        : 'border-error/35 bg-error/10'
     "
   >
     <!-- Header Row -->
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <div class="flex flex-wrap items-center gap-1.5">
-        <UIcon
-          :name="
-            dispute.status === 'resolved'
-              ? 'i-mdi-check-circle-outline'
-              : 'i-mdi-alert-circle-outline'
-          "
-          class="size-4 shrink-0"
-          :class="dispute.status === 'resolved' ? 'text-success' : 'text-error'"
-        />
+    <div class="flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex flex-wrap items-center gap-2">
         <span
-          class="font-bold"
-          :class="dispute.status === 'resolved' ? 'text-success' : 'text-error'"
+          class="grid size-8 shrink-0 place-items-center rounded-xl"
+          :class="
+            dispute.status === 'resolved' ? 'bg-success/15 text-success' : 'bg-error/15 text-error'
+          "
         >
-          Buyer Reported Issue: {{ reasonLabels[dispute.reason] ?? dispute.reason }}
+          <UIcon
+            :name="
+              dispute.status === 'resolved'
+                ? 'i-mdi-check-circle-outline'
+                : 'i-mdi-alert-circle-outline'
+            "
+            class="size-4.5"
+          />
         </span>
+
+        <div>
+          <div
+            class="text-xs font-extrabold sm:text-sm"
+            :class="dispute.status === 'resolved' ? 'text-success' : 'text-error'"
+          >
+            {{ reasonLabels[dispute.reason] ?? dispute.reason }}
+          </div>
+          <div class="text-[11px] text-muted">Buyer Reported Delivery Issue</div>
+        </div>
+
         <UBadge
           :color="
             dispute.status === 'resolved'
@@ -106,7 +117,7 @@ async function handleSendResponse() {
           "
           variant="subtle"
           size="xs"
-          class="uppercase"
+          class="font-extrabold uppercase"
         >
           {{ dispute.status.replace('_', ' ') }}
         </UBadge>
@@ -114,32 +125,34 @@ async function handleSendResponse() {
 
       <UButton
         v-if="!isReplying && dispute.status !== 'resolved'"
-        size="xs"
+        size="md"
         color="primary"
-        variant="outline"
+        variant="soft"
         icon="i-mdi-reply"
         :label="dispute.seller_response ? 'Edit Response' : 'Reply to Buyer'"
-        class="rounded-full"
+        class="min-h-10 rounded-full px-4 font-bold"
         @click="openReply"
       />
     </div>
 
     <!-- Buyer Description -->
-    <p class="whitespace-pre-line leading-relaxed text-default">
+    <p class="whitespace-pre-line rounded-xl bg-default/75 p-3 leading-relaxed text-default">
       {{ dispute.description }}
     </p>
 
     <!-- Existing Seller Response -->
     <div
       v-if="dispute.seller_response && !isReplying"
-      class="rounded-lg border border-default bg-default/85 p-2.5 text-default"
+      class="rounded-xl border border-default bg-default p-3 text-default shadow-2xs"
     >
-      <span class="font-bold text-highlighted">Your Response: </span>
-      <span class="whitespace-pre-line">{{ dispute.seller_response }}</span>
+      <div class="mb-1 text-[11px] font-extrabold tracking-wider text-primary uppercase">
+        Your Response
+      </div>
+      <div class="whitespace-pre-line leading-relaxed">{{ dispute.seller_response }}</div>
     </div>
 
     <!-- Inline Reply Form -->
-    <form v-if="isReplying" class="space-y-2 pt-1" @submit.prevent="handleSendResponse">
+    <form v-if="isReplying" class="space-y-2.5 pt-1" @submit.prevent="handleSendResponse">
       <UTextarea
         v-model="replyText"
         :rows="3"
@@ -149,21 +162,22 @@ async function handleSendResponse() {
 
       <div class="flex justify-end gap-2">
         <UButton
-          size="xs"
+          size="md"
           color="neutral"
           variant="ghost"
           label="Cancel"
+          class="min-h-10 rounded-full px-4 font-bold"
           :disabled="saving"
           @click="isReplying = false"
         />
         <UButton
           type="submit"
-          size="xs"
+          size="md"
           color="primary"
           variant="solid"
           icon="i-mdi-send"
           label="Send Response"
-          class="rounded-full font-semibold"
+          class="min-h-10 rounded-full px-5 font-extrabold"
           :loading="saving"
         />
       </div>

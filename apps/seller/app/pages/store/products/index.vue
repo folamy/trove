@@ -378,6 +378,7 @@ function getItemThumb(item: ItemRow): string {
                 class="min-h-10 flex-1 justify-center rounded-xl font-bold"
                 :loading="togglingIds[item.item_id]"
                 @click="handleTogglePublish(item)"
+                :ui="{ label: 'hidden sm:inline-flex' }"
               />
               <UButton
                 :to="`/store/products/${item.item_id}`"
