@@ -82,6 +82,12 @@ export default defineNuxtConfig({
       colors: ['primary', 'secondary', 'accent', 'info', 'success', 'warning', 'error']
     }
   },
+  icon: {
+    serverBundle: {
+      collections: ['mdi']
+    },
+    clientBundle: { scan: true }
+  },
   app: {
     head: {
       link: [

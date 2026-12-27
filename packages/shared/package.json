@@ -15,7 +15,6 @@
     "db:generate": "supabase gen types typescript --remote=lnquodntgcsrbjievffz --schema public > shared/types/database.types.ts"
   },
   "dependencies": {
-    "@iconify-json/mdi": "^1.2.3",
     "@nuxt/ui": "^4.13.2",
     "@nuxtjs/supabase": "^2.1.0",
     "@pinia/nuxt": "^1.0.3",
@@ -28,6 +27,7 @@
   },
   "devDependencies": {
     "@iconify-json/lucide": "^1.2.167",
+    "@iconify-json/mdi": "^1.2.3",
     "@nuxt/devtools": "^4.2.2",
     "@nuxt/eslint": "^1.17.0",
     "@types/node": "^24.19.1",

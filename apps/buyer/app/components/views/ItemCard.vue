@@ -160,7 +160,7 @@ function handleCardCartClick() {
             :icon="added ? 'i-mdi-check' : 'i-mdi-shopping-outline'"
             :aria-label="hasVariants ? 'Select options' : 'Add to cart'"
             :disabled="isOutOfStock"
-            class="transition hover:scale-105 sm:size-9"
+            class="transition hover:scale-105 sm:size-9 justify-center"
             @click.stop="handleCardCartClick"
           />
         </UTooltip>

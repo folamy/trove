@@ -34,34 +34,41 @@ const emit = defineEmits<{
 <template>
   <UModal :title="title" :close="{ onClick: () => emit('close', false) }">
     <template #body>
-      <div class="flex items-start gap-3">
+      <div class="flex items-start gap-3.5 py-1">
         <span
-          class="grid size-10 shrink-0 place-items-center rounded-full"
+          class="grid size-12 shrink-0 place-items-center rounded-2xl"
           :class="
-            confirmColor === 'error' ? 'bg-error/10 text-error' : 'bg-primary/10 text-primary'
+            confirmColor === 'error'
+              ? 'bg-error/10 text-error'
+              : confirmColor === 'success'
+                ? 'bg-success/10 text-success'
+                : 'bg-primary/10 text-primary'
           "
         >
-          <UIcon :name="icon" class="size-5" />
+          <UIcon :name="icon" class="size-6" />
         </span>
-        <p class="pt-1.5 text-sm leading-relaxed text-default">
+        <p class="pt-1 text-sm leading-relaxed text-default">
           {{ message }}
         </p>
       </div>
     </template>
 
     <template #footer>
-      <div class="flex w-full justify-end gap-2">
+      <div class="grid w-full grid-cols-2 gap-2.5 sm:flex sm:justify-end">
         <UButton
+          size="lg"
           color="neutral"
-          variant="ghost"
+          variant="outline"
           :label="cancelLabel"
+          class="min-h-11 justify-center rounded-2xl px-5 font-bold"
           @click="emit('close', false)"
         />
         <UButton
+          size="lg"
           :color="confirmColor"
           variant="solid"
           :label="confirmLabel"
-          class="rounded-full px-5 font-semibold"
+          class="min-h-11 justify-center rounded-2xl px-6 font-extrabold"
           @click="emit('close', true)"
         />
       </div>

@@ -23,6 +23,8 @@ interface NotificationRow {
 const config = useRuntimeConfig()
 const supabase = useSupabaseClient<Database>()
 const user = useSupabaseUser()
+const instanceId = useId()
+
 const uid = computed(() => user.value?.sub ?? user.value?.id ?? null)
 
 const open = ref(false)
@@ -36,6 +38,7 @@ const categoryIcons: Record<string, string> = {
   dispute: 'i-mdi-alert-circle-outline',
   job: 'i-mdi-briefcase-outline',
   rental: 'i-mdi-car-clock',
+  kitchen: 'i-mdi-silverware-fork-knife',
   system: 'i-mdi-bell-outline'
 }
 
@@ -60,7 +63,6 @@ async function fetchNotifications() {
 }
 
 function resolveNotificationTarget(rawLink: string): { isExternal: boolean; url: string } {
-  // If a full URL was stored, navigate externally
   if (/^https?:\/\//i.test(rawLink)) {
     return { isExternal: true, url: rawLink }
   }
@@ -71,12 +73,10 @@ function resolveNotificationTarget(rawLink: string): { isExternal: boolean; url:
   const path = rawLink.startsWith('/') ? rawLink : `/${rawLink}`
   const isSellerRoute = path === '/store' || path.startsWith('/store/')
 
-  // Seller app -> Buyer/Jobs/Rentals route
   if (props.portal === 'seller' && !isSellerRoute) {
     return { isExternal: true, url: `${buyerBase}${path}` }
   }
 
-  // Buyer app -> Seller route
   if (props.portal === 'buyer' && isSellerRoute) {
     return { isExternal: true, url: `${sellerBase}${path}` }
   }
@@ -140,7 +140,7 @@ function subscribeToNotifications(targetUid: string) {
   }
 
   channel = supabase
-    .channel(`notifications-${props.portal}-${targetUid}`)
+    .channel(`notifications-${props.portal}-${targetUid}-${instanceId}`)
     .on(
       'postgres_changes',
       {
@@ -162,7 +162,7 @@ function subscribeToNotifications(targetUid: string) {
         })
       }
     )
-    .subscribe((status, err) => {
+    .subscribe((_status, err) => {
       if (err) {
         console.error('[NotificationsBell] Realtime error:', err)
       }
@@ -206,46 +206,60 @@ onBeforeUnmount(() => {
     >
       <UButton
         round
+        size="md"
         color="neutral"
         variant="ghost"
         icon="i-mdi-bell-outline"
         aria-label="Notifications"
+        class="min-h-10 min-w-10 justify-center rounded-xl"
       />
     </UChip>
 
     <template #content>
-      <div class="w-80 max-w-[92vw] overflow-hidden rounded-2xl bg-default shadow-xl sm:w-96">
-        <div class="flex items-center justify-between border-b border-default px-4 py-3">
+      <div
+        class="w-88 max-w-[94vw] overflow-hidden rounded-3xl border border-default bg-default shadow-2xl sm:w-96"
+      >
+        <!-- Dark Header Strip -->
+        <div class="flex items-center justify-between bg-slate-950 px-4 py-3.5 text-white">
           <div class="flex items-center gap-2">
-            <span class="text-sm font-bold text-highlighted">Notifications</span>
-            <UBadge v-if="unreadCount > 0" color="primary" variant="subtle" size="xs">
+            <span class="text-sm font-extrabold text-white">Notifications</span>
+            <UBadge
+              v-if="unreadCount > 0"
+              color="primary"
+              variant="solid"
+              size="xs"
+              class="font-extrabold"
+            >
               {{ unreadCount }} new
             </UBadge>
           </div>
 
           <UButton
             v-if="unreadCount > 0"
-            size="xs"
+            size="sm"
             color="primary"
-            variant="ghost"
+            variant="soft"
             label="Mark all read"
+            class="min-h-8 rounded-full px-3 text-xs font-bold"
             @click="markAllRead"
           />
         </div>
 
         <div class="max-h-96 divide-y divide-default overflow-y-auto">
-          <div v-if="loading && notifications.length === 0" class="space-y-2 p-4">
-            <USkeleton v-for="n in 3" :key="n" class="h-14 rounded-xl" />
+          <div v-if="loading && notifications.length === 0" class="space-y-2.5 p-4">
+            <USkeleton v-for="n in 3" :key="n" class="h-16 rounded-2xl" />
           </div>
 
           <div
             v-else-if="notifications.length === 0"
-            class="flex flex-col items-center justify-center gap-1.5 px-4 py-10 text-center"
+            class="flex flex-col items-center justify-center gap-2 px-4 py-12 text-center"
           >
-            <UIcon name="i-mdi-bell-sleep-outline" class="size-9 text-dimmed" />
-            <p class="text-xs font-semibold text-highlighted">You're all caught up</p>
-            <p class="text-[11px] text-muted">
-              Order, delivery, and job alerts will appear here in real time.
+            <span class="grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary">
+              <UIcon name="i-mdi-bell-sleep-outline" class="size-7" />
+            </span>
+            <p class="text-sm font-extrabold text-highlighted">You're all caught up</p>
+            <p class="max-w-60 text-xs text-muted">
+              Order, delivery, kitchen, and job alerts will appear here in real time.
             </p>
           </div>
 
@@ -253,32 +267,32 @@ onBeforeUnmount(() => {
             v-for="item in notifications"
             :key="item.id"
             type="button"
-            class="flex w-full items-start gap-3 px-4 py-3 text-left transition hover:bg-elevated/60"
+            class="flex min-h-16 w-full items-start gap-3 px-4 py-3.5 text-left transition hover:bg-elevated/60 active:bg-elevated"
             :class="{ 'bg-primary/5': !item.is_read }"
             @click="markAsRead(item)"
           >
             <div
-              class="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full"
-              :class="!item.is_read ? 'bg-primary/15 text-primary' : 'bg-muted/40 text-muted'"
+              class="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-2xl"
+              :class="!item.is_read ? 'bg-primary/15 text-primary' : 'bg-elevated text-muted'"
             >
-              <UIcon :name="categoryIcons[item.category] ?? 'i-mdi-bell-outline'" class="size-4" />
+              <UIcon :name="categoryIcons[item.category] ?? 'i-mdi-bell-outline'" class="size-5" />
             </div>
 
             <div class="min-w-0 flex-1">
               <div class="flex items-center justify-between gap-2">
-                <span class="truncate text-xs font-bold text-highlighted">
+                <span class="truncate text-xs font-extrabold text-highlighted sm:text-sm">
                   {{ item.title }}
                 </span>
-                <span class="shrink-0 text-[10px] text-muted">
+                <span class="shrink-0 text-[11px] font-medium text-muted">
                   {{ formatTimeAgo(item.created_at) }}
                 </span>
               </div>
-              <p class="mt-0.5 line-clamp-2 text-xs text-muted">
+              <p class="mt-0.5 line-clamp-2 text-xs leading-relaxed text-muted">
                 {{ item.body }}
               </p>
             </div>
 
-            <span v-if="!item.is_read" class="mt-2 size-2 shrink-0 rounded-full bg-primary" />
+            <span v-if="!item.is_read" class="mt-2 size-2.5 shrink-0 rounded-full bg-primary" />
           </button>
         </div>
       </div>

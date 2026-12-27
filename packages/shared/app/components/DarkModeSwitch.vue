@@ -3,17 +3,23 @@
     color="neutral"
     variant="ghost"
     :ui="{
-      content: 'min-w-fit ring-0',
-      item: 'cursor-pointer',
-      base: 'size-9 p-0 flex items-center active:bg-tansparent bg-transparent justify-center rounded-full cursor-pointer',
-      // base: 'bg-transparent!  focus:bg-transparent  hover:bg-default! size-9 p-0 flex items-center justify-center rounded-md cursor-pointer',
-      leading: 'static inset-auto p-0 flex items-center justify-center',
+      content: 'min-w-36 rounded-2xl p-1 shadow-xl',
+      item: 'min-h-12 cursor-pointer rounded-xl font-semibold items-center',
+      base: 'flex size-10 sm:size-11 cursor-pointer items-center justify-center rounded-xl bg-transparent p-0 transition hover:bg-muted/70 active:scale-95',
+      leading: 'static inset-auto flex items-center justify-center p-0',
       trailing: 'hidden',
       value: 'hidden'
     }"
   >
     <template #fallback>
-      <UButton loading round variant="ghost" color="neutral" />
+      <UButton
+        loading
+        round
+        size="md"
+        variant="ghost"
+        color="neutral"
+        class="size-10 justify-center rounded-xl sm:size-11"
+      />
     </template>
   </UColorModeSelect>
 </template>

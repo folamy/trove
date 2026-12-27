@@ -119,7 +119,7 @@ async function handleVerifyOrSetup() {
 
     pwdVerified.value = uid.value
     const { sessionId } = await $fetch<{ ok: boolean; sessionId: string }>(
-      '/api/admin/claim-session',
+      '/api/admin/team/claim-session',
       {
         method: 'POST'
       }

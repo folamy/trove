@@ -35,6 +35,14 @@ const sortOptions = [
   { label: 'Price: High to Low', value: 'price_desc' }
 ]
 
+const hasActiveFilters = computed(
+  () =>
+    Boolean(debouncedSearch.value) ||
+    selectedCategory.value !== 'all' ||
+    inStockOnly.value ||
+    sortBy.value !== 'newest'
+)
+
 let searchTimer: ReturnType<typeof setTimeout> | null = null
 watch(search, val => {
   if (searchTimer) {
@@ -143,94 +151,154 @@ useSeoMeta({
 </script>
 <template>
   <div class="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
-    <!-- Header -->
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 class="text-2xl font-bold text-highlighted sm:text-3xl">Explore Catalog</h1>
-        <p class="mt-0.5 text-xs text-muted">
-          Showing {{ catalogData.totalCount }} verified products
-        </p>
-      </div>
+    <!-- Dark Retail Discovery Hero Banner -->
+    <section
+      class="relative overflow-hidden rounded-3xl bg-slate-950 p-5 text-white shadow-lg sm:p-7"
+    >
+      <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div class="space-y-1.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <UBadge
+              color="primary"
+              variant="subtle"
+              size="sm"
+              icon="i-mdi-shopping-outline"
+              label="VERIFIED RETAIL MARKETPLACE"
+              class="font-extrabold"
+            />
+            <span class="text-xs font-semibold text-slate-400">
+              {{ catalogData.totalCount }} product(s)
+            </span>
+          </div>
 
-      <UButton
-        to="/retail"
-        color="neutral"
-        variant="ghost"
-        icon="i-mdi-arrow-left"
-        label="Back to Storefront"
-      />
-    </div>
+          <h1 class="font-display text-2xl font-extrabold tracking-tight text-white sm:text-4xl">
+            Explore Trove Catalog
+          </h1>
 
-    <!-- Search, Category Pills, Sort & Stock Filter -->
-    <div class="space-y-3 rounded-2xl border border-default bg-default p-3.5 sm:p-4">
-      <div class="grid grid-cols-1 items-center gap-3 sm:grid-cols-12">
-        <div class="sm:col-span-6">
-          <UInput
-            v-model="search"
-            icon="i-mdi-magnify"
-            placeholder="Search products by name or keyword..."
-            class="w-full"
-          />
+          <p class="max-w-xl text-xs text-slate-300 sm:text-sm">
+            Shop verified merchants with 6-digit PIN delivery escrow and fast Trove Rider dispatch.
+          </p>
         </div>
 
-        <div class="sm:col-span-3">
-          <USelect v-model="sortBy" :items="sortOptions" class="w-full" />
-        </div>
-
-        <div class="flex items-center sm:col-span-3 sm:justify-end">
-          <USwitch v-model="inStockOnly" color="primary" label="In stock only" />
-        </div>
-      </div>
-
-      <!-- Category Filter Chips -->
-      <div class="flex flex-wrap gap-1.5 border-t border-default pt-3">
         <UButton
-          size="xs"
+          to="/retail"
+          size="md"
+          color="neutral"
+          variant="ghost"
+          icon="i-mdi-arrow-left"
+          label="Storefront"
+          class="min-h-10 self-start rounded-full border border-white/25 bg-white/10 px-4 font-bold text-white hover:bg-white/20 sm:self-center"
+        />
+      </div>
+
+      <!-- Integrated Hero Search Bar -->
+      <div class="mt-5">
+        <UInput
+          v-model="search"
+          size="xl"
+          icon="i-mdi-magnify"
+          placeholder="Search phones, fashion, home essentials, gadgets..."
+          class="w-full"
+        >
+          <template v-if="search" #trailing>
+            <UButton
+              round
+              size="sm"
+              color="neutral"
+              variant="ghost"
+              icon="i-mdi-close"
+              aria-label="Clear search"
+              @click="search = ''"
+            />
+          </template>
+        </UInput>
+      </div>
+    </section>
+
+    <!-- Category Pills & Sort Controls -->
+    <section class="space-y-3 rounded-3xl border border-default bg-default p-4 shadow-xs">
+      <!-- Swipeable Mobile Category Strip / Wrapped Desktop Pills -->
+      <div
+        class="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0 [scrollbar-width:none]"
+      >
+        <UButton
+          size="md"
           :color="selectedCategory === 'all' ? 'primary' : 'neutral'"
           :variant="selectedCategory === 'all' ? 'solid' : 'outline'"
-          class="rounded-full px-3.5 font-medium"
+          label="All Categories"
+          class="min-h-10 shrink-0 rounded-full px-4 font-bold"
           @click="selectedCategory = 'all'"
-        >
-          All Categories
-        </UButton>
+        />
 
         <UButton
           v-for="cat in categories"
           :key="cat.id"
-          size="sm"
+          size="md"
           :color="String(selectedCategory) === String(cat.id) ? 'primary' : 'neutral'"
           :variant="String(selectedCategory) === String(cat.id) ? 'solid' : 'outline'"
-          class="rounded-full px-3.5 font-medium"
+          :label="cat.name"
+          class="min-h-10 shrink-0 rounded-full px-4 font-bold"
           @click="selectedCategory = cat.id"
-        >
-          {{ cat.name }}
-        </UButton>
+        />
       </div>
-    </div>
+
+      <USeparator />
+
+      <!-- Sort, In-Stock Switch & Reset -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="flex min-h-10 items-center rounded-full border border-default px-3.5">
+            <USwitch v-model="inStockOnly" color="primary" size="md" label="In stock only" />
+          </div>
+
+          <UButton
+            v-if="hasActiveFilters"
+            size="md"
+            color="error"
+            variant="ghost"
+            icon="i-mdi-filter-remove-outline"
+            label="Reset"
+            class="min-h-10 rounded-full px-3.5 font-bold"
+            @click="resetFilters"
+          />
+        </div>
+
+        <USelect
+          v-model="sortBy"
+          size="md"
+          :items="sortOptions"
+          value-key="value"
+          class="w-full sm:w-56"
+        />
+      </div>
+    </section>
 
     <!-- Loading Skeletons -->
     <div
       v-if="status === 'pending'"
       class="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4"
     >
-      <USkeleton v-for="n in 8" :key="n" class="h-72 rounded-2xl" />
+      <USkeleton v-for="n in 8" :key="n" class="h-72 rounded-3xl" />
     </div>
 
     <!-- Empty State -->
     <div
       v-else-if="catalogData.items.length === 0"
-      class="flex flex-col items-center justify-center gap-2 rounded-2xl border border-default bg-default px-4 py-16 text-center"
+      class="flex flex-col items-center justify-center gap-2.5 rounded-3xl border border-default bg-default px-4 py-16 text-center shadow-xs"
     >
-      <UIcon name="i-mdi-shopping-search-outline" class="size-12 text-dimmed" />
-      <h3 class="text-base font-bold text-highlighted">No products matched your filters</h3>
-      <p class="text-xs text-muted">
+      <span class="grid size-14 place-items-center rounded-2xl bg-primary/10 text-primary">
+        <UIcon name="i-mdi-shopping-search-outline" class="size-8" />
+      </span>
+      <h3 class="text-base font-extrabold text-highlighted">No products matched your filters</h3>
+      <p class="max-w-sm text-xs text-muted">
         Try adjusting your search keywords, category, or stock filter.
       </p>
       <UButton
+        size="lg"
         color="primary"
-        variant="outline"
-        label="Reset Filters"
-        class="mt-2 rounded-full px-5"
+        variant="solid"
+        label="Reset All Filters"
+        class="mt-2 min-h-11 rounded-full px-6 font-extrabold"
         @click="resetFilters"
       />
     </div>

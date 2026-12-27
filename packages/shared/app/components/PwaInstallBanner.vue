@@ -105,48 +105,50 @@ function handleDismiss() {
     >
       <div
         v-if="isVisible"
-        class="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-md rounded-2xl border border-default bg-default/95 p-3.5 shadow-xl backdrop-blur-md sm:inset-x-auto sm:right-5 sm:bottom-5 sm:w-96"
+        class="fixed inset-x-3 bottom-20 z-50 mx-auto max-w-md rounded-3xl border border-white/15 bg-slate-950/95 p-4 text-white shadow-2xl backdrop-blur-md sm:inset-x-auto sm:right-5 sm:bottom-5 sm:w-96"
       >
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-3.5">
           <img
             src="/icons/favicon-192.png"
             :alt="props.appName"
-            class="size-11 shrink-0 rounded-xl border border-default bg-white p-1"
+            class="size-12 shrink-0 rounded-2xl border border-white/15 bg-white p-1"
           />
 
           <div class="min-w-0 flex-1">
-            <div class="truncate text-sm font-bold text-highlighted">
+            <div class="truncate text-sm font-extrabold text-white">
               Install {{ props.appName }} App
             </div>
-            <p v-if="canNativeInstall" class="line-clamp-1 text-xs text-muted">
-              Faster access, offline support & instant updates
+            <p v-if="canNativeInstall" class="line-clamp-1 text-xs text-slate-300">
+              Faster access, offline support & instant alerts
             </p>
-            <p v-else class="text-xs leading-snug text-muted">
+            <p v-else class="text-xs leading-snug text-slate-300">
               Tap <UIcon name="i-mdi-export-variant" class="inline size-3.5 text-primary" />
-              <strong>Share</strong> then <strong>Add to Home Screen</strong>
+              <strong class="text-white">Share</strong> then
+              <strong class="text-white">Add to Home Screen</strong>
             </p>
           </div>
 
-          <div class="flex shrink-0 items-center gap-1">
+          <div class="flex shrink-0 items-center gap-1.5">
             <UButton
               v-if="canNativeInstall"
-              size="xs"
+              size="md"
               color="primary"
               variant="solid"
               icon="i-mdi-download"
               label="Install"
-              class="rounded-full font-bold"
+              class="min-h-10 rounded-full px-4 font-extrabold"
               :loading="installing"
               @click="handleInstall"
             />
 
             <UButton
               round
-              size="xs"
+              size="md"
               color="neutral"
               variant="ghost"
               icon="i-mdi-close"
               aria-label="Dismiss install prompt"
+              class="min-h-10 min-w-10 justify-center text-slate-300 hover:bg-white/10 hover:text-white"
               @click="handleDismiss"
             />
           </div>

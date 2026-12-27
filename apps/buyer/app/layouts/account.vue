@@ -18,103 +18,127 @@ const isLinkActive = (linkPath?: string) => {
   const current = route.path.replace(/\/$/, '') || '/'
   const target = linkPath.replace(/\/$/, '') || '/'
 
-  if (target === '/store' || target === '/') {
+  if (target === '/store' || target === '/' || target === '/account') {
     return current === target
   }
   return current === target || current.startsWith(`${target}/`)
 }
+
+const mobileDockItems = computed(() =>
+  (buyerAuthenticatedNavs ?? []).slice(0, 4).map(item => ({
+    label: item.label,
+    to: item.to,
+    icon: normalizeIcon(item.icon)
+  }))
+)
 </script>
 
 <template>
   <UApp>
+    <NetworkStatusBanner />
     <PwaInstallBanner app-name="Trove e-Market" />
-    <div class="mx-auto flex min-h-dvh w-full max-w-7xl bg-muted/20 text-default">
-      <!-- Desktop Fixed Sidebar (>= 1024px) -->
-      <aside class="hidden w-72 shrink-0 border-r border-default bg-default lg:flex lg:flex-col">
-        <div class="sticky top-0 h-dvh overflow-y-auto">
-          <HeadersUsersLeftDrawer />
-        </div>
-      </aside>
 
-      <!-- Mobile Navigation Slideover (< 1024px) -->
-      <USlideover v-model:open="mobileDrawerOpen" title="My Account" side="left">
-        <template #body>
-          <HeadersUsersLeftDrawer @navigate="mobileDrawerOpen = false" />
-        </template>
-      </USlideover>
-
-      <!-- Main Column: Sticky Header + Page Slot -->
-      <div class="flex min-w-0 flex-1 flex-col">
-        <header class="sticky top-0 z-30 border-b border-default bg-default/85 backdrop-blur-md">
-          <div class="flex h-15 items-center justify-between gap-3 px-4">
-            <div class="flex min-w-0 items-center gap-2.5">
-              <UButton
-                color="neutral"
-                variant="ghost"
-                icon="i-mdi-menu"
-                aria-label="Open account menu"
-                class="lg:hidden"
-                @click="mobileDrawerOpen = true"
-              />
-
-              <ClientOnly>
-                <div class="min-w-0">
-                  <h1 class="truncate text-base font-bold text-highlighted">
-                    {{ pageTitle.title }}
-                  </h1>
-                  <p v-if="pageTitle.caption" class="truncate text-xs text-muted">
-                    {{ pageTitle.caption }}
-                  </p>
-                </div>
-              </ClientOnly>
-            </div>
-
-            <!-- Right Quick Actions -->
-            <div class="flex shrink-0 items-center gap-1.5">
-              <UButton
-                to="/retail"
-                color="neutral"
-                variant="ghost"
-                icon="i-mdi-storefront-outline"
-                aria-label="Back to Store"
-              >
-                <span class="hidden sm:inline">Back to Store</span>
-              </UButton>
-              <!-- Notification Bell -->
-              <NotificationsBell portal="buyer" />
-
-              <DarkModeSwitch color="neutral" variant="ghost" />
+    <div class="min-h-dvh bg-elevated/35 pb-20 text-default lg:pb-0">
+      <div class="mx-auto flex min-h-dvh w-full max-w-[1440px]">
+        <!-- Desktop Floating Account Rail (>= 1024px) -->
+        <aside class="sticky top-0 hidden h-dvh w-76 shrink-0 p-4 lg:flex lg:flex-col">
+          <div
+            class="flex h-full flex-col overflow-hidden rounded-3xl border border-default bg-default shadow-sm"
+          >
+            <div class="flex-1 overflow-y-auto">
+              <HeadersUsersLeftDrawer />
             </div>
           </div>
+        </aside>
 
-          <!-- Mobile Horizontal Account Nav Strip (< 1024px) -->
-          <nav
-            aria-label="Account sections"
-            class="flex items-center overflow-x-auto border-t border-default bg-default px-2 h-[50px]! lg:hidden"
-          >
-            <NuxtLink
-              v-for="item in buyerAuthenticatedNavs"
-              :key="item.to"
-              :to="item.to"
-              class="flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-.5 text-xs font-semibold transition h-full!"
-              :class="
-                isLinkActive(item.to)
-                  ? 'border-primary text-primary'
-                  : 'border-transparent text-muted hover:text-highlighted'
-              "
-              @click="mobileDrawerOpen = false"
-            >
-              <UIcon :name="normalizeIcon(item.icon)" class="size-4" />
-              <span>{{ item.label }}</span>
-            </NuxtLink>
-          </nav>
-        </header>
+        <!-- Mobile Full Account Slideover (< 1024px) -->
+        <USlideover v-model:open="mobileDrawerOpen" title="My Trove Account" side="left">
+          <template #body>
+            <HeadersUsersLeftDrawer @navigate="mobileDrawerOpen = false" />
+          </template>
+        </USlideover>
 
-        <!-- Main Page Content -->
-        <main class="flex-1">
-          <slot />
-        </main>
+        <!-- Main Column: Frosted Top Bar + Page Slot -->
+        <div class="flex min-w-0 flex-1 flex-col">
+          <header class="sticky top-0 z-30 border-b border-default bg-default/90 backdrop-blur-md">
+            <div class="flex h-16 items-center justify-between gap-3 px-4 sm:px-6">
+              <div class="flex min-w-0 items-center gap-3">
+                <UButton
+                  size="md"
+                  color="neutral"
+                  variant="outline"
+                  icon="i-mdi-menu"
+                  aria-label="Open account menu"
+                  class="min-h-10 min-w-10 justify-center rounded-xl lg:hidden"
+                  @click="mobileDrawerOpen = true"
+                />
+
+                <ClientOnly>
+                  <div class="min-w-0">
+                    <h1 class="truncate text-base font-extrabold text-highlighted sm:text-lg">
+                      {{ pageTitle.title }}
+                    </h1>
+                    <p v-if="pageTitle.caption" class="truncate text-xs text-muted">
+                      {{ pageTitle.caption }}
+                    </p>
+                  </div>
+                </ClientOnly>
+              </div>
+
+              <!-- Right Quick Actions -->
+              <div class="flex shrink-0 items-center gap-2">
+                <UButton
+                  to="/retail"
+                  size="md"
+                  color="primary"
+                  variant="soft"
+                  icon="i-mdi-storefront-outline"
+                  aria-label="Explore Marketplace"
+                  class="min-h-10 rounded-full px-3.5 font-bold"
+                >
+                  <span class="hidden sm:inline">Marketplace</span>
+                </UButton>
+
+                <NotificationsBell portal="buyer" />
+                <DarkModeSwitch />
+              </div>
+            </div>
+          </header>
+
+          <!-- Main Page Content -->
+          <main class="flex-1">
+            <slot />
+          </main>
+        </div>
       </div>
+
+      <!-- Fixed Thumb-Friendly Mobile Bottom Account Dock (< 1024px) -->
+      <nav
+        aria-label="Account sections"
+        class="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-5 border-t border-default bg-default/95 backdrop-blur-md lg:hidden"
+      >
+        <NuxtLink
+          v-for="item in mobileDockItems"
+          :key="item.to"
+          :to="item.to"
+          class="flex flex-col items-center justify-center gap-0.5 px-1 text-[11px] transition"
+          :class="
+            isLinkActive(item.to) ? 'font-extrabold text-primary' : 'font-semibold text-muted'
+          "
+        >
+          <UIcon :name="item.icon" class="size-5" />
+          <span class="max-w-full truncate">{{ item.label }}</span>
+        </NuxtLink>
+
+        <button
+          type="button"
+          class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-muted hover:text-primary"
+          @click="mobileDrawerOpen = true"
+        >
+          <UIcon name="i-mdi-dots-grid" class="size-5" />
+          <span>More</span>
+        </button>
+      </nav>
     </div>
   </UApp>
 </template>
