@@ -753,7 +753,7 @@ useSeoMeta({
                   />
                 </div>
                 <div class="truncate text-xs text-muted">
-                  {{ item.sellers.state || 'Verified Merchant' }}
+                  {{ item.sellers.state || 'Nigeria' }}
                   <template v-if="item.sellers.last_sign_in">
                     • Active {{ formatLastActive(item.sellers.last_sign_in) }}
                   </template>

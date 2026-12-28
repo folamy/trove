@@ -170,17 +170,17 @@ watchEffect(() => {
             {{ formatPrice(combinedTotalRevenue) }}
           </div>
 
-          <div class="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-xs text-slate-300">
-            <span v-if="hasRetail">
+          <div class="flex flex-wrap gap-2 pt-1 text-xs text-slate-200">
+            <span v-if="hasRetail" class="rounded-xl border border-white/10 bg-white/5 px-3 py-1">
               Retail: <strong class="text-white">{{ formatPrice(summary.retailRevenue) }}</strong>
             </span>
-            <span v-if="hasKitchen">
+            <span v-if="hasKitchen" class="rounded-xl border border-white/10 bg-white/5 px-3 py-1">
               Kitchen:
               <strong class="text-amber-400">
                 {{ formatPrice(kitchenSummary.deliveredRevenue) }}
               </strong>
             </span>
-            <span v-if="hasRentals">
+            <span v-if="hasRentals" class="rounded-xl border border-white/10 bg-white/5 px-3 py-1">
               Rentals:
               <strong class="text-sky-400">{{ formatPrice(summary.paidRentalRevenue) }}</strong>
             </span>
@@ -268,17 +268,26 @@ watchEffect(() => {
         <UButton
           to="/store/ads"
           size="lg"
-          color="accent"
-          variant="solid"
+          color="neutral"
+          variant="outline"
           icon="i-mdi-bullhorn-outline"
           label="Boost Listings"
-          class="min-h-11 justify-center rounded-2xl border-white/25 px-4 font-bold text-white hover:bg-white/10"
+          class="min-h-11 justify-center rounded-2xl border-white/25 bg-white/10 px-4 font-bold text-white hover:bg-white/20"
         />
       </div>
     </section>
 
     <!-- Operational KPI Grid -->
-    <section class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+    <section
+      v-if="
+        status === 'pending' && summary.paidOrdersCount === 0 && !kitchenSummary.activePrepCount
+      "
+      class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"
+    >
+      <USkeleton v-for="n in 4" :key="n" class="h-28 rounded-3xl" />
+    </section>
+
+    <section v-else class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
       <template v-if="hasKitchen">
         <NuxtLink
           to="/store/kitchen/orders"

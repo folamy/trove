@@ -39,8 +39,8 @@ const scopeOptions = [
 
 const quickSearchTags: Record<PillarTab, string[]> = {
   retail: ['Phones', 'Sneakers', 'Watches', 'Laptops'],
-  kitchen: ['Cachupa', 'Grilled Fish', 'Platters', 'Pizza'],
-  rentals: ['SUV', 'Apartment', 'Scooter', 'Sound System'],
+  kitchen: ['Jollof Rice', 'Amala', 'Grilled Fish', 'Platters'],
+  rentals: ['Apartment', 'SUV', 'Generator', 'Sound System', 'Machines'],
   jobs: ['Sales', 'Hospitality', 'Driver', 'Remote']
 }
 
@@ -81,8 +81,8 @@ const pillars = {
       title: 'Studio Wireless ANC Headphones',
       subtitle: 'Color: Matte Black • Size: Standard',
       meta: '4.9 ★ (128 reviews) • In Stock',
-      price: '12.500 CVE',
-      oldPrice: '15.000 CVE',
+      price: '₦85,000',
+      oldPrice: '₦105,000',
       actionLabel: 'View Product'
     }
   },
@@ -105,11 +105,11 @@ const pillars = {
       tagColor: 'warning' as const,
       iconBg: 'bg-warning text-white',
       icon: 'i-mdi-silverware-fork-knife',
-      title: 'Grilled Catch & Island Platter',
-      subtitle: 'Praia • Custom Sides & Takeaway Pack',
+      title: 'Smoky Party Jollof & Peppered Chicken',
+      subtitle: 'Ikeja GRA, Lagos • Custom Swallow & Pack Options',
       meta: '4.9 ★ (112 orders) • Trove Hot Dispatch',
-      price: '1.450 CVE',
-      oldPrice: '1.750 CVE',
+      price: '₦4,500',
+      oldPrice: '₦4,350',
       actionLabel: 'Customize Meal'
     }
   },
@@ -117,13 +117,13 @@ const pillars = {
     badge: 'RENTAL SERVICES',
     color: 'accent' as const,
     iconBg: 'bg-accent text-white',
-    title: 'Rent cars, scooters, stays & equipment on demand.',
+    title: 'Rent apartments, houses, vehicles & equipment on demand.',
     description:
-      'Need a vehicle for the weekend or equipment for a project? Book directly from verified local hosts with clear daily or weekly rates and zero hidden fees.',
+      'Need a furnished short-let apartment, a family house, or equipment for a project? Book directly from verified local hosts with clear daily, monthly, or yearly rates and zero hidden fees.',
     highlights: [
-      'Cars, motorcycles, stays, power tools & event gear',
-      'Flexible daily, weekly & monthly booking dates',
-      'Verified fleet hosts & escrow-protected deposits'
+      'Serviced apartments, short-lets, houses, cars & event gear',
+      'Flexible daily, weekly, monthly & yearly lease options',
+      'Verified hosts & escrow-protected security deposits'
     ],
     ctaLabel: 'Browse Rentals',
     ctaTo: '/rentals',
@@ -131,15 +131,16 @@ const pillars = {
       tag: 'AVAILABLE TODAY',
       tagColor: 'accent' as const,
       iconBg: 'bg-accent text-white',
-      icon: 'i-mdi-car-sports',
-      title: '2024 Compact SUV — Automatic',
-      subtitle: 'Praia • AC & Chauffeur Option',
-      meta: '4.8 ★ (64 trips) • Instant Confirmation',
-      price: '6.500 CVE / day',
+      icon: 'i-mdi-home-city-outline',
+      title: '2-Bedroom Serviced Apartment',
+      subtitle: 'Lekki Phase 1, Lagos • 24/7 Power, Wi-Fi & Security',
+      meta: '4.9 ★ (42 stays) • Instant Confirmation',
+      price: '₦55,000 / night',
       oldPrice: '',
       actionLabel: 'Check Dates'
     }
   },
+
   jobs: {
     badge: 'CAREERS & HIRING',
     color: 'secondary' as const,
@@ -148,7 +149,7 @@ const pillars = {
     description:
       'Explore full-time, part-time, and contract opportunities across growing businesses. Apply in seconds using your Trove profile and track your application status.',
     highlights: [
-      'Verified local & remote employers across Cabo Verde',
+      'Verified local & remote employers across Nigeria',
       'Clear salary ranges & flexible work modes',
       'One-click CV upload & status tracking'
     ],
@@ -160,9 +161,9 @@ const pillars = {
       iconBg: 'bg-secondary text-white',
       icon: 'i-mdi-briefcase-check-outline',
       title: 'Store Operations & Logistics Lead',
-      subtitle: 'Full-Time • Praia • Hybrid',
+      subtitle: 'Full-Time • Maitama, Abuja • Hybrid',
       meta: 'Posted 2 days ago • Verified Employer',
-      price: '65.000 – 85.000 CVE / mo',
+      price: '₦350,000 – ₦450,000 / mo',
       oldPrice: '',
       actionLabel: 'Apply Now'
     }
@@ -190,6 +191,43 @@ const { data: featuredJobs } = await useAsyncData(
     return data ?? []
   },
   { default: () => [] }
+)
+
+const { data: livePillarSamples } = await useAsyncData(
+  'landing-pillar-samples',
+  async () => {
+    const [itemRes, dishRes, rentalRes] = await Promise.all([
+      supabase
+        .from('items')
+        .select('name, slug, price, discount_percent, images, rating, review_count')
+        .eq('published', true)
+        .gt('qty_in_store', 0)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      supabase
+        .from('kitchen_menu_items')
+        .select('name, price, images, prep_minutes, sellers(business_name, city, state)')
+        .eq('is_available', true)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      supabase
+        .from('rental_listings')
+        .select('title, slug, category, rate_amount, rate_unit, city, state, images')
+        .eq('published', true)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+    ])
+
+    return {
+      item: itemRes.data ?? null,
+      dish: dishRes.data ?? null,
+      rental: rentalRes.data ?? null
+    }
+  },
+  { default: () => ({ item: null, dish: null, rental: null }) }
 )
 
 const { fetchActiveSponsoredAds, trackAdClick } = useSponsoredAds()
@@ -221,7 +259,99 @@ const featuredMarketplaceAds = computed(() => {
   }
 })
 
-const activePillar = computed(() => pillars[activeTab.value])
+const activePillar = computed(() => {
+  const base = pillars[activeTab.value]
+  const live = livePillarSamples.value
+
+  if (activeTab.value === 'retail' && live?.item) {
+    const basePrice = Number(live.item.price ?? 0)
+    const discounted = applyItemDiscount(basePrice, live.item.discount_percent)
+    return {
+      ...base,
+      preview: {
+        ...base.preview,
+        image: live.item.images?.[0] || '',
+        title: live.item.name,
+        subtitle: 'Verified Store • Ready to Dispatch',
+        meta:
+          (live.item.review_count ?? 0) > 0
+            ? `${Number(live.item.rating ?? 5).toFixed(1)} ★ (${live.item.review_count} reviews) • In Stock`
+            : 'Verified Listing • In Stock',
+        price: usePriceFormatter(discounted),
+        oldPrice: Number(live.item.discount_percent ?? 0) > 0 ? usePriceFormatter(basePrice) : '',
+        actionTo: `/${live.item.slug}`
+      }
+    }
+  }
+
+  if (activeTab.value === 'kitchen' && live?.dish) {
+    const seller = live.dish.sellers as {
+      business_name?: string
+      city?: string
+      state?: string
+    } | null
+    return {
+      ...base,
+      preview: {
+        ...base.preview,
+        tag: live.dish.prep_minutes ? `${live.dish.prep_minutes} MINS PREP` : 'FRESH MEAL',
+        image: live.dish.images?.[0] || '',
+        title: live.dish.name,
+        subtitle:
+          [seller?.business_name, seller?.city, seller?.state].filter(Boolean).join(' • ') ||
+          'Trove Kitchen',
+        meta: 'Hot Dispatch • PIN Escrow Protected',
+        price: usePriceFormatter(Number(live.dish.price ?? 0)),
+        oldPrice: '',
+        actionTo: '/kitchen'
+      }
+    }
+  }
+
+  if (activeTab.value === 'rentals' && live?.rental) {
+    return {
+      ...base,
+      preview: {
+        ...base.preview,
+        image: live.rental.images?.[0] || '',
+        title: live.rental.title,
+        subtitle:
+          [live.rental.city, live.rental.state].filter(Boolean).join(', ') || 'Verified Property',
+        meta: `${live.rental.category.replace('_', ' ').toUpperCase()} • Instant Request`,
+        price: `${usePriceFormatter(Number(live.rental.rate_amount ?? 0))} / ${live.rental.rate_unit}`,
+        oldPrice: '',
+        actionTo: `/rentals/${live.rental.slug}`
+      }
+    }
+  }
+
+  const firstJob = featuredJobs.value?.[0]
+  if (activeTab.value === 'jobs' && firstJob) {
+    return {
+      ...base,
+      preview: {
+        ...base.preview,
+        image: firstJob.company_logo_url || '',
+        title: firstJob.title,
+        subtitle: `${firstJob.company_name} • ${[firstJob.city, firstJob.state].filter(Boolean).join(', ') || 'Nigeria'}`,
+        meta: `${getJobTypeLabel(firstJob.job_type)} • ${getWorkModeLabel(firstJob.work_mode)}`,
+        price: formatJobSalary(firstJob),
+        oldPrice: '',
+        actionTo: `/jobs/${firstJob.slug}`
+      }
+    }
+  }
+
+  // Default fallback when the database table has no rows yet
+  return {
+    ...base,
+    preview: {
+      ...base.preview,
+      image: '',
+      actionTo: base.ctaTo
+    }
+  }
+})
 
 function selectPillar(tab: PillarTab) {
   activeTab.value = tab
@@ -286,7 +416,7 @@ onBeforeUnmount(() => {
       <!-- Layered Editorial Scrim -->
       <div
         aria-hidden="true"
-        class="pointer-events-none absolute inset-0 bg-linear-to-b from-slate-950/75 via-slate-950/60 to-default"
+        class="pointer-events-none absolute inset-0 bg-linear-to-b from-slate-950/35 via-slate-950/50 to-default"
       />
 
       <div class="relative z-10 mx-auto w-full max-w-7xl px-4 sm:px-6">
@@ -322,7 +452,7 @@ onBeforeUnmount(() => {
 
               <p class="mt-3 max-w-xl text-sm leading-relaxed text-slate-200 sm:text-base">
                 Order hot meals delivered by Trove Riders, shop verified stores with 6-digit PIN
-                escrow, rent cars & stays, or land your next job across Cabo Verde.
+                escrow, rent cars & stays, or land your next job across Nigeria.
               </p>
 
               <!-- 3 Trust Chips Inside Hero -->
@@ -367,7 +497,7 @@ onBeforeUnmount(() => {
                     searchScope === 'retail'
                       ? 'Search phones, fashion, home gear...'
                       : searchScope === 'kitchen'
-                        ? 'Search cachupa, grills, platters, catering...'
+                        ? 'Search jollof, amala, grills, catering...'
                         : searchScope === 'rentals'
                           ? 'Search cars, stays, scooters, event gear...'
                           : 'Search job titles, companies...'
@@ -588,7 +718,7 @@ onBeforeUnmount(() => {
               />
 
               <div
-                class="relative z-10 mx-auto max-w-md rounded-3xl border border-default bg-default/85 p-5 shadow-xl backdrop-blur-md sm:p-6"
+                class="relative z-10 mx-auto max-w-md rounded-3xl border border-default bg-default/85 p-5 shadow-xl backdrop-blur-[0px] sm:p-6"
               >
                 <div class="mb-4 flex items-center justify-between">
                   <UBadge
@@ -603,7 +733,14 @@ onBeforeUnmount(() => {
                 </div>
 
                 <div class="mb-4 flex items-center gap-4">
+                  <img
+                    v-if="activePillar.preview.image"
+                    :src="activePillar.preview.image"
+                    :alt="activePillar.preview.title"
+                    class="size-20 shrink-0 rounded-xl border border-default bg-white object-fill"
+                  />
                   <div
+                    v-else
                     class="grid size-16 shrink-0 place-items-center rounded-2xl"
                     :class="activePillar.preview.iconBg"
                   >
@@ -624,6 +761,14 @@ onBeforeUnmount(() => {
                 </div>
 
                 <USeparator class="my-3.5" />
+                <UButton
+                  size="md"
+                  :color="activePillar.preview.tagColor"
+                  variant="solid"
+                  :label="activePillar.preview.actionLabel"
+                  :to="activePillar.preview.actionTo"
+                  class="min-h-10 rounded-full px-5 font-extrabold"
+                />
 
                 <div class="flex items-center justify-between pt-1">
                   <div>
@@ -639,7 +784,7 @@ onBeforeUnmount(() => {
                     size="md"
                     :color="activePillar.preview.tagColor"
                     variant="solid"
-                    :label="activePillar.preview.actionLabel"
+                    :label="activePillar.ctaLabel"
                     :to="activePillar.ctaTo"
                     class="min-h-10 rounded-full px-5 font-extrabold"
                   />
@@ -939,9 +1084,20 @@ onBeforeUnmount(() => {
         class="relative overflow-hidden rounded-3xl border border-default bg-cover bg-center p-7 text-white shadow-lg sm:p-12"
         style="background-image: url('/images/hero-bg.jpeg')"
       >
+        <!-- Smooth Crossfade Background Stack -->
+        <div
+          v-for="(bgSrc, idx) in heroBgImages"
+          :key="bgSrc"
+          aria-hidden="true"
+          class="pointer-events-none absolute inset-0 bg-cover rounded-3xl bg-center transition-opacity duration-1000 ease-in-out"
+          :class="activeBgIndex === idx ? 'opacity-100' : 'opacity-0'"
+          :style="{ backgroundImage: `url('${bgSrc}')` }"
+        />
+
+        <!-- Layered Editorial Scrim -->
         <div
           aria-hidden="true"
-          class="pointer-events-none absolute inset-0 bg-slate-950/80 backdrop-blur-[2px]"
+          class="pointer-events-none absolute inset-0 rounded-3xl bg-linear-to-b from-slate-950/85 via-slate-950/80 to-slate-950/80"
         />
 
         <div class="relative z-10 grid grid-cols-1 items-center gap-6 lg:grid-cols-12">

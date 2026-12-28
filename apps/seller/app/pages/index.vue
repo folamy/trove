@@ -12,6 +12,8 @@ useSeoMeta({
 const user = useSupabaseUser()
 const route = useRoute()
 
+const buyerUrl = computed(() => String(useRuntimeConfig().public.buyerUrl || '').replace(/\/$/, ''))
+
 const mobileDrawerOpen = ref(false)
 const activeSection = ref<string>(route.hash || '#verticals')
 const previewVertical = ref<'retail' | 'kitchen' | 'rentals'>('retail')
@@ -454,7 +456,7 @@ onBeforeUnmount(() => {
                               ? 'Order #TRV-8841 Verified'
                               : previewVertical === 'kitchen'
                                 ? 'Party Jollof + 2× Peppered Chicken'
-                                : 'Toyota Corolla LE • 3 Days'
+                                : '2-Bed Serviced Apartment • 3 Nights'
                           }}
                         </span>
                         <span class="font-extrabold text-emerald-400">
@@ -464,7 +466,7 @@ onBeforeUnmount(() => {
                                 ? 109900
                                 : previewVertical === 'kitchen'
                                   ? 8500
-                                  : 75000
+                                  : 165000
                             )
                           }}
                         </span>
@@ -678,8 +680,16 @@ onBeforeUnmount(() => {
               <div class="font-extrabold text-highlighted">Account</div>
               <div class="flex flex-col gap-2 text-muted">
                 <NuxtLink :to="LOGIN_ROUTE" class="hover:text-primary">Sign in</NuxtLink>
-                <NuxtLink :to="REGISTER_ROUTE" class="hover:text-primary">Register</NuxtLink>
-                <NuxtLink to="/store/settings" class="hover:text-primary">Settings</NuxtLink>
+                <NuxtLink :to="REGISTER_ROUTE" class="hover:text-primary">Create account</NuxtLink>
+                <a
+                  v-if="buyerUrl"
+                  :href="buyerUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="hover:text-primary"
+                >
+                  Buyer Marketplace
+                </a>
               </div>
             </div>
 

@@ -423,12 +423,12 @@ useHead({ title: 'Kitchen Checkout — Trove Kitchen' })
                 v-model="deliveryDetails.phoneNumber"
                 size="lg"
                 type="tel"
-                placeholder="+238..."
+                placeholder="+234..."
                 class="w-full"
               />
             </UFormField>
 
-            <UFormField label="Island / State (Kitchen Zone)">
+            <UFormField label="State (Kitchen Zone)">
               <UInput v-model="deliveryDetails.state" size="lg" disabled class="w-full" />
             </UFormField>
 

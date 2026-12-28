@@ -265,27 +265,38 @@ watchEffect(() => {
           </p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2.5">
-          <UButton
-            size="lg"
-            color="neutral"
-            variant="ghost"
-            icon="i-mdi-refresh"
-            aria-label="Refresh ledger"
-            class="min-h-12 min-w-12 justify-center rounded-2xl border border-white/25 bg-white/10 text-white hover:bg-white/20"
-            :loading="status === 'pending'"
-            @click="refresh()"
-          />
-          <UButton
-            size="lg"
-            color="success"
-            variant="solid"
-            icon="i-mdi-bank-transfer-out"
-            label="Request Withdrawal"
-            class="min-h-12 flex-1 justify-center rounded-2xl px-6 font-extrabold sm:flex-initial"
-            :disabled="ledger.availableBalance < ledger.minPayout || !hasSavedBank"
-            @click="openWithdrawModal"
-          />
+        <div class="space-y-1.5">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <UButton
+              size="lg"
+              color="neutral"
+              variant="ghost"
+              icon="i-mdi-refresh"
+              aria-label="Refresh ledger"
+              class="min-h-12 min-w-12 justify-center rounded-2xl border border-white/25 bg-white/10 text-white hover:bg-white/20"
+              :loading="status === 'pending'"
+              @click="refresh()"
+            />
+            <UButton
+              size="lg"
+              color="success"
+              variant="solid"
+              icon="i-mdi-bank-transfer-out"
+              label="Request Withdrawal"
+              class="min-h-12 flex-1 justify-center rounded-2xl px-6 font-extrabold sm:flex-initial"
+              :disabled="ledger.availableBalance < ledger.minPayout || !hasSavedBank"
+              @click="openWithdrawModal"
+            />
+          </div>
+          <p v-if="!hasSavedBank" class="text-[11px] font-semibold text-amber-300 lg:text-right">
+            Save your Nigerian bank account below to enable payouts
+          </p>
+          <p
+            v-else-if="ledger.availableBalance < ledger.minPayout"
+            class="text-[11px] text-slate-400 lg:text-right"
+          >
+            Minimum {{ formatPrice(ledger.minPayout) }} settled balance required
+          </p>
         </div>
       </div>
 
@@ -353,12 +364,12 @@ watchEffect(() => {
           @submit="handleSaveBankDetails"
         >
           <UFormField label="Select Nigerian Bank *" name="bankCode">
-            <USelect
+            <USelectMenu
               v-model="bankForm.bankCode"
               size="lg"
               :items="bankSelectItems"
               value-key="value"
-              placeholder="Choose bank..."
+              placeholder="Search or choose bank..."
               class="w-full"
             />
           </UFormField>
@@ -564,13 +575,14 @@ watchEffect(() => {
             />
           </div>
 
-          <div class="flex justify-end gap-2 pt-2">
+          <div class="grid grid-cols-2 gap-2.5 pt-2 sm:flex sm:justify-end">
             <UButton
-              size="md"
+              type="button"
+              size="lg"
               color="neutral"
-              variant="ghost"
+              variant="outline"
               label="Cancel"
-              class="min-h-11 rounded-full px-4"
+              class="min-h-11 justify-center rounded-full px-4 font-bold"
               @click="showWithdrawModal = false"
             />
             <UButton
@@ -580,7 +592,7 @@ watchEffect(() => {
               variant="solid"
               icon="i-mdi-bank-transfer-out"
               label="Confirm Withdrawal"
-              class="min-h-11 rounded-full px-6 font-extrabold"
+              class="min-h-11 justify-center rounded-full px-6 font-extrabold"
               :loading="requestingPayout"
             />
           </div>

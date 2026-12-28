@@ -115,7 +115,7 @@ useSeoMeta({
             </h1>
             <p class="max-w-md text-sm leading-relaxed text-muted">
               Shop verified stores, order hot meals, rent vehicles & stays, and apply for your next
-              role across Cabo Verde — all in one place.
+              role across Nigeria — all in one place.
             </p>
           </div>
 

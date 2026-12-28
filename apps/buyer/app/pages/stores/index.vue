@@ -92,8 +92,8 @@ function resetFilters() {
 }
 
 useSeoMeta({
-  title: 'Official Stores & Sellers | Trove Cabo Verde',
-  description: 'Discover verified local stores and independent sellers across Cabo Verde on Trove.'
+  title: 'Official Stores & Sellers | Trove Nigeria',
+  description: 'Discover verified local stores and independent sellers across Nigeria on Trove.'
 })
 </script>
 <template>
@@ -158,7 +158,7 @@ useSeoMeta({
           >
             <div class="flex items-center justify-between">
               <div class="text-sm font-extrabold text-highlighted">
-                Find Stores by Name or Island / State
+                Find Stores by Name or State
               </div>
               <UButton
                 v-if="hasActiveFilters"
@@ -200,7 +200,7 @@ useSeoMeta({
                   size="lg"
                   :items="stateItems"
                   icon="i-mdi-island"
-                  placeholder="All Locations / States"
+                  placeholder="All States"
                   class="flex-1"
                 />
                 <UButton

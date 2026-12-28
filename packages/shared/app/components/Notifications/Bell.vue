@@ -202,7 +202,7 @@ onBeforeUnmount(() => {
       :text="unreadCount > 99 ? '99+' : String(unreadCount)"
       :show="unreadCount > 0"
       color="error"
-      size="md"
+      size="2xl"
     >
       <UButton
         round
@@ -211,7 +211,7 @@ onBeforeUnmount(() => {
         variant="ghost"
         icon="i-mdi-bell-outline"
         aria-label="Notifications"
-        class="min-h-10 min-w-10 justify-center rounded-xl"
+        class="min-h-8 min-w-8 justify-center rounded-xl"
       />
     </UChip>
 

@@ -23,7 +23,7 @@ const nowTick = ref(Date.now())
 const pinModalOpen = ref(false)
 const pinTargetOrderId = ref<string | null>(null)
 const pinTargetOrderNumber = ref('')
-const enteredPin = ref('')
+const pinDigits = ref<number[]>([])
 const isVerifyingPin = ref(false)
 
 const {
@@ -138,7 +138,7 @@ async function advanceOrderStatus(orderId: string, nextStatus: string) {
 function openPinModal(order: (typeof orders.value)[number]) {
   pinTargetOrderId.value = order.id
   pinTargetOrderNumber.value = order.order_number
-  enteredPin.value = ''
+  pinDigits.value = []
   pinModalOpen.value = true
 }
 
@@ -146,9 +146,9 @@ async function handleConfirmDeliveryPin() {
   if (!pinTargetOrderId.value || !sellerId.value) {
     return
   }
-  const cleanPin = enteredPin.value.trim()
+  const cleanPin = pinDigits.value.join('')
   if (cleanPin.length !== 6) {
-    notify({ message: 'Please enter the 6-digit buyer delivery PIN', type: 'warning' })
+    notify({ message: 'Please enter all 6 digits of the buyer delivery PIN', type: 'warning' })
     return
   }
 
@@ -510,9 +510,32 @@ watchEffect(() => {
           class="space-y-3 rounded-2xl border border-default bg-default p-4 shadow-xs"
         >
           <div class="flex items-start justify-between gap-2">
-            <div>
-              <div class="font-mono text-sm font-extrabold text-highlighted">
-                {{ order.order_number }}
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="font-mono text-sm font-extrabold text-highlighted">
+                  {{ order.order_number }}
+                </span>
+                <UBadge
+                  v-if="order.delivery_speed === 'express'"
+                  color="error"
+                  variant="solid"
+                  size="xs"
+                  icon="i-mdi-lightning-bolt"
+                  label="Express"
+                />
+                <UBadge
+                  v-if="order.order_type === 'preorder' && order.scheduled_for"
+                  color="secondary"
+                  variant="subtle"
+                  size="xs"
+                  icon="i-mdi-calendar-clock-outline"
+                  :label="
+                    new Date(order.scheduled_for).toLocaleTimeString('en-NG', {
+                      hour: '2-digit',
+                      minute: '2-digit'
+                    })
+                  "
+                />
               </div>
               <div class="text-[11px] text-muted">
                 {{ elapsedLabel(order.created_at) }}
@@ -523,7 +546,6 @@ watchEffect(() => {
               {{ formatPrice(Number(order.food_subtotal) + Number(order.packaging_total)) }}
             </span>
           </div>
-
           <div class="space-y-2">
             <div
               v-for="item in order.kitchen_order_items || []"
@@ -533,6 +555,12 @@ watchEffect(() => {
               <div class="font-bold text-highlighted"
                 >{{ item.quantity }}× {{ item.item_name }}</div
               >
+              <div
+                v-if="item.special_instructions"
+                class="mt-1.5 rounded-lg bg-warning/10 px-2 py-1 text-[11px] font-medium text-warning"
+              >
+                Note: {{ item.special_instructions }}
+              </div>
               <div
                 v-for="grp in groupKitchenModifiers(item.selected_modifiers)"
                 :key="grp.title"
@@ -575,11 +603,37 @@ watchEffect(() => {
           class="space-y-3 rounded-2xl border border-default bg-default p-4 shadow-xs"
         >
           <div class="flex items-start justify-between gap-2">
-            <div>
-              <div class="font-mono text-sm font-extrabold text-highlighted">
-                {{ order.order_number }}
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="font-mono text-sm font-extrabold text-highlighted">
+                  {{ order.order_number }}
+                </span>
+                <UBadge
+                  v-if="order.delivery_speed === 'express'"
+                  color="error"
+                  variant="solid"
+                  size="xs"
+                  icon="i-mdi-lightning-bolt"
+                  label="Express"
+                />
+                <UBadge
+                  v-if="order.order_type === 'preorder' && order.scheduled_for"
+                  color="secondary"
+                  variant="subtle"
+                  size="xs"
+                  icon="i-mdi-calendar-clock-outline"
+                  :label="
+                    new Date(order.scheduled_for).toLocaleTimeString('en-NG', {
+                      hour: '2-digit',
+                      minute: '2-digit'
+                    })
+                  "
+                />
               </div>
-              <div class="text-[11px] text-muted">{{ elapsedLabel(order.created_at) }}</div>
+              <div class="text-[11px] text-muted">
+                {{ elapsedLabel(order.created_at) }}
+                <span v-if="order.distance_km != null"> • {{ order.distance_km }} km</span>
+              </div>
             </div>
             <span class="text-sm font-extrabold text-primary">
               {{ formatPrice(Number(order.food_subtotal) + Number(order.packaging_total)) }}
@@ -592,9 +646,9 @@ watchEffect(() => {
               :key="item.id"
               class="rounded-xl border border-default bg-elevated/40 p-2.5 text-xs"
             >
-              <div class="font-bold text-highlighted"
-                >{{ item.quantity }}× {{ item.item_name }}</div
-              >
+              <div class="font-bold text-highlighted">
+                {{ item.quantity }}× {{ item.item_name }}
+              </div>
               <div
                 v-for="grp in groupKitchenModifiers(item.selected_modifiers)"
                 :key="grp.title"
@@ -602,6 +656,12 @@ watchEffect(() => {
               >
                 <span class="font-semibold text-highlighted">{{ grp.title }}:</span>
                 {{ grp.items.map(m => `${m.quantity ?? 1}× ${m.name}`).join(', ') }}
+              </div>
+              <div
+                v-if="item.special_instructions"
+                class="mt-1.5 rounded-lg bg-warning/10 px-2 py-1 text-[11px] font-medium text-warning"
+              >
+                Note: {{ item.special_instructions }}
               </div>
               <div
                 v-if="item.selected_packaging"
@@ -647,9 +707,17 @@ watchEffect(() => {
               <div class="font-mono text-sm font-extrabold text-highlighted">
                 {{ order.order_number }}
               </div>
-              <div class="text-[11px] text-muted">
-                {{ (order.shipping_details as { fullName?: string } | null)?.fullName }} •
-                {{ (order.shipping_details as { phone?: string } | null)?.phone }}
+              <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
+                <span>{{
+                  (order.shipping_details as { fullName?: string } | null)?.fullName
+                }}</span>
+                <a
+                  v-if="(order.shipping_details as { phone?: string } | null)?.phone"
+                  :href="`tel:${(order.shipping_details as { phone: string }).phone}`"
+                  class="font-bold text-primary hover:underline"
+                >
+                  • {{ (order.shipping_details as { phone: string }).phone }}
+                </a>
               </div>
             </div>
             <UBadge
@@ -701,35 +769,31 @@ watchEffect(() => {
       :description="`Enter the buyer's 6-digit PIN for order ${pinTargetOrderNumber} to complete delivery`"
     >
       <template #body>
-        <form class="space-y-4" @submit.prevent="handleConfirmDeliveryPin">
-          <UFormField label="Buyer's 6-Digit Delivery PIN *">
-            <UInput
-              v-model="enteredPin"
-              size="xl"
-              maxlength="6"
-              placeholder="e.g., 482910"
-              class="w-full font-mono text-xl tracking-widest"
-            />
-          </UFormField>
+        <form class="space-y-4 text-center" @submit.prevent="handleConfirmDeliveryPin">
+          <div class="flex justify-center py-2">
+            <UPinInput v-model="pinDigits" :length="6" otp type="number" size="xl" />
+          </div>
 
-          <div class="flex justify-end gap-2">
+          <div class="grid grid-cols-2 gap-2.5 pt-2 sm:flex sm:justify-end">
             <UButton
               type="button"
-              size="md"
+              size="lg"
               color="neutral"
-              variant="ghost"
+              variant="outline"
               label="Cancel"
+              class="min-h-11 justify-center rounded-2xl px-4 font-bold"
               @click="pinModalOpen = false"
             />
             <UButton
               type="submit"
-              size="md"
+              size="lg"
               color="success"
               variant="solid"
               icon="i-mdi-check-circle-outline"
               label="Confirm Delivery"
-              class="min-h-11 rounded-full px-6 font-bold"
+              class="min-h-11 justify-center rounded-2xl px-6 font-extrabold"
               :loading="isVerifyingPin"
+              :disabled="isVerifyingPin || pinDigits.join('').length !== 6"
             />
           </div>
         </form>

@@ -326,6 +326,20 @@ async function handleSaveSettings() {
   slugStatus.value = 'idle'
 }
 
+const buyerUrl = computed(() => String(useRuntimeConfig().public.buyerUrl || '').replace(/\/$/, ''))
+
+const publicStoreUrl = computed(() =>
+  sellerProfile.value?.slug && buyerUrl.value
+    ? `${buyerUrl.value}/stores/${sellerProfile.value.slug}`
+    : ''
+)
+
+function clearPickupGps() {
+  form.latitude = null
+  form.longitude = null
+  notify({ message: 'Pickup GPS coordinates cleared', type: 'info' })
+}
+
 useSeoMeta({
   title: () => pageTitle.value.title,
   ogTitle: () => pageTitle.value.caption
@@ -340,7 +354,7 @@ watchEffect(() => {
 </script>
 
 <template>
-  <div class="mx-auto max-w-5xl p-4 pb-24 sm:p-6 lg:pb-8">
+  <div class="mx-auto max-w-5xl p-4 pb-32 sm:p-6 lg:pb-8">
     <UForm
       :schema="storeSettingsSchema"
       :state="form"
@@ -404,6 +418,31 @@ watchEffect(() => {
                   :label="form.isActive ? 'Storefront Live' : 'Vacation Mode'"
                 />
               </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <UButton
+                  size="md"
+                  color="primary"
+                  variant="soft"
+                  icon="i-mdi-image-edit-outline"
+                  :label="pendingLogoFile ? pendingLogoFile.name : 'Upload New Logo'"
+                  class="min-h-10 rounded-full px-4 font-bold"
+                  @click="logoInputRef?.click()"
+                />
+                <UButton
+                  v-if="publicStoreUrl"
+                  :href="publicStoreUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  size="md"
+                  color="neutral"
+                  variant="outline"
+                  icon="i-mdi-open-in-new"
+                  label="View Store"
+                  class="min-h-10 rounded-full px-4 font-bold"
+                />
+              </div>
+
               <p class="text-xs text-muted">
                 Square PNG/WebP logo recommended (400×400px • max 5MB)
               </p>
@@ -413,15 +452,6 @@ watchEffect(() => {
                 accept="image/jpeg,image/png,image/webp,image/avif"
                 class="hidden"
                 @change="handleLogoChange"
-              />
-              <UButton
-                size="md"
-                color="primary"
-                variant="soft"
-                icon="i-mdi-image-edit-outline"
-                :label="pendingLogoFile ? pendingLogoFile.name : 'Upload New Logo'"
-                class="min-h-10 rounded-full px-4 font-bold"
-                @click="logoInputRef?.click()"
               />
             </div>
           </div>
@@ -714,17 +744,31 @@ watchEffect(() => {
                 }}
               </div>
             </div>
-            <UButton
-              type="button"
-              size="md"
-              color="primary"
-              variant="soft"
-              icon="i-mdi-crosshairs-gps"
-              label="Pin GPS"
-              class="min-h-10 shrink-0 rounded-full px-4 font-bold"
-              :loading="isLocatingGps"
-              @click="capturePickupGps"
-            />
+            <div class="flex shrink-0 items-center gap-1.5">
+              <UButton
+                v-if="form.latitude != null || form.longitude != null"
+                type="button"
+                round
+                size="md"
+                color="neutral"
+                variant="ghost"
+                icon="i-mdi-close"
+                aria-label="Clear GPS pin"
+                class="min-h-10 min-w-10 justify-center"
+                @click="clearPickupGps"
+              />
+              <UButton
+                type="button"
+                size="md"
+                color="primary"
+                variant="soft"
+                icon="i-mdi-crosshairs-gps"
+                :label="form.latitude != null ? 'Update GPS' : 'Pin GPS'"
+                class="min-h-10 rounded-full px-4 font-bold"
+                :loading="isLocatingGps"
+                @click="capturePickupGps"
+              />
+            </div>
           </div>
 
           <UFormField v-if="form.hasKitchen" label="Max Hot-Food Delivery Radius (km)">

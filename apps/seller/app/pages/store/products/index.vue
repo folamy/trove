@@ -44,7 +44,7 @@ const stockDrafts = useState<Record<string, number>>('seller-stock-drafts', () =
 
 function syncStockDrafts(list: ItemRow[]) {
   for (const item of list) {
-    if (stockDrafts.value[item.item_id] === undefined) {
+    if (!updatingStockIds[item.item_id]) {
       stockDrafts.value[item.item_id] = item.qty_in_store ?? 0
     }
   }
@@ -232,7 +232,19 @@ function getItemThumb(item: ItemRow): string {
           icon="i-mdi-magnify"
           placeholder="Search product name or SKU..."
           class="min-w-0 flex-1 sm:w-64 sm:flex-initial"
-        />
+        >
+          <template v-if="search" #trailing>
+            <UButton
+              round
+              size="xs"
+              color="neutral"
+              variant="ghost"
+              icon="i-mdi-close"
+              aria-label="Clear search"
+              @click="search = ''"
+            />
+          </template>
+        </UInput>
 
         <!-- Grid vs Table Mode Switcher -->
         <div class="inline-flex rounded-2xl border border-default bg-elevated/50 p-1">
@@ -321,8 +333,18 @@ function getItemThumb(item: ItemRow): string {
               <h3 class="line-clamp-2 text-xs font-extrabold text-highlighted sm:text-sm">
                 {{ item.name }}
               </h3>
-              <div class="text-sm font-extrabold text-primary sm:text-base">
-                {{ formatPrice(Number(item.price ?? 0)) }}
+              <div class="flex flex-wrap items-center justify-between gap-1.5">
+                <span class="text-sm font-extrabold text-primary sm:text-base">
+                  {{ formatPrice(Number(item.price ?? 0)) }}
+                </span>
+                <UBadge
+                  v-if="Array.isArray(item.variants) && item.variants.length > 0"
+                  color="primary"
+                  variant="subtle"
+                  size="xs"
+                  :label="`${item.variants.length} variants`"
+                  class="rounded-full font-bold"
+                />
               </div>
             </div>
           </div>

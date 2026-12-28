@@ -662,7 +662,7 @@ watchEffect(() => {
           <div class="space-y-4 rounded-3xl border border-default bg-default p-5 shadow-2xs">
             <h2 class="text-base font-extrabold text-highlighted">Location</h2>
 
-            <UFormField label="Island / State *" name="state">
+            <UFormField label="State *" name="state">
               <USelect
                 v-model="form.state"
                 size="lg"

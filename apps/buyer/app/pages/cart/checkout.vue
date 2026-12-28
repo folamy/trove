@@ -581,17 +581,17 @@ async function handleCheckoutSubmit() {
                 v-model="deliveryDetails.phoneNumber"
                 size="lg"
                 type="tel"
-                placeholder="+238..."
+                placeholder="+234..."
                 class="w-full"
               />
             </UFormField>
 
-            <UFormField label="Island / State *" name="state">
+            <UFormField label="State *" name="state">
               <USelectMenu
                 v-model="deliveryDetails.state"
                 size="lg"
                 :items="stateItems"
-                placeholder="Select island / state"
+                placeholder="Select a state"
                 :loading="statesStatus === 'pending'"
                 class="w-full"
               />
@@ -617,7 +617,7 @@ async function handleCheckoutSubmit() {
             <UInput
               v-model="deliveryDetails.address"
               size="lg"
-              placeholder="House number, street name, or landmark in Praia..."
+              placeholder="House number, street name, or landmark"
               class="w-full"
             />
           </UFormField>

@@ -25,6 +25,39 @@ watchEffect(() => {
   })
 })
 
+const googleMapsUrl = computed(() => {
+  const s = activeShipping.value as ShippingDetails & {
+    dropoffLat?: number | null
+    dropoffLng?: number | null
+  }
+  const dest =
+    s?.dropoffLat != null && s?.dropoffLng != null
+      ? `${s.dropoffLat},${s.dropoffLng}`
+      : [s?.streetAddress, s?.city, s?.state].filter(Boolean).join(', ')
+
+  if (!dest) {
+    return ''
+  }
+
+  const url = new URL('https://google.com')
+  url.pathname = '/maps/search/'
+  url.searchParams.set('api', '1')
+  url.searchParams.set('query', dest)
+  return url.toString()
+})
+
+async function copyShippingAddress() {
+  if (!import.meta.client) {
+    return
+  }
+  const s = activeShipping.value
+  const formatted = [s.fullName, s.phone, s.streetAddress, s.city, s.state]
+    .filter(Boolean)
+    .join(' • ')
+  await navigator.clipboard.writeText(formatted)
+  notify({ message: 'Delivery address copied to clipboard', type: 'positive' })
+}
+
 const {
   orderItems,
   status,
@@ -247,8 +280,8 @@ const disputesByOrderItemId = computed(() =>
     <section
       class="relative overflow-hidden rounded-3xl bg-slate-950 p-5 text-white shadow-lg sm:p-7"
     >
-      <div class="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
-        <div class="space-y-1.5">
+      <div class="flex flex-col justify-between gap-x-0 gap-y-4 lg:flex-row lg:items-center">
+        <div class="space-y-1.5 w-fit">
           <UBadge
             color="primary"
             variant="subtle"
@@ -266,7 +299,7 @@ const disputesByOrderItemId = computed(() =>
           </p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2.5">
+        <div class="flex flex-wrap items-center gap-y-2.5 gap-x-2">
           <UButton
             size="lg"
             color="neutral"
@@ -372,7 +405,19 @@ const disputesByOrderItemId = computed(() =>
         icon="i-mdi-magnify"
         placeholder="Search Order ID, product, or buyer..."
         class="w-full lg:w-72"
-      />
+      >
+        <template v-if="search" #trailing>
+          <UButton
+            round
+            size="xs"
+            color="neutral"
+            variant="ghost"
+            icon="i-mdi-close"
+            aria-label="Clear search"
+            @click="search = ''"
+          />
+        </template>
+      </UInput>
     </section>
 
     <!-- Loading Skeletons -->
@@ -531,9 +576,9 @@ const disputesByOrderItemId = computed(() =>
         <div v-if="selectedOrderItem" class="space-y-4 text-sm">
           <div class="rounded-2xl border border-default bg-elevated/40 p-3.5">
             <div class="text-xs text-muted">Recipient</div>
-            <div class="text-base font-extrabold text-highlighted">{{
-              activeShipping.fullName
-            }}</div>
+            <div class="text-base font-extrabold text-highlighted">
+              {{ activeShipping.fullName }}
+            </div>
             <a
               :href="`tel:${activeShipping.phone}`"
               class="mt-1 inline-flex items-center gap-1.5 text-sm font-bold text-primary hover:underline"
@@ -563,16 +608,43 @@ const disputesByOrderItemId = computed(() =>
             </div>
           </div>
 
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <UButton
+              v-if="activeShipping.phone"
+              :href="`tel:${activeShipping.phone}`"
+              block
+              size="lg"
+              color="primary"
+              variant="solid"
+              icon="i-mdi-phone-outgoing"
+              label="Call Recipient"
+              class="min-h-11 rounded-2xl font-extrabold"
+            />
+            <UButton
+              type="button"
+              block
+              size="lg"
+              color="neutral"
+              variant="outline"
+              icon="i-mdi-content-copy"
+              label="Copy Address"
+              class="min-h-11 rounded-2xl font-bold"
+              @click="copyShippingAddress"
+            />
+          </div>
+
           <UButton
-            v-if="activeShipping.phone"
-            :href="`tel:${activeShipping.phone}`"
+            v-if="googleMapsUrl"
+            :href="googleMapsUrl"
+            target="_blank"
+            rel="noopener noreferrer"
             block
-            size="lg"
-            color="primary"
-            variant="solid"
-            icon="i-mdi-phone-outgoing"
-            label="Call Recipient"
-            class="min-h-12 rounded-2xl font-extrabold"
+            size="md"
+            color="info"
+            variant="soft"
+            icon="i-mdi-google-maps"
+            label="Open Drop-Off in Google Maps"
+            class="min-h-10 rounded-2xl font-bold"
           />
         </div>
       </template>
@@ -593,13 +665,13 @@ const disputesByOrderItemId = computed(() =>
             <UPinInput v-model="pinDigits" :length="6" otp type="number" size="xl" />
           </div>
 
-          <div class="flex justify-end gap-2 pt-2">
+          <div class="grid grid-cols-2 gap-2.5 pt-2 sm:flex sm:justify-end">
             <UButton
-              size="md"
+              size="lg"
               color="neutral"
-              variant="ghost"
+              variant="outline"
               label="Cancel"
-              class="min-h-11 rounded-full px-4"
+              class="min-h-11 justify-center rounded-2xl px-4 font-bold"
               @click="showPinModal = false"
             />
             <UButton
@@ -609,7 +681,7 @@ const disputesByOrderItemId = computed(() =>
               variant="solid"
               icon="i-mdi-check-decagram"
               label="Confirm Delivery"
-              class="min-h-11 rounded-full px-6 font-extrabold"
+              class="min-h-11 justify-center rounded-2xl px-6 font-extrabold"
               :loading="verifyingPin"
               :disabled="verifyingPin || pinDigits.join('').length !== 6"
             />

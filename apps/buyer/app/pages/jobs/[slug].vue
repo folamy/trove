@@ -592,7 +592,7 @@ useSeoMeta({
                 v-model="applyForm.phone"
                 size="lg"
                 type="tel"
-                placeholder="+238..."
+                placeholder="+234..."
                 class="w-full"
               />
             </UFormField>

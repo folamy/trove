@@ -112,6 +112,16 @@ const filteredBookings = computed(() => {
   })
 })
 
+function formatBookingDate(iso: string): string {
+  return new Intl.DateTimeFormat('en-NG', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  }).format(new Date(iso))
+}
+
 const filteredListings = computed(() => {
   const term = listingSearch.value.trim().toLowerCase()
   return hostData.value.listings.filter(l => {
@@ -490,7 +500,19 @@ onBeforeUnmount(() => {
           icon="i-mdi-magnify"
           placeholder="Search booking code or title..."
           class="w-full lg:w-72"
-        />
+        >
+          <template v-if="bookingSearch" #trailing>
+            <UButton
+              round
+              size="xs"
+              color="neutral"
+              variant="ghost"
+              icon="i-mdi-close"
+              aria-label="Clear search"
+              @click="bookingSearch = ''"
+            />
+          </template>
+        </UInput>
       </div>
 
       <div class="space-y-4">
@@ -523,13 +545,11 @@ onBeforeUnmount(() => {
 
               <p class="text-xs leading-relaxed text-muted">
                 Pickup:
-                <strong class="text-highlighted">{{
-                  new Date(booking.start_at).toLocaleString()
-                }}</strong>
+                <strong class="text-highlighted">
+                  {{ formatBookingDate(booking.start_at) }}
+                </strong>
                 → Drop-off:
-                <strong class="text-highlighted">{{
-                  new Date(booking.end_at).toLocaleString()
-                }}</strong>
+                <strong class="text-highlighted">{{ formatBookingDate(booking.end_at) }}</strong>
                 • Total:
                 <strong class="text-primary">
                   {{ usePriceFormatter(Number(booking.total_amount)) }}
@@ -818,7 +838,19 @@ onBeforeUnmount(() => {
           icon="i-mdi-magnify"
           placeholder="Search title, city, or state..."
           class="w-full lg:w-72"
-        />
+        >
+          <template v-if="listingSearch" #trailing>
+            <UButton
+              round
+              size="xs"
+              color="neutral"
+              variant="ghost"
+              icon="i-mdi-close"
+              aria-label="Clear search"
+              @click="listingSearch = ''"
+            />
+          </template>
+        </UInput>
       </div>
 
       <div
@@ -863,7 +895,7 @@ onBeforeUnmount(() => {
           <div class="flex flex-1 flex-col justify-between p-4 sm:p-5">
             <div class="space-y-1">
               <div class="text-xs text-muted">
-                {{ [listing.city, listing.state].filter(Boolean).join(', ') || 'Cabo Verde' }}
+                {{ [listing.city, listing.state].filter(Boolean).join(', ') || 'Nigeria' }}
               </div>
               <h3 class="truncate text-base font-extrabold text-highlighted">
                 {{ listing.title }}
@@ -876,13 +908,27 @@ onBeforeUnmount(() => {
 
             <div class="mt-4">
               <USeparator class="mb-3" />
-              <div class="flex min-h-10 items-center justify-between">
-                <span class="text-xs font-bold text-highlighted">Accepting Bookings</span>
-                <USwitch
-                  :model-value="Boolean(listing.is_available)"
-                  color="success"
-                  :disabled="togglingListingId === listing.id"
-                  @update:model-value="val => toggleListingAvailability(listing.id, val)"
+              <div class="flex min-h-10 items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <USwitch
+                    :model-value="Boolean(listing.is_available)"
+                    color="success"
+                    :disabled="togglingListingId === listing.id"
+                    @update:model-value="val => toggleListingAvailability(listing.id, val)"
+                  />
+                  <span class="text-xs font-bold text-highlighted">
+                    {{ listing.is_available ? 'Active' : 'Paused' }}
+                  </span>
+                </div>
+
+                <UButton
+                  :to="`/store/rentals/listing?id=${listing.id}`"
+                  size="sm"
+                  color="accent"
+                  variant="soft"
+                  icon="i-mdi-pencil-outline"
+                  label="Edit"
+                  class="min-h-9 rounded-full px-3.5 font-bold"
                 />
               </div>
             </div>

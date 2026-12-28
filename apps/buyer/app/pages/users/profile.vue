@@ -182,17 +182,17 @@ watchEffect(() => {
               v-model="form.phoneNumber"
               size="lg"
               type="tel"
-              placeholder="+238 900 0000"
+              placeholder="+234 900 0000"
               class="w-full"
             />
           </UFormField>
 
-          <UFormField label="Island / State *" name="state">
+          <UFormField label="State *" name="state">
             <USelectMenu
               v-model="form.state"
               size="lg"
               :items="stateItems"
-              placeholder="Select island / state"
+              placeholder="Select a state"
               :loading="statesStatus === 'pending'"
               class="w-full"
             />
@@ -215,7 +215,7 @@ watchEffect(() => {
             <UInput
               v-model="form.address"
               size="lg"
-              placeholder="Neighborhood, street, or building in Praia"
+              placeholder="House number, street name, or landmark..."
               class="w-full"
             />
           </UFormField>

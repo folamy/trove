@@ -109,8 +109,15 @@ async function confirmDeleteDish() {
   }
 }
 
+const togglingKitchen = ref(false)
+
 async function toggleKitchenOpen(next: boolean) {
-  await updateSellerProfile({ kitchen_is_open: next })
+  togglingKitchen.value = true
+  try {
+    await updateSellerProfile({ kitchen_is_open: next })
+  } finally {
+    togglingKitchen.value = false
+  }
 }
 
 useSeoMeta({ title: () => pageTitle.value.title })
@@ -161,6 +168,7 @@ watchEffect(() => {
           <USwitch
             :model-value="Boolean(sellerProfile?.kitchen_is_open)"
             color="success"
+            :disabled="togglingKitchen"
             @update:model-value="toggleKitchenOpen"
           />
         </div>
@@ -226,7 +234,20 @@ watchEffect(() => {
           icon="i-mdi-magnify"
           placeholder="Search menu dishes..."
           class="w-full sm:w-64"
-        />
+        >
+          <template v-if="searchQuery" #trailing>
+            <UButton
+              round
+              size="xs"
+              color="neutral"
+              variant="ghost"
+              icon="i-mdi-close"
+              aria-label="Clear search"
+              @click="searchQuery = ''"
+            />
+          </template>
+        </UInput>
+
         <UButton
           to="/store/settings"
           size="md"
@@ -248,11 +269,32 @@ watchEffect(() => {
       class="flex flex-col items-center justify-center gap-2.5 rounded-3xl border border-default bg-default px-4 py-16 text-center"
     >
       <UIcon name="i-mdi-food-outline" class="size-12 text-muted" />
-      <h3 class="text-base font-extrabold text-highlighted">No dishes found</h3>
+      <h3 class="text-base font-extrabold text-highlighted">
+        {{ menuItems.length > 0 ? 'No matching dishes found' : 'No dishes found' }}
+      </h3>
       <p class="max-w-sm text-xs text-muted">
-        Add your signature meals, swallows, grills, or event catering platters with custom add-ons.
+        {{
+          menuItems.length > 0
+            ? 'Try clearing your search or switching back to All dishes.'
+            : 'Add your signature meals, swallows, grills, or event catering platters with custom add-ons.'
+        }}
       </p>
       <UButton
+        v-if="menuItems.length > 0"
+        size="lg"
+        color="neutral"
+        variant="outline"
+        label="Reset Filters"
+        class="mt-2 min-h-11 rounded-full px-6 font-bold"
+        @click="
+          () => {
+            searchQuery = ''
+            activeFilter = 'all'
+          }
+        "
+      />
+      <UButton
+        v-else
         to="/store/kitchen/add"
         size="lg"
         color="primary"

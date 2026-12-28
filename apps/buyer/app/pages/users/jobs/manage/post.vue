@@ -387,7 +387,7 @@ onMounted(() => {
                 <UInput
                   v-model="form.company_name"
                   size="lg"
-                  placeholder="e.g., Praia Logistics Ltd or Personal Household"
+                  placeholder="Your Company Name"
                   class="w-full"
                 />
               </UFormField>
@@ -527,7 +527,7 @@ onMounted(() => {
           <div class="space-y-4 rounded-3xl border border-default bg-default p-5 shadow-2xs">
             <h2 class="text-base font-extrabold text-highlighted">Location</h2>
 
-            <UFormField label="Island / State *" name="state">
+            <UFormField label="State *" name="state">
               <USelect
                 v-model="form.state"
                 size="lg"
@@ -542,7 +542,7 @@ onMounted(() => {
               <UInput
                 v-model="form.city"
                 size="lg"
-                placeholder="e.g., Praia, Mindelo, Sal"
+                placeholder="e.g., Ikeja, Abuja, Abeokuta"
                 class="w-full"
               />
             </UFormField>
@@ -606,7 +606,7 @@ onMounted(() => {
                   v-model="form.application_whatsapp"
                   size="lg"
                   type="tel"
-                  placeholder="+238..."
+                  placeholder="+234..."
                   class="w-full"
                 />
               </UFormField>

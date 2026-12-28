@@ -59,7 +59,11 @@ const mobileQuickTabs = computed(() => {
     tabs.push({ label: 'Orders', icon: 'i-mdi-package-variant-closed', to: '/store/orders' })
     tabs.push({ label: 'Products', icon: 'i-mdi-shopping-outline', to: '/store/products' })
   } else if (hasRentals.value) {
-    tabs.push({ label: 'Bookings', icon: 'i-mdi-calendar-check-outline', to: '/store/rentals' })
+    tabs.push({
+      label: 'Bookings',
+      icon: 'i-mdi-calendar-check-outline',
+      to: '/store/rentals/bookings'
+    })
     tabs.push({ label: 'Fleet', icon: 'i-mdi-car-key', to: '/store/rentals' })
   }
 
@@ -170,6 +174,8 @@ const storefrontLink = computed(() =>
                   v-for="item in navLinks"
                   :key="item.to"
                   :to="item.to"
+                  active-class=""
+                  exact-active-class=""
                   class="group flex min-h-11 items-center gap-3 rounded-2xl px-3.5 py-2 transition"
                   :class="
                     isLinkActive(item.to)
@@ -329,6 +335,7 @@ const storefrontLink = computed(() =>
                   v-if="storefrontLink"
                   :href="storefrontLink"
                   target="_blank"
+                  rel="noopener noreferrer"
                   size="md"
                   color="neutral"
                   variant="ghost"
