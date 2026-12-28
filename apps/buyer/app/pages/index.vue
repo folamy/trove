@@ -706,7 +706,7 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <!-- Right Visual Stage (6 cols — Uses /images/hero-bg.jpeg backdrop so you can swap later) -->
+          <!-- Right Visual Stage (6 cols — Uses /images/hero-bg.jpeg backdrop but can be swapped later) -->
           <div class="lg:col-span-6">
             <div
               class="relative overflow-hidden rounded-3xl border border-default bg-cover bg-center p-5 shadow-md sm:p-8"
@@ -784,10 +784,14 @@ onBeforeUnmount(() => {
                     size="md"
                     :color="activePillar.preview.tagColor"
                     variant="solid"
-                    :label="activePillar.ctaLabel"
+                    label="Explore"
                     :to="activePillar.ctaTo"
-                    class="min-h-10 rounded-full px-5 font-extrabold"
-                  />
+                    class="min-h-10 rounded-full px-5 font-extrabold text-default"
+                  >
+                    <template #trailing>
+                      <UIcon name="i-mdi-arrow-right-thick" class="text-xl text-default" />
+                    </template>
+                  </UButton>
                 </div>
               </div>
             </div>
