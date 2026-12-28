@@ -44,6 +44,21 @@ const verticals = [
 function isVerticalActive(to: string) {
   return route.path === to || route.path.startsWith(`${to}/`)
 }
+
+const showTrustStrip = ref(true)
+let trustStripTimer: ReturnType<typeof setTimeout> | null = null
+
+onMounted(() => {
+  trustStripTimer = setTimeout(() => {
+    showTrustStrip.value = false
+  }, 5000)
+})
+
+onBeforeUnmount(() => {
+  if (trustStripTimer) {
+    clearTimeout(trustStripTimer)
+  }
+})
 </script>
 <template>
   <UApp>
@@ -51,14 +66,21 @@ function isVerticalActive(to: string) {
     <PwaInstallBanner app-name="Trove e-Market" />
 
     <div class="flex min-h-dvh flex-col bg-default pb-20 text-default md:pb-0">
-      <!-- Slim Brand Trust Strip -->
+      <!-- Slim Brand Trust Strip (Auto-collapses smoothly after 12s) -->
       <div
-        class="flex min-h-9 items-center justify-center gap-2 border-b border-default bg-elevated/60 px-3 text-center text-xs font-semibold text-muted"
+        class="overflow-hidden bg-elevated/60 px-3 text-center text-xs font-semibold text-muted transition-all duration-500 ease-in-out"
+        :class="
+          showTrustStrip
+            ? 'max-h-12 border-b border-default opacity-100'
+            : 'max-h-0 border-b-0 opacity-0'
+        "
       >
-        <UIcon name="i-mdi-shield-check-outline" class="size-4 shrink-0 text-primary" />
-        <span>Verified Merchants & Kitchens</span>
-        <span class="text-dimmed">•</span>
-        <span>6-Digit PIN Delivery Escrow</span>
+        <div class="flex min-h-9 items-center justify-center gap-2">
+          <UIcon name="i-mdi-shield-check-outline" class="size-4 shrink-0 text-primary" />
+          <span>Verified Merchants & Kitchens</span>
+          <span class="text-dimmed">•</span>
+          <span>6-Digit PIN Delivery Escrow</span>
+        </div>
       </div>
 
       <!-- Unified Flagship Header -->
