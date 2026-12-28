@@ -87,7 +87,7 @@ onBeforeUnmount(() => {
       <header class="sticky top-0 z-40 border-b border-default bg-default/90 backdrop-blur-xl">
         <div class="mx-auto flex h-18 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
           <div class="flex items-center gap-6">
-            <NuxtLink to="/retail" class="inline-flex shrink-0 items-center">
+            <NuxtLink to="/" class="inline-flex shrink-0 items-center">
               <img src="/icons/light-logo.png" alt="Trove" class="h-10 w-auto dark:hidden" />
               <img src="/icons/dark-logo.png" alt="Trove" class="hidden h-10 w-auto dark:block" />
             </NuxtLink>
