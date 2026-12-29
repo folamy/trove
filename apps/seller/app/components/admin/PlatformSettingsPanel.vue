@@ -3,7 +3,9 @@ interface PlatformSettingsRow {
   retail_commission_percent: number
   rental_commission_percent: number
   kitchen_commission_percent: number
+  rider_commission_percent: number
   min_payout_amount: number
+  min_rider_payout_ngn: number
   verification_fee_ngn: number
   ad_daily_rate_ngn: number
   ad_featured_daily_rate_ngn: number
@@ -14,6 +16,8 @@ interface PlatformSettingsRow {
   delivery_same_state_ngn: number
   delivery_interstate_ngn: number
   delivery_express_surcharge_ngn: number
+  delivery_tricycle_surcharge_ngn: number
+  delivery_van_surcharge_ngn: number
   free_delivery_threshold_ngn: number
   kitchen_delivery_fee_ngn: number
   kitchen_express_surcharge_ngn: number
@@ -51,7 +55,10 @@ const { data, status, refresh } = await useAsyncData<SettingsResponse>(
 const form = reactive({
   retail_commission_percent: 5,
   rental_commission_percent: 8,
+  kitchen_commission_percent: 10,
+  rider_commission_percent: 15,
   min_payout_amount: 1000,
+  min_rider_payout_ngn: 1000,
   verification_fee_ngn: 5000,
   ad_daily_rate_ngn: 1500,
   ad_featured_daily_rate_ngn: 3500,
@@ -62,8 +69,9 @@ const form = reactive({
   delivery_same_state_ngn: 2500,
   delivery_interstate_ngn: 4000,
   delivery_express_surcharge_ngn: 2000,
+  delivery_tricycle_surcharge_ngn: 3500,
+  delivery_van_surcharge_ngn: 10_000,
   free_delivery_threshold_ngn: 0,
-  kitchen_commission_percent: 10,
   kitchen_delivery_fee_ngn: 1500,
   kitchen_express_surcharge_ngn: 1000
 })
@@ -76,7 +84,10 @@ watch(
     }
     form.retail_commission_percent = Number(s.retail_commission_percent ?? 5)
     form.rental_commission_percent = Number(s.rental_commission_percent ?? 8)
+    form.kitchen_commission_percent = Number(s.kitchen_commission_percent ?? 10)
+    form.rider_commission_percent = Number(s.rider_commission_percent ?? 15)
     form.min_payout_amount = Number(s.min_payout_amount ?? 1000)
+    form.min_rider_payout_ngn = Number(s.min_rider_payout_ngn ?? 1000)
     form.verification_fee_ngn = Number(s.verification_fee_ngn ?? 5000)
     form.ad_daily_rate_ngn = Number(s.ad_daily_rate_ngn ?? 1500)
     form.ad_featured_daily_rate_ngn = Number(s.ad_featured_daily_rate_ngn ?? 3500)
@@ -87,8 +98,9 @@ watch(
     form.delivery_same_state_ngn = Number(s.delivery_same_state_ngn ?? 2500)
     form.delivery_interstate_ngn = Number(s.delivery_interstate_ngn ?? 4000)
     form.delivery_express_surcharge_ngn = Number(s.delivery_express_surcharge_ngn ?? 2000)
+    form.delivery_tricycle_surcharge_ngn = Number(s.delivery_tricycle_surcharge_ngn ?? 3500)
+    form.delivery_van_surcharge_ngn = Number(s.delivery_van_surcharge_ngn ?? 10_000)
     form.free_delivery_threshold_ngn = Number(s.free_delivery_threshold_ngn ?? 0)
-    form.kitchen_commission_percent = Number(s.kitchen_commission_percent ?? 10)
     form.kitchen_delivery_fee_ngn = Number(s.kitchen_delivery_fee_ngn ?? 1500)
     form.kitchen_express_surcharge_ngn = Number(s.kitchen_express_surcharge_ngn ?? 1000)
   },
@@ -338,7 +350,6 @@ async function handleSaveSettings() {
           </UFormField>
         </div>
       </div>
-
       <!-- 3. Trove Kitchen Commission & Hot-Food Delivery Rates -->
       <div class="space-y-4 rounded-3xl border border-default bg-default p-4 shadow-xs sm:p-6">
         <div class="border-b border-default pb-3.5">
@@ -347,7 +358,7 @@ async function handleSaveSettings() {
           </h3>
           <p class="text-xs text-muted">
             Commission applies to meal subtotals only (100% of takeaway packaging goes to the
-            kitchen; 100% of rider fee goes to Trove Logistics)
+            kitchen; rider fee splits per Section 4)
           </p>
         </div>
 
@@ -384,6 +395,70 @@ async function handleSaveSettings() {
               type="number"
               min="0"
               step="100"
+              :disabled="!isSuperAdmin"
+              class="w-full"
+            />
+          </UFormField>
+        </div>
+      </div>
+
+      <!-- 4. Trove Riders & Heavy-Load Vehicle Rates -->
+      <div class="space-y-4 rounded-3xl border border-default bg-default p-4 shadow-xs sm:p-6">
+        <div class="border-b border-default pb-3.5">
+          <h3 class="text-base font-extrabold text-highlighted">
+            4. Trove Riders & Heavy-Load Vehicle Rates
+          </h3>
+          <p class="text-xs text-muted">
+            Platform cut on total delivery charges (default 15%), minimum rider cash-out, and Keke /
+            Mini Van heavy-load surcharges
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <UFormField label="Rider Commission Cut (%)">
+            <UInput
+              v-model.number="form.rider_commission_percent"
+              size="lg"
+              type="number"
+              min="0"
+              max="50"
+              step="0.5"
+              :disabled="!isSuperAdmin"
+              class="w-full"
+            />
+          </UFormField>
+
+          <UFormField label="Min. Rider Payout (₦)">
+            <UInput
+              v-model.number="form.min_rider_payout_ngn"
+              size="lg"
+              type="number"
+              min="500"
+              step="100"
+              :disabled="!isSuperAdmin"
+              class="w-full"
+            />
+          </UFormField>
+
+          <UFormField label="Tricycle / Keke Surcharge (₦)">
+            <UInput
+              v-model.number="form.delivery_tricycle_surcharge_ngn"
+              size="lg"
+              type="number"
+              min="0"
+              step="500"
+              :disabled="!isSuperAdmin"
+              class="w-full"
+            />
+          </UFormField>
+
+          <UFormField label="Mini Van Surcharge (₦)">
+            <UInput
+              v-model.number="form.delivery_van_surcharge_ngn"
+              size="lg"
+              type="number"
+              min="0"
+              step="500"
               :disabled="!isSuperAdmin"
               class="w-full"
             />

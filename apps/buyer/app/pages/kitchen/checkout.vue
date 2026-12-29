@@ -3,7 +3,7 @@ definePageMeta({
   middleware: 'auth'
 })
 
-const toast = useToast()
+const supabase = useSupabaseClient<Database>()
 const { profile } = useUserProfile()
 const { userEmail } = storeToRefs(useUserStore())
 const { pay, closeModal } = useFlutterwave()
@@ -30,26 +30,38 @@ const isLocatingGps = ref(false)
 
 function captureDropoffGps() {
   if (!import.meta.client || !('geolocation' in navigator)) {
-    toast.add({ title: 'GPS location is not supported in this browser', color: 'warning' })
+    notify({ message: 'GPS location is not supported in this browser', type: 'warning' })
     return
   }
   isLocatingGps.value = true
   navigator.geolocation.getCurrentPosition(
     pos => {
-      dropoffLat.value = Number(pos.coords.latitude.toFixed(6))
-      dropoffLng.value = Number(pos.coords.longitude.toFixed(6))
+      const lat = Number(pos.coords.latitude.toFixed(6))
+      const lng = Number(pos.coords.longitude.toFixed(6))
       isLocatingGps.value = false
-      toast.add({
-        title: 'Exact delivery GPS pin captured!',
-        color: 'success',
+
+      if (lat < 4 || lat > 14 || lng < 2.5 || lng > 15) {
+        notify({
+          message: 'Device GPS is outside Nigeria — using City/LGA distance estimate instead',
+          type: 'info',
+          icon: 'i-mdi-map-marker-outline'
+        })
+        return
+      }
+
+      dropoffLat.value = lat
+      dropoffLng.value = lng
+      notify({
+        message: 'Exact delivery GPS pin captured!',
+        type: 'positive',
         icon: 'i-mdi-crosshairs-gps'
       })
     },
     () => {
       isLocatingGps.value = false
-      toast.add({
-        title: 'Could not read GPS location—please allow location permission',
-        color: 'warning'
+      notify({
+        message: 'Could not read GPS location—please allow location permission',
+        type: 'warning'
       })
     },
     { enableHighAccuracy: true, timeout: 10_000 }
@@ -78,7 +90,11 @@ watch(kitchenCity, ct => {
   }
 })
 
-const { data: distanceQuote, status: quoteStatus } = await useAsyncData(
+const {
+  data: distanceQuote,
+  status: quoteStatus,
+  refresh: refreshDistanceQuote
+} = await useAsyncData(
   () =>
     `kitchen-distance-quote-${sellerId.value}-${deliveryDetails.city}-${dropoffLat.value ?? ''}-${dropoffLng.value ?? ''}`,
   async () => {
@@ -124,6 +140,33 @@ const { data: distanceQuote, status: quoteStatus } = await useAsyncData(
     watch: [sellerId, () => deliveryDetails.city, dropoffLat, dropoffLng]
   }
 )
+
+let settingsChannel: ReturnType<typeof supabase.channel> | null = null
+
+onMounted(() => {
+  settingsChannel = supabase
+    .channel('kitchen-checkout-settings-live')
+    .on(
+      'postgres_changes',
+      {
+        event: 'UPDATE',
+        schema: 'public',
+        table: 'platform_settings',
+        filter: 'id=eq.1'
+      },
+      () => {
+        refreshDistanceQuote()
+      }
+    )
+    .subscribe()
+})
+
+onBeforeUnmount(() => {
+  if (settingsChannel) {
+    supabase.removeChannel(settingsChannel)
+  }
+})
+
 const isWithinDeliveryRadius = computed(() => distanceQuote.value?.withinRadius ?? true)
 
 const foodSubtotal = computed(() =>
@@ -144,9 +187,9 @@ async function copyDeliveryPin() {
     return
   }
   await navigator.clipboard.writeText(completedOrder.value.deliveryPin)
-  toast.add({
-    title: '6-digit delivery PIN copied!',
-    color: 'success',
+  notify({
+    message: '6-digit delivery PIN copied!',
+    type: 'positive',
     icon: 'i-mdi-content-copy'
   })
 }
@@ -163,30 +206,42 @@ async function handleKitchenCheckout() {
     !deliveryDetails.city ||
     !deliveryDetails.streetAddress.trim()
   ) {
-    toast.add({
-      title: 'Please complete all required delivery address fields',
-      color: 'warning',
+    notify({
+      message: 'Please complete all required delivery address fields',
+      type: 'warning',
       icon: 'i-mdi-alert-circle-outline'
     })
     return
   }
 
   if (!isWithinDeliveryRadius.value) {
-    toast.add({
-      title: `Your location (${distanceQuote.value?.distanceKm} km) exceeds ${kitchenName.value}'s ${distanceQuote.value?.maxRadiusKm} km hot-food delivery radius`,
-      color: 'error',
+    notify({
+      message: `Your location (${distanceQuote.value?.distanceKm} km) exceeds ${kitchenName.value}'s ${distanceQuote.value?.maxRadiusKm} km hot-food delivery radius`,
+      type: 'negative',
       icon: 'i-mdi-map-marker-alert-outline'
     })
     return
   }
 
   if (hasPreorderItems.value && !scheduledDateTime.value) {
-    toast.add({
-      title: 'Please choose your scheduled delivery date & time for pre-order items',
-      color: 'warning',
+    notify({
+      message: 'Please choose your scheduled delivery date & time for pre-order items',
+      type: 'warning',
       icon: 'i-mdi-calendar-clock-outline'
     })
     return
+  }
+
+  if (hasPreorderItems.value) {
+    const parsedSchedule = scheduledDateTime.value ? new Date(scheduledDateTime.value) : null
+    if (!parsedSchedule || Number.isNaN(parsedSchedule.getTime())) {
+      notify({
+        message: 'Please choose a valid scheduled delivery date & time for pre-order items',
+        type: 'warning',
+        icon: 'i-mdi-calendar-clock-outline'
+      })
+      return
+    }
   }
 
   isPaying.value = true
@@ -245,15 +300,15 @@ async function handleKitchenCheckout() {
             orderNumber: verified.orderNumber,
             deliveryPin: verified.deliveryPin
           }
-          toast.add({
-            title: 'Kitchen order confirmed!',
-            color: 'success',
+          notify({
+            message: 'Kitchen order confirmed!',
+            type: 'positive',
             icon: 'i-mdi-check-circle-outline'
           })
         } catch (error) {
-          toast.add({
-            title: error instanceof Error ? error.message : 'Payment verification failed',
-            color: 'error'
+          notify({
+            message: error instanceof Error ? error.message : 'Payment verification failed',
+            type: 'negative'
           })
         } finally {
           isPaying.value = false
@@ -265,9 +320,9 @@ async function handleKitchenCheckout() {
     })
   } catch (error) {
     isPaying.value = false
-    toast.add({
-      title: error instanceof Error ? error.message : 'Could not initiate payment',
-      color: 'error'
+    notify({
+      message: error instanceof Error ? error.message : 'Could not initiate payment',
+      type: 'negative'
     })
   }
 }
@@ -600,6 +655,13 @@ useHead({ title: 'Kitchen Checkout — Trove Kitchen' })
               <span class="pl-6 text-[11px] text-muted">Direct point-to-point priority rider</span>
             </button>
           </div>
+          <p class="flex items-center gap-1.5 text-[11px] leading-relaxed text-muted">
+            <UIcon name="i-mdi-information-outline" class="size-3.5 shrink-0 text-warning" />
+            <span>
+              Includes dedicated Trove Rider pickup from {{ kitchenName }} & hot-box delivery to
+              your door.
+            </span>
+          </p>
         </section>
       </div>
       <!-- Right: Sticky Order Summary (5 cols) -->

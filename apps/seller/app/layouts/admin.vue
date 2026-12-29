@@ -93,7 +93,8 @@ const navSections = computed(() => {
   const marketplace: AdminNavItem[] = [
     { label: 'Retail Orders', to: '/admin/orders', icon: 'i-mdi-package-variant-closed' },
     { label: 'Rental Bookings', to: '/admin/rentals', icon: 'i-mdi-car-key' },
-    { label: 'Merchants', to: '/admin/merchants', icon: 'i-mdi-storefront-outline' }
+    { label: 'Merchants', to: '/admin/merchants', icon: 'i-mdi-storefront-outline' },
+    { label: 'Riders & Fleet', to: '/admin/riders', icon: 'i-mdi-moped-outline' }
   ]
 
   const governance: AdminNavItem[] = [

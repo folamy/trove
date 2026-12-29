@@ -67,6 +67,15 @@ const quickModules = computed(() => [
           accent: 'bg-info/15 text-info',
           count: statsData.value.kpis.pendingVerifications,
           badgeLabel: 'Awaiting Review'
+        },
+        {
+          title: 'Riders & Fleet',
+          description: 'Approve Rider KYC, monitor live dispatches, and settle rider payouts',
+          to: '/admin/riders',
+          icon: 'i-mdi-moped-outline',
+          accent: 'bg-primary/15 text-primary',
+          count: 0,
+          badgeLabel: ''
         }
       ]
     : []),

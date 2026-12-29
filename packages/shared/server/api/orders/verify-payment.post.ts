@@ -156,13 +156,32 @@ export default defineEventHandler(async event => {
       .eq('tx_ref', body.txRef)
       .neq('status', 'paid')
       .select()
-      .single()
+      .maybeSingle()
 
     if (updateError) {
       throw createError({
         statusCode: 500,
         statusMessage: `Failed to update order: ${updateError.message}`
       })
+    }
+
+    // If a concurrent webhook already marked this order paid while verifying, fetch it idempotently
+    let finalOrder = updatedOrder
+    if (!finalOrder) {
+      const { data: alreadyPaidOrder } = await adminClient
+        .from('orders')
+        .select('*')
+        .eq('order_id', body.orderId)
+        .eq('tx_ref', body.txRef)
+        .maybeSingle()
+
+      if (!alreadyPaidOrder || alreadyPaidOrder.status !== 'paid') {
+        throw createError({
+          statusCode: 409,
+          statusMessage: 'Order could not be confirmed after payment verification'
+        })
+      }
+      finalOrder = alreadyPaidOrder
     }
 
     // 8. Fetch order items + 6-digit PINs and email receipt to buyer
@@ -211,7 +230,7 @@ export default defineEventHandler(async event => {
 
     return {
       verified: true,
-      order: updatedOrder
+      order: finalOrder
     }
   } catch (error) {
     handleUnexpectedError(error, 'POST /api/orders/verify-payment')

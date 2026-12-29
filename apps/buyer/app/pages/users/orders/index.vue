@@ -6,7 +6,6 @@ definePageMeta({
 
 const { pageTitle, setPageTitle } = usePageTitle()
 const route = useRoute()
-const toast = useToast()
 const formatPrice = (price: number) => usePriceFormatter(price)
 
 const { data: orders, status, refresh } = await useOrders()
@@ -161,10 +160,9 @@ async function copyPin(pin: string) {
     return
   }
   await navigator.clipboard.writeText(pin)
-  toast.add({
-    title: 'Handover PIN copied!',
-    color: 'success',
-    icon: 'i-mdi-content-copy'
+  notify({
+    message: 'Handover PIN copied!',
+    type: 'positive'
   })
 }
 
@@ -455,6 +453,14 @@ watchEffect(() => {
                   />
                 </div>
               </div>
+
+              <!-- Live Trove Rider Dispatch Tracker (for Express / Rider-dispatched items) -->
+              <OrdersRiderDispatchTrackerCard
+                v-if="order.order_id && line.id"
+                vertical="retail"
+                :source-order-id="order.order_id"
+                :source-item-id="line.id"
+              />
 
               <OrdersDeliveryDispute
                 :order-id="order.order_id"

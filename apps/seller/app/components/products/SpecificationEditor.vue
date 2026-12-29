@@ -30,7 +30,7 @@ function isDuplicateSpec(index: number): boolean {
 
 <template>
   <div class="space-y-4 rounded-3xl border border-default bg-default p-4 shadow-xs sm:p-5">
-    <div class="flex items-start justify-between gap-3">
+    <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
         <h3 class="text-base font-extrabold text-highlighted">Specifications</h3>
         <p class="text-xs text-muted">

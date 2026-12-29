@@ -166,6 +166,152 @@ export type Database = {
         }
         Relationships: []
       }
+      delivery_jobs: {
+        Row: {
+          assigned_at: string | null
+          buyer_id: string | null
+          cancelled_at: string | null
+          created_at: string
+          delivered_at: string | null
+          delivery_fee_ngn: number
+          delivery_pin: string
+          delivery_speed: string
+          distance_km: number | null
+          dropoff_address: string
+          dropoff_city: string
+          dropoff_lat: number | null
+          dropoff_lng: number | null
+          dropoff_name: string
+          dropoff_notes: string | null
+          dropoff_phone: string | null
+          dropoff_state: string
+          id: string
+          job_code: string
+          picked_up_at: string | null
+          pickup_address: string
+          pickup_city: string
+          pickup_lat: number | null
+          pickup_lng: number | null
+          pickup_name: string
+          pickup_phone: string | null
+          pickup_state: string
+          platform_fee_ngn: number
+          required_vehicle: string
+          rider_id: string | null
+          rider_payout_ngn: number
+          seller_id: string
+          source_item_id: string | null
+          source_order_id: string
+          status: string
+          total_weight_kg: number
+          updated_at: string
+          vertical: string
+        }
+        ComputedFields: never
+        Insert: {
+          assigned_at?: string | null
+          buyer_id?: string | null
+          cancelled_at?: string | null
+          created_at?: string
+          delivered_at?: string | null
+          delivery_fee_ngn?: number
+          delivery_pin: string
+          delivery_speed?: string
+          distance_km?: number | null
+          dropoff_address: string
+          dropoff_city: string
+          dropoff_lat?: number | null
+          dropoff_lng?: number | null
+          dropoff_name: string
+          dropoff_notes?: string | null
+          dropoff_phone?: string | null
+          dropoff_state: string
+          id?: string
+          job_code: string
+          picked_up_at?: string | null
+          pickup_address: string
+          pickup_city: string
+          pickup_lat?: number | null
+          pickup_lng?: number | null
+          pickup_name: string
+          pickup_phone?: string | null
+          pickup_state: string
+          platform_fee_ngn?: number
+          required_vehicle?: string
+          rider_id?: string | null
+          rider_payout_ngn?: number
+          seller_id: string
+          source_item_id?: string | null
+          source_order_id: string
+          status?: string
+          total_weight_kg?: number
+          updated_at?: string
+          vertical: string
+        }
+        Update: {
+          assigned_at?: string | null
+          buyer_id?: string | null
+          cancelled_at?: string | null
+          created_at?: string
+          delivered_at?: string | null
+          delivery_fee_ngn?: number
+          delivery_pin?: string
+          delivery_speed?: string
+          distance_km?: number | null
+          dropoff_address?: string
+          dropoff_city?: string
+          dropoff_lat?: number | null
+          dropoff_lng?: number | null
+          dropoff_name?: string
+          dropoff_notes?: string | null
+          dropoff_phone?: string | null
+          dropoff_state?: string
+          id?: string
+          job_code?: string
+          picked_up_at?: string | null
+          pickup_address?: string
+          pickup_city?: string
+          pickup_lat?: number | null
+          pickup_lng?: number | null
+          pickup_name?: string
+          pickup_phone?: string | null
+          pickup_state?: string
+          platform_fee_ngn?: number
+          required_vehicle?: string
+          rider_id?: string | null
+          rider_payout_ngn?: number
+          seller_id?: string
+          source_item_id?: string | null
+          source_order_id?: string
+          status?: string
+          total_weight_kg?: number
+          updated_at?: string
+          vertical?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "delivery_jobs_buyer_id_fkey"
+            columns: ["buyer_id"]
+            isOneToOne: false
+            referencedRelation: "seller_public_profiles"
+            referencedColumns: ["seller_id"]
+          },
+          {
+            foreignKeyName: "delivery_jobs_rider_id_fkey"
+            columns: ["rider_id"]
+            isOneToOne: false
+            referencedRelation: "riders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "delivery_jobs_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "sellers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       group_categories: {
         Row: {
           cat_id: number
@@ -258,6 +404,7 @@ export type Database = {
           published: boolean | null
           qty_in_store: number
           rating: number
+          required_vehicle: string
           review_count: number | null
           seller_id: string | null
           slug: string
@@ -266,6 +413,7 @@ export type Database = {
           tags: string[] | null
           updated_at: string | null
           variants: NonNullable<Json>
+          weight_kg: number
         }
         ComputedFields: never
         Insert: {
@@ -288,6 +436,7 @@ export type Database = {
           published?: boolean | null
           qty_in_store: number
           rating?: number
+          required_vehicle?: string
           review_count?: number | null
           seller_id?: string | null
           slug: string
@@ -296,6 +445,7 @@ export type Database = {
           tags?: string[] | null
           updated_at?: string | null
           variants?: NonNullable<Json>
+          weight_kg?: number
         }
         Update: {
           category_id?: number
@@ -317,6 +467,7 @@ export type Database = {
           published?: boolean | null
           qty_in_store?: number
           rating?: number
+          required_vehicle?: string
           review_count?: number | null
           seller_id?: string | null
           slug?: string
@@ -325,6 +476,7 @@ export type Database = {
           tags?: string[] | null
           updated_at?: string | null
           variants?: NonNullable<Json>
+          weight_kg?: number
         }
         Relationships: [
           {
@@ -1211,6 +1363,8 @@ export type Database = {
           delivery_interstate_ngn: number
           delivery_same_city_ngn: number
           delivery_same_state_ngn: number
+          delivery_tricycle_surcharge_ngn: number
+          delivery_van_surcharge_ngn: number
           extra_job_post_fee_ngn: number
           featured_job_boost_fee_ngn: number
           featured_job_days: number
@@ -1225,10 +1379,12 @@ export type Database = {
           kitchen_express_surcharge_ngn: number
           kitchen_per_km_ngn: number
           min_payout_amount: number
+          min_rider_payout_ngn: number
           rental_commission_percent: number
           retail_commission_percent: number
           retail_express_base_ngn: number
           retail_express_per_km_ngn: number
+          rider_commission_percent: number
           updated_at: string
           updated_by: string | null
           verification_fee_ngn: number
@@ -1241,6 +1397,8 @@ export type Database = {
           delivery_interstate_ngn?: number
           delivery_same_city_ngn?: number
           delivery_same_state_ngn?: number
+          delivery_tricycle_surcharge_ngn?: number
+          delivery_van_surcharge_ngn?: number
           extra_job_post_fee_ngn?: number
           featured_job_boost_fee_ngn?: number
           featured_job_days?: number
@@ -1255,10 +1413,12 @@ export type Database = {
           kitchen_express_surcharge_ngn?: number
           kitchen_per_km_ngn?: number
           min_payout_amount?: number
+          min_rider_payout_ngn?: number
           rental_commission_percent?: number
           retail_commission_percent?: number
           retail_express_base_ngn?: number
           retail_express_per_km_ngn?: number
+          rider_commission_percent?: number
           updated_at?: string
           updated_by?: string | null
           verification_fee_ngn?: number
@@ -1270,6 +1430,8 @@ export type Database = {
           delivery_interstate_ngn?: number
           delivery_same_city_ngn?: number
           delivery_same_state_ngn?: number
+          delivery_tricycle_surcharge_ngn?: number
+          delivery_van_surcharge_ngn?: number
           extra_job_post_fee_ngn?: number
           featured_job_boost_fee_ngn?: number
           featured_job_days?: number
@@ -1284,10 +1446,12 @@ export type Database = {
           kitchen_express_surcharge_ngn?: number
           kitchen_per_km_ngn?: number
           min_payout_amount?: number
+          min_rider_payout_ngn?: number
           rental_commission_percent?: number
           retail_commission_percent?: number
           retail_express_base_ngn?: number
           retail_express_per_km_ngn?: number
+          rider_commission_percent?: number
           updated_at?: string
           updated_by?: string | null
           verification_fee_ngn?: number
@@ -1598,6 +1762,186 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "sellers"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      rider_payouts: {
+        Row: {
+          account_name: string
+          account_number: string
+          admin_note: string | null
+          amount: number
+          bank_code: string
+          bank_name: string
+          created_at: string
+          failure_reason: string | null
+          flw_transfer_id: string | null
+          id: string
+          processed_at: string | null
+          reference: string
+          rider_id: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_name: string
+          account_number: string
+          admin_note?: string | null
+          amount: number
+          bank_code?: string
+          bank_name: string
+          created_at?: string
+          failure_reason?: string | null
+          flw_transfer_id?: string | null
+          id?: string
+          processed_at?: string | null
+          reference: string
+          rider_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          account_name?: string
+          account_number?: string
+          admin_note?: string | null
+          amount?: number
+          bank_code?: string
+          bank_name?: string
+          created_at?: string
+          failure_reason?: string | null
+          flw_transfer_id?: string | null
+          id?: string
+          processed_at?: string | null
+          reference?: string
+          rider_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rider_payouts_rider_id_fkey"
+            columns: ["rider_id"]
+            isOneToOne: false
+            referencedRelation: "riders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      riders: {
+        Row: {
+          avatar_url: string | null
+          city: string
+          completed_trips: number
+          created_at: string
+          current_lat: number | null
+          current_lng: number | null
+          email: string | null
+          full_name: string
+          guarantor_name: string | null
+          guarantor_phone: string | null
+          heading: number | null
+          id: string
+          is_online: boolean
+          kyc_id_doc_url: string | null
+          kyc_id_number: string | null
+          kyc_id_type: string | null
+          kyc_rejection_reason: string | null
+          kyc_selfie_url: string | null
+          kyc_status: string
+          last_seen_at: string | null
+          payout_account_name: string | null
+          payout_account_number: string | null
+          payout_bank_code: string | null
+          payout_bank_name: string | null
+          phone: string
+          plate_number: string | null
+          push_token: string | null
+          rating: number
+          state: string
+          updated_at: string
+          vehicle_model: string | null
+          vehicle_type: string
+          verified_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          avatar_url?: string | null
+          city: string
+          completed_trips?: number
+          created_at?: string
+          current_lat?: number | null
+          current_lng?: number | null
+          email?: string | null
+          full_name: string
+          guarantor_name?: string | null
+          guarantor_phone?: string | null
+          heading?: number | null
+          id: string
+          is_online?: boolean
+          kyc_id_doc_url?: string | null
+          kyc_id_number?: string | null
+          kyc_id_type?: string | null
+          kyc_rejection_reason?: string | null
+          kyc_selfie_url?: string | null
+          kyc_status?: string
+          last_seen_at?: string | null
+          payout_account_name?: string | null
+          payout_account_number?: string | null
+          payout_bank_code?: string | null
+          payout_bank_name?: string | null
+          phone: string
+          plate_number?: string | null
+          push_token?: string | null
+          rating?: number
+          state: string
+          updated_at?: string
+          vehicle_model?: string | null
+          vehicle_type?: string
+          verified_at?: string | null
+        }
+        Update: {
+          avatar_url?: string | null
+          city?: string
+          completed_trips?: number
+          created_at?: string
+          current_lat?: number | null
+          current_lng?: number | null
+          email?: string | null
+          full_name?: string
+          guarantor_name?: string | null
+          guarantor_phone?: string | null
+          heading?: number | null
+          id?: string
+          is_online?: boolean
+          kyc_id_doc_url?: string | null
+          kyc_id_number?: string | null
+          kyc_id_type?: string | null
+          kyc_rejection_reason?: string | null
+          kyc_selfie_url?: string | null
+          kyc_status?: string
+          last_seen_at?: string | null
+          payout_account_name?: string | null
+          payout_account_number?: string | null
+          payout_bank_code?: string | null
+          payout_bank_name?: string | null
+          phone?: string
+          plate_number?: string | null
+          push_token?: string | null
+          rating?: number
+          state?: string
+          updated_at?: string
+          vehicle_model?: string | null
+          vehicle_type?: string
+          verified_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "riders_id_fkey"
+            columns: ["id"]
+            isOneToOne: true
+            referencedRelation: "seller_public_profiles"
+            referencedColumns: ["seller_id"]
           },
         ]
       }
@@ -2163,6 +2507,11 @@ export type Database = {
         }
         Returns: boolean
       }
+      claim_delivery_job: { Args: { p_job_id: string }; Returns: Json }
+      complete_delivery_with_pin: {
+        Args: { p_job_id: string; p_pin: string }
+        Returns: Json
+      }
       create_pending_order: {
         Args: {
           p_delivery_speed?: string
@@ -2220,6 +2569,16 @@ export type Database = {
           p_new_end_at: string
         }
         Returns: undefined
+      }
+      request_rider_payout: {
+        Args: {
+          p_account_name: string
+          p_account_number: string
+          p_amount: number
+          p_bank_code: string
+          p_bank_name: string
+        }
+        Returns: Json
       }
       request_seller_payout:
         | { Args: { p_amount: number }; Returns: string }

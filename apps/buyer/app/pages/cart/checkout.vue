@@ -1,5 +1,9 @@
 <script setup lang="ts">
-type ExpressQuoteMap = Record<string, { standardFee: number; distanceKm: number | null }>
+type VehicleTier = 'bicycle' | 'motorcycle' | 'tricycle' | 'van'
+type ExpressQuoteMap = Record<
+  string,
+  { standardFee: number; expressFee: number; distanceKm: number | null }
+>
 type DeliveryType = 'standard' | 'express'
 type SellerLocationMap = Record<string, { state: string | null; city: string | null }>
 
@@ -24,67 +28,84 @@ const isLocatingGps = ref(false)
 
 function captureDropoffGps() {
   if (!import.meta.client || !('geolocation' in navigator)) {
-    toast.add({ title: 'GPS location is not supported in this browser', color: 'warning' })
+    notify({ message: 'GPS location is not supported in this browser', type: 'warning' })
     return
   }
   isLocatingGps.value = true
   navigator.geolocation.getCurrentPosition(
     pos => {
-      dropoffLat.value = Number(pos.coords.latitude.toFixed(6))
-      dropoffLng.value = Number(pos.coords.longitude.toFixed(6))
+      const lat = Number(pos.coords.latitude.toFixed(6))
+      const lng = Number(pos.coords.longitude.toFixed(6))
       isLocatingGps.value = false
-      toast.add({
-        title: 'Exact delivery GPS pin captured!',
-        color: 'success',
+
+      if (lat < 4 || lat > 14 || lng < 2.5 || lng > 15) {
+        notify({
+          message: 'Device GPS is outside Nigeria — using City/LGA distance estimate instead',
+          type: 'info',
+          icon: 'i-mdi-map-marker-outline'
+        })
+        return
+      }
+
+      dropoffLat.value = lat
+      dropoffLng.value = lng
+      notify({
+        message: 'Exact delivery GPS pin captured!',
+        type: 'positive',
         icon: 'i-mdi-crosshairs-gps'
       })
     },
     () => {
       isLocatingGps.value = false
-      toast.add({
-        title: 'Could not read GPS location—please allow location permission',
-        color: 'warning'
+      notify({
+        message: 'Could not read GPS location—please allow location permission',
+        type: 'warning'
       })
     },
     { enableHighAccuracy: true, timeout: 10_000 }
   )
 }
+const [
+  ,
+  { data: ngStates, status: statesStatus },
+  { data: logisticsSettings, refresh: refreshLogisticsSettings }
+] = await Promise.all([
+  useCartItems(),
+  useGetNgState(),
+  useAsyncData(
+    'checkout-logistics-settings',
+    async () => {
+      const { data } = await client
+        .from('platform_settings')
+        .select(
+          'delivery_same_city_ngn, delivery_same_state_ngn, delivery_interstate_ngn, delivery_express_surcharge_ngn, free_delivery_threshold_ngn, delivery_tricycle_surcharge_ngn, delivery_van_surcharge_ngn'
+        )
+        .eq('id', 1)
+        .maybeSingle()
 
-const [, { data: ngStates, status: statesStatus }, { data: logisticsSettings }] = await Promise.all(
-  [
-    useCartItems(),
-    useGetNgState(),
-    useAsyncData(
-      'checkout-logistics-settings',
-      async () => {
-        const { data } = await client
-          .from('platform_settings')
-          .select(
-            'delivery_same_city_ngn, delivery_same_state_ngn, delivery_interstate_ngn, delivery_express_surcharge_ngn, free_delivery_threshold_ngn'
-          )
-          .eq('id', 1)
-          .maybeSingle()
-
-        return {
-          sameCityNgn: Number(data?.delivery_same_city_ngn ?? 1500),
-          sameStateNgn: Number(data?.delivery_same_state_ngn ?? 2500),
-          interstateNgn: Number(data?.delivery_interstate_ngn ?? 4000),
-          expressSurchargeNgn: Number(data?.delivery_express_surcharge_ngn ?? 2000),
-          freeThresholdNgn: Number(data?.free_delivery_threshold_ngn ?? 0)
-        }
-      },
-      {
-        default: () => ({
-          sameCityNgn: 1500,
-          sameStateNgn: 2500,
-          interstateNgn: 4000,
-          expressSurchargeNgn: 2000,
-          freeThresholdNgn: 0
-        })
+      return {
+        sameCityNgn: Number(data?.delivery_same_city_ngn ?? 1500),
+        sameStateNgn: Number(data?.delivery_same_state_ngn ?? 2500),
+        interstateNgn: Number(data?.delivery_interstate_ngn ?? 4000),
+        expressSurchargeNgn: Number(data?.delivery_express_surcharge_ngn ?? 2000),
+        freeThresholdNgn: Number(data?.free_delivery_threshold_ngn ?? 0),
+        tricycleSurchargeNgn: Number(data?.delivery_tricycle_surcharge_ngn ?? 3500),
+        vanSurchargeNgn: Number(data?.delivery_van_surcharge_ngn ?? 10_000)
       }
-    )
-  ]
-)
+    },
+    {
+      default: () => ({
+        sameCityNgn: 1500,
+        sameStateNgn: 2500,
+        interstateNgn: 4000,
+        expressSurchargeNgn: 2000,
+        freeThresholdNgn: 0,
+        tricycleSurchargeNgn: 3500,
+        vanSurchargeNgn: 10_000
+      })
+    }
+  )
+])
 
 const deliveryDetails = reactive({
   fullName: '',
@@ -108,8 +129,46 @@ watch(
       dropoffLat.value = null
       dropoffLng.value = null
     }
+    if (next) {
+      refreshLogisticsSettings()
+    }
   }
 )
+
+watch(
+  () => deliveryDetails.city,
+  next => {
+    if (next) {
+      refreshLogisticsSettings()
+    }
+  }
+)
+
+let settingsChannel: ReturnType<typeof client.channel> | null = null
+
+onMounted(() => {
+  settingsChannel = client
+    .channel('checkout-platform-settings-live')
+    .on(
+      'postgres_changes',
+      {
+        event: 'UPDATE',
+        schema: 'public',
+        table: 'platform_settings',
+        filter: 'id=eq.1'
+      },
+      () => {
+        refreshLogisticsSettings()
+      }
+    )
+    .subscribe()
+})
+
+onBeforeUnmount(() => {
+  if (settingsChannel) {
+    client.removeChannel(settingsChannel)
+  }
+})
 
 const uniqueSellerIds = computed(
   () => [...new Set(cartItems.value.map(item => item.seller_id).filter(Boolean))] as string[]
@@ -167,6 +226,104 @@ watch(
   },
   { immediate: true }
 )
+const vehicleRank: Record<VehicleTier, number> = {
+  bicycle: 1,
+  motorcycle: 2,
+  tricycle: 3,
+  van: 4
+}
+
+const uniqueItemIds = computed(
+  () => [...new Set(cartItems.value.map(item => item.item_id).filter(Boolean))] as string[]
+)
+
+const { data: itemLogisticsMeta } = await useAsyncData<
+  Record<string, { weightKg: number; requiredVehicle: VehicleTier }>
+>(
+  () => `checkout-item-weights-${uniqueItemIds.value.join(',')}`,
+  async () => {
+    if (uniqueItemIds.value.length === 0) {
+      return {}
+    }
+    const { data } = await client
+      .from('items')
+      .select('item_id, weight_kg, required_vehicle')
+      .in('item_id', uniqueItemIds.value)
+
+    const map: Record<string, { weightKg: number; requiredVehicle: VehicleTier }> = {}
+    for (const row of data ?? []) {
+      map[row.item_id] = {
+        weightKg: Number(row.weight_kg ?? 1),
+        requiredVehicle: (row.required_vehicle as VehicleTier) || 'motorcycle'
+      }
+    }
+    return map
+  },
+  { default: () => ({}), watch: [uniqueItemIds] }
+)
+
+const sellerHeavyLoadMap = computed(() => {
+  const bySeller: Record<
+    string,
+    { totalWeightKg: number; requiredVehicle: VehicleTier; surchargeNgn: number }
+  > = {}
+
+  for (const item of cartItems.value) {
+    const sid = item.seller_id || 'unknown'
+    const meta = itemLogisticsMeta.value[item.item_id] ?? {
+      weightKg: 1,
+      requiredVehicle: 'motorcycle' as VehicleTier
+    }
+    const lineWeight = meta.weightKg * Number(item.qty ?? 1)
+    const cur = bySeller[sid] ?? {
+      totalWeightKg: 0,
+      requiredVehicle: 'motorcycle' as VehicleTier,
+      surchargeNgn: 0
+    }
+
+    cur.totalWeightKg = Math.round((cur.totalWeightKg + lineWeight) * 10) / 10
+    if (vehicleRank[meta.requiredVehicle] > vehicleRank[cur.requiredVehicle]) {
+      cur.requiredVehicle = meta.requiredVehicle
+    }
+    bySeller[sid] = cur
+  }
+
+  for (const sid of Object.keys(bySeller)) {
+    const entry = bySeller[sid]!
+    if (entry.totalWeightKg > 120 && vehicleRank.van > vehicleRank[entry.requiredVehicle]) {
+      entry.requiredVehicle = 'van'
+    } else if (
+      entry.totalWeightKg > 15 &&
+      vehicleRank.tricycle > vehicleRank[entry.requiredVehicle]
+    ) {
+      entry.requiredVehicle = 'tricycle'
+    }
+
+    entry.surchargeNgn =
+      entry.requiredVehicle === 'van'
+        ? Number(logisticsSettings.value?.vanSurchargeNgn ?? 10_000)
+        : entry.requiredVehicle === 'tricycle'
+          ? Number(logisticsSettings.value?.tricycleSurchargeNgn ?? 3500)
+          : 0
+  }
+
+  return bySeller
+})
+
+const totalHeavyLoadSurcharge = computed(() =>
+  Object.values(sellerHeavyLoadMap.value).reduce((sum, s) => sum + s.surchargeNgn, 0)
+)
+
+const heaviestRequiredVehicle = computed<VehicleTier>(() => {
+  let top: VehicleTier = 'motorcycle'
+  for (const s of Object.values(sellerHeavyLoadMap.value)) {
+    if (vehicleRank[s.requiredVehicle] > vehicleRank[top]) {
+      top = s.requiredVehicle
+    }
+  }
+  return top
+})
+
 const sellerPackages = computed<SellerPackageInput[]>(() => {
   const grouped = new Map<string, SellerPackageInput>()
 
@@ -193,9 +350,9 @@ const sellerPackages = computed<SellerPackageInput[]>(() => {
 
 const { data: expressDistanceQuotes } = await useAsyncData<ExpressQuoteMap>(
   () =>
-    `retail-express-quotes-${uniqueSellerIds.value.join(',')}-${deliveryDetails.state}-${deliveryDetails.city}-${dropoffLat.value ?? ''}-${dropoffLng.value ?? ''}`,
+    `retail-express-quotes-${uniqueSellerIds.value.join(',')}-${deliveryDetails.state}-${deliveryDetails.city}-${dropoffLat.value ?? ''}-${dropoffLng.value ?? ''}-${heaviestRequiredVehicle.value}`,
   async () => {
-    const result: Record<string, { standardFee: number; distanceKm: number | null }> = {}
+    const result: ExpressQuoteMap = {}
     if (!deliveryDetails.state || sellerPackages.value.length === 0) {
       return result
     }
@@ -207,25 +364,32 @@ const { data: expressDistanceQuotes } = await useAsyncData<ExpressQuoteMap>(
         (pkg.sellerState ?? '').trim().toLowerCase() === buyerStateNorm
     )
 
+    const surcharge = Number(logisticsSettings.value?.expressSurchargeNgn ?? 2000)
+
     await Promise.all(
       sameStateSellers.map(async pkg => {
         try {
-          const quote = await $fetch<{ standardFee: number; distanceKm: number | null }>(
-            '/api/logistics/quote',
-            {
-              method: 'POST',
-              body: {
-                vertical: 'retail_express',
-                sellerId: pkg.sellerId,
-                dropoffLat: dropoffLat.value,
-                dropoffLng: dropoffLng.value,
-                dropoffCity: deliveryDetails.city,
-                dropoffState: deliveryDetails.state
-              }
+          const loadInfo = sellerHeavyLoadMap.value[pkg.sellerId]
+          const quote = await $fetch<{
+            standardFee: number
+            expressFee?: number
+            distanceKm: number | null
+          }>('/api/logistics/quote', {
+            method: 'POST',
+            body: {
+              vertical: 'retail_express',
+              sellerId: pkg.sellerId,
+              dropoffLat: dropoffLat.value,
+              dropoffLng: dropoffLng.value,
+              dropoffCity: deliveryDetails.city,
+              dropoffState: deliveryDetails.state,
+              requiredVehicle: loadInfo?.requiredVehicle ?? 'motorcycle',
+              totalWeightKg: loadInfo?.totalWeightKg ?? 1
             }
-          )
+          })
           result[pkg.sellerId] = {
             standardFee: quote.standardFee,
+            expressFee: Math.max(quote.expressFee ?? 0, quote.standardFee + surcharge),
             distanceKm: quote.distanceKm
           }
         } catch {
@@ -243,19 +407,25 @@ const { data: expressDistanceQuotes } = await useAsyncData<ExpressQuoteMap>(
       () => deliveryDetails.state,
       () => deliveryDetails.city,
       dropoffLat,
-      dropoffLng
+      dropoffLng,
+      logisticsSettings,
+      sellerHeavyLoadMap
     ]
   }
 )
 
-const standardQuote = computed(() =>
-  calculateTroveDeliveryFee(
+const standardQuote = computed(() => {
+  const base = calculateTroveDeliveryFee(
     sellerPackages.value,
     { state: deliveryDetails.state, city: deliveryDetails.city },
     logisticsSettings.value,
     'standard'
   )
-)
+  return {
+    ...base,
+    totalDeliveryFee: base.totalDeliveryFee + totalHeavyLoadSurcharge.value
+  }
+})
 
 const expressQuote = computed(() => {
   const baseZoneQuote = calculateTroveDeliveryFee(
@@ -265,10 +435,17 @@ const expressQuote = computed(() => {
     'express'
   )
 
+  const surcharge = Number(logisticsSettings.value?.expressSurchargeNgn ?? 2000)
   let total = 0
   for (const item of baseZoneQuote.perSeller) {
     const distQuote = expressDistanceQuotes.value[item.sellerId]
-    total += distQuote ? distQuote.standardFee : item.fee
+    const heavyFee = sellerHeavyLoadMap.value[item.sellerId]?.surchargeNgn ?? 0
+    if (distQuote) {
+      const qualifiesForFreeStandard = item.fee <= surcharge
+      total += qualifiesForFreeStandard ? surcharge + heavyFee : distQuote.expressFee
+    } else {
+      total += item.fee + heavyFee
+    }
   }
 
   return {
@@ -309,7 +486,6 @@ const deliveryOpts = computed(() => [
     icon: 'i-mdi-moped-outline'
   }
 ])
-
 const paymentOpts = [
   {
     value: 'flutterwave',
@@ -345,17 +521,18 @@ const breadcrumbs = [
   { label: 'Shopping Bag', to: '/cart' },
   { label: 'Checkout', to: '/cart/checkout' }
 ]
+
 async function handleCheckoutSubmit() {
   if (cartItems.value.length === 0) {
-    toast.add({ title: 'Your shopping bag is empty', color: 'warning', icon: 'i-mdi-cart-outline' })
+    notify({ message: 'Your shopping bag is empty', type: 'warning', icon: 'i-mdi-cart-outline' })
     return
   }
 
   const outOfStockItem = cartItems.value.find(item => (item.qty ?? 1) > item.qty_in_store)
   if (outOfStockItem) {
-    toast.add({
-      title: `Insufficient stock for "${outOfStockItem.name}". Only ${outOfStockItem.qty_in_store} left.`,
-      color: 'error',
+    notify({
+      message: `Insufficient stock for "${outOfStockItem.name}". Only ${outOfStockItem.qty_in_store} left.`,
+      type: 'negative',
       icon: 'i-mdi-alert-circle-outline'
     })
     return
@@ -375,7 +552,8 @@ async function handleCheckoutSubmit() {
       notes: deliveryDetails.notes.trim(),
       dropoffLat: dropoffLat.value,
       dropoffLng: dropoffLng.value,
-      distanceKm: deliveryMethod.value === 'express' ? totalExpressDistanceKm.value : null
+      distanceKm: deliveryMethod.value === 'express' ? totalExpressDistanceKm.value : null,
+      requiredVehicle: heaviestRequiredVehicle.value
     }
 
     const pItems = cartItems.value.map(cartItem => {
@@ -401,28 +579,25 @@ async function handleCheckoutSubmit() {
     })
 
     if (error) {
-      toast.add({
-        title: 'Order Error',
-        description: error.message,
-        color: 'error',
+      notify({
+        message: 'Order Error',
+        caption: error.message,
+        type: 'negative',
         icon: 'i-mdi-alert-circle-outline'
       })
       isProcessingPayment.value = false
       return
     }
 
-    const orderId = (data as { order_id?: string } | null)?.order_id ?? ''
-
-    if (orderId && (dropoffLat.value != null || totalExpressDistanceKm.value != null)) {
-      await client
-        .from('orders')
-        .update({
-          dropoff_lat: dropoffLat.value,
-          dropoff_lng: dropoffLng.value,
-          distance_km: deliveryMethod.value === 'express' ? totalExpressDistanceKm.value : null
-        })
-        .eq('order_id', orderId)
-    }
+    const rawOrder = Array.isArray(data) ? data[0] : data
+    const orderId =
+      typeof rawOrder === 'string'
+        ? rawOrder
+        : String(
+            (rawOrder as { order_id?: string; id?: string } | null)?.order_id ??
+              (rawOrder as { order_id?: string; id?: string } | null)?.id ??
+              ''
+          )
 
     await pay({
       amount: totalAmountToPay.value,
@@ -459,9 +634,9 @@ async function handleCheckoutSubmit() {
           cartItems.value = []
           savedItemsIds.value = []
 
-          toast.add({
-            title: 'Payment verified! Your order has been placed.',
-            color: 'success',
+          notify({
+            message: 'Payment verified! Your order has been placed.',
+            type: 'positive',
             icon: 'i-mdi-check-circle-outline'
           })
 
@@ -469,9 +644,9 @@ async function handleCheckoutSubmit() {
             replace: true
           })
         } catch {
-          toast.add({
-            title: `Payment received, but verification failed. Ref: ${response.tx_ref}`,
-            color: 'error',
+          notify({
+            message: `Payment received, but verification failed. Ref: ${response.tx_ref}`,
+            type: 'negative',
             icon: 'i-mdi-alert-circle-outline'
           })
         } finally {
@@ -481,16 +656,16 @@ async function handleCheckoutSubmit() {
       },
       onClose: async cancelled => {
         isProcessingPayment.value = false
-        if (cancelled) {
+        if (cancelled && orderId) {
           await client
             .from('orders')
             .update({ status: 'cancelled' })
             .eq('order_id', orderId)
             .eq('status', 'pending')
 
-          toast.add({
-            title: 'Payment was cancelled',
-            color: 'info',
+          notify({
+            message: 'Payment was cancelled',
+            type: 'info',
             icon: 'i-mdi-information-outline'
           })
         }
@@ -499,10 +674,11 @@ async function handleCheckoutSubmit() {
   } catch (error) {
     isProcessingPayment.value = false
     const message = error instanceof Error ? error.message : 'Unable to start payment'
-    toast.add({ title: message, color: 'error', icon: 'i-mdi-alert-circle-outline' })
+    notify({ message, type: 'negative', icon: 'i-mdi-alert-circle-outline' })
   }
 }
 </script>
+
 <template>
   <div class="mx-auto max-w-7xl space-y-6 px-4 py-5 pb-32 sm:px-6 lg:pb-12">
     <!-- Top Header & Back to Bag Strip -->
@@ -679,6 +855,23 @@ async function handleCheckoutSubmit() {
               <h3 class="text-base font-extrabold text-highlighted">Delivery Speed</h3>
             </div>
 
+            <div
+              v-if="heaviestRequiredVehicle === 'tricycle' || heaviestRequiredVehicle === 'van'"
+              class="flex items-center gap-2 rounded-2xl border border-warning/40 bg-warning/10 px-3.5 py-2.5 text-xs text-warning"
+            >
+              <UIcon
+                :name="heaviestRequiredVehicle === 'van' ? 'i-mdi-van-utility' : 'i-mdi-rickshaw'"
+                class="size-4.5 shrink-0"
+              />
+              <span>
+                Heavy/bulky load detected — requires
+                <strong class="uppercase">
+                  {{ heaviestRequiredVehicle === 'van' ? 'Mini Van' : 'Tricycle (Keke)' }}
+                </strong>
+                dispatch (+{{ formatPrice(totalHeavyLoadSurcharge) }}).
+              </span>
+            </div>
+
             <div class="space-y-2.5">
               <button
                 v-for="opt in deliveryOpts"
@@ -723,6 +916,14 @@ async function handleCheckoutSubmit() {
                 </span>
               </button>
             </div>
+
+            <p class="flex items-center gap-1.5 text-[11px] leading-relaxed text-muted">
+              <UIcon name="i-mdi-information-outline" class="size-3.5 shrink-0 text-primary" />
+              <span>
+                Includes dedicated rider dispatch to the seller's store & direct delivery to your
+                door.
+              </span>
+            </p>
           </section>
 
           <!-- Payment Method -->
@@ -785,7 +986,7 @@ async function handleCheckoutSubmit() {
             />
           </div>
 
-          <!-- Inline Collapsible Cart Preview (No modal needed) -->
+          <!-- Inline Collapsible Cart Preview -->
           <div
             v-if="showOrderItems"
             class="max-h-56 space-y-2.5 overflow-y-auto rounded-2xl border border-default bg-elevated/35 p-3"
@@ -826,6 +1027,16 @@ async function handleCheckoutSubmit() {
                 {{ deliveryCharge === 0 ? 'Free' : formatPrice(deliveryCharge) }}
               </span>
             </div>
+
+            <div
+              v-if="totalHeavyLoadSurcharge > 0"
+              class="flex items-center justify-between text-xs text-warning"
+            >
+              <span>
+                Heavy-Load Vehicle ({{ heaviestRequiredVehicle === 'van' ? 'Van' : 'Tricycle' }})
+              </span>
+              <span class="font-bold">Included</span>
+            </div>
           </div>
 
           <USeparator />
@@ -856,6 +1067,7 @@ async function handleCheckoutSubmit() {
           </div>
         </div>
       </aside>
+
       <!-- Fixed Mobile Bottom Pay Dock (Positioned cleanly above the h-17 mobile nav dock) -->
       <div
         class="fixed inset-x-0 bottom-17 z-30 border-t border-default bg-default/95 px-4 py-3 shadow-lg backdrop-blur-md md:bottom-0 lg:hidden"
@@ -863,9 +1075,9 @@ async function handleCheckoutSubmit() {
         <div class="mx-auto flex max-w-2xl items-center justify-between gap-3">
           <div>
             <div class="text-[11px] font-semibold text-muted">Total to Pay</div>
-            <div class="text-lg font-extrabold text-primary">{{
-              formatPrice(totalAmountToPay)
-            }}</div>
+            <div class="text-lg font-extrabold text-primary">
+              {{ formatPrice(totalAmountToPay) }}
+            </div>
           </div>
 
           <UButton

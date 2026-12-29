@@ -24,14 +24,14 @@ export default defineAppConfig({
     },
     input: {
       defaultVariants: {
-        size: 'lg'
+        size: 'xl'
       },
       variants: {
         size: {
           sm: { base: 'px-3 py-2 text-xs' },
           md: { base: 'px-3.5 py-2.5 text-sm' },
           lg: { base: 'px-4 py-2.5 text-sm' },
-          xl: { base: 'px-4.5 py-3 text-base' }
+          xl: { base: 'px-4.5 py-3.5 text-base' }
         }
       }
     },

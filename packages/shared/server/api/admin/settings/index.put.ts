@@ -5,7 +5,9 @@ export default defineEventHandler(async event => {
     retail_commission_percent: number
     rental_commission_percent: number
     kitchen_commission_percent: number
+    rider_commission_percent: number
     min_payout_amount: number
+    min_rider_payout_ngn: number
     verification_fee_ngn: number
     ad_daily_rate_ngn: number
     ad_featured_daily_rate_ngn: number
@@ -16,6 +18,8 @@ export default defineEventHandler(async event => {
     delivery_same_state_ngn: number
     delivery_interstate_ngn: number
     delivery_express_surcharge_ngn: number
+    delivery_tricycle_surcharge_ngn: number
+    delivery_van_surcharge_ngn: number
     free_delivery_threshold_ngn: number
     kitchen_delivery_fee_ngn: number
     kitchen_express_surcharge_ngn: number
@@ -32,18 +36,25 @@ export default defineEventHandler(async event => {
   const sameStateFee = Math.max(0, Number(body.delivery_same_state_ngn ?? 2500))
   const interstateFee = Math.max(0, Number(body.delivery_interstate_ngn ?? 4000))
   const expressSurcharge = Math.max(0, Number(body.delivery_express_surcharge_ngn ?? 2000))
+  const tricycleSurcharge = Math.max(0, Number(body.delivery_tricycle_surcharge_ngn ?? 3500))
+  const vanSurcharge = Math.max(0, Number(body.delivery_van_surcharge_ngn ?? 10_000))
   const freeDeliveryThreshold = Math.max(0, Number(body.free_delivery_threshold_ngn ?? 0))
 
   const kitchenCommission = Math.max(0, Math.min(50, Number(body.kitchen_commission_percent ?? 10)))
   const kitchenDeliveryFee = Math.max(0, Number(body.kitchen_delivery_fee_ngn ?? 1500))
   const kitchenExpressSurcharge = Math.max(0, Number(body.kitchen_express_surcharge_ngn ?? 1000))
 
+  const riderCommission = Math.max(0, Math.min(50, Number(body.rider_commission_percent ?? 15)))
+  const minRiderPayout = Math.max(500, Number(body.min_rider_payout_ngn ?? 1000))
+
   const { error } = await admin.from('platform_settings').upsert({
     id: 1,
     retail_commission_percent: Math.max(0, Math.min(50, Number(body.retail_commission_percent))),
     rental_commission_percent: Math.max(0, Math.min(50, Number(body.rental_commission_percent))),
     kitchen_commission_percent: kitchenCommission,
+    rider_commission_percent: riderCommission,
     min_payout_amount: Math.max(100, Number(body.min_payout_amount)),
+    min_rider_payout_ngn: minRiderPayout,
     verification_fee_ngn: Math.max(0, Number(body.verification_fee_ngn)),
     ad_daily_rate_ngn: Math.max(0, Number(body.ad_daily_rate_ngn)),
     ad_featured_daily_rate_ngn: Math.max(0, Number(body.ad_featured_daily_rate_ngn)),
@@ -54,6 +65,8 @@ export default defineEventHandler(async event => {
     delivery_same_state_ngn: sameStateFee,
     delivery_interstate_ngn: interstateFee,
     delivery_express_surcharge_ngn: expressSurcharge,
+    delivery_tricycle_surcharge_ngn: tricycleSurcharge,
+    delivery_van_surcharge_ngn: vanSurcharge,
     free_delivery_threshold_ngn: freeDeliveryThreshold,
     kitchen_delivery_fee_ngn: kitchenDeliveryFee,
     kitchen_express_surcharge_ngn: kitchenExpressSurcharge,
@@ -71,7 +84,7 @@ export default defineEventHandler(async event => {
     actorRole: adminUser.admin_role,
     actionType: 'update_settings',
     targetId: '1',
-    summary: `Updated platform pricing, logistics & kitchen rates (Kitchen Comm: ${kitchenCommission}%, Hot Delivery: ₦${kitchenDeliveryFee.toLocaleString()}, Hot Express: +₦${kitchenExpressSurcharge.toLocaleString()})`
+    summary: `Updated platform settings (Rider Cut: ${riderCommission}%, Tricycle: +₦${tricycleSurcharge.toLocaleString()}, Van: +₦${vanSurcharge.toLocaleString()}, Kitchen Comm: ${kitchenCommission}%)`
   })
 
   return { ok: true }

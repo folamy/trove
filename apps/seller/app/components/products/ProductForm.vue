@@ -1,5 +1,6 @@
 <script setup lang="ts">
 type ItemRow = Database['public']['Tables']['items']['Row']
+type VehicleTier = 'bicycle' | 'motorcycle' | 'tricycle' | 'van'
 
 const { initialItem } = defineProps<{
   // oxlint-disable-next-line vue/require-default-prop
@@ -27,11 +28,28 @@ const existingImages = ref<string[]>(
 const removedExistingUrls = ref<string[]>([])
 const firstPendingPreviewUrl = ref<string | null>(null)
 
+const vehicleTierOptions: { label: string; value: VehicleTier; hint: string }[] = [
+  { label: 'Dispatch Motorcycle (Standard Parcel)', value: 'motorcycle', hint: 'Up to 15 kg' },
+  {
+    label: 'Tricycle / Keke (Medium / Bulky)',
+    value: 'tricycle',
+    hint: '15–120 kg (e.g. TV, microwave, bags)'
+  },
+  {
+    label: 'Mini Van / Pickup (Heavy Appliance)',
+    value: 'van',
+    hint: 'Over 120 kg (e.g. fridge, generator)'
+  }
+]
+
 const form = reactive({
   name: initialItem?.name ?? '',
   price: initialItem?.price ?? null,
   discount_percent: initialItem?.discount_percent ?? 0,
   qty_in_store: initialItem?.qty_in_store ?? null,
+  weight_kg: Number((initialItem as { weight_kg?: number | null } | undefined)?.weight_kg ?? 1),
+  required_vehicle: ((initialItem as { required_vehicle?: VehicleTier | null } | undefined)
+    ?.required_vehicle ?? 'motorcycle') as VehicleTier,
   condition: ((initialItem as { condition?: ItemCondition } | undefined)?.condition ??
     'new') as ItemCondition,
   condition_note:
@@ -50,6 +68,17 @@ const form = reactive({
   pendingFiles: [] as File[]
 })
 
+watch(
+  () => form.weight_kg,
+  w => {
+    const kg = Number(w ?? 0)
+    if (kg > 120 && form.required_vehicle !== 'van') {
+      form.required_vehicle = 'van'
+    } else if (kg > 15 && kg <= 120 && form.required_vehicle === 'motorcycle') {
+      form.required_vehicle = 'tricycle'
+    }
+  }
+)
 const productSchema = createProductFormSchema(() => existingImages.value.length)
 
 const conditionItems = ITEM_CONDITIONS.map(c => ({
@@ -93,7 +122,6 @@ const groupCategoryItems = computed(() =>
     .filter(grp => grp.cat_id === form.category_id && grp.sub_id === form.sub_category_id)
     .map(grp => ({ label: grp.name, value: grp.id }))
 )
-
 function handleCategoryChange() {
   form.sub_category_id = undefined
   form.group_category_id = undefined
@@ -115,7 +143,7 @@ async function handleCreateMaker(name: string) {
     .maybeSingle()
 
   if (error) {
-    toast.add({ title: error.message, color: 'error', icon: 'i-mdi-alert-circle-outline' })
+    notify({ message: error.message, type: 'negative', icon: 'i-mdi-alert-circle-outline' })
     return
   }
 
@@ -172,7 +200,6 @@ function changeExistingCoverImg(imgUrl: string) {
     }
   }
 }
-
 async function handleSubmit() {
   const uploadedUrls = form.pendingFiles.length
     ? await uploadItemImages(form.pendingFiles, form.name)
@@ -213,10 +240,20 @@ async function handleSubmit() {
   }))
   form.variants = cleanVariants
 
+  const cleanWeight = Math.max(0.1, Number(form.weight_kg) || 1)
+  const effectiveVehicle: VehicleTier =
+    form.required_vehicle === 'van' || cleanWeight > 120
+      ? 'van'
+      : form.required_vehicle === 'tricycle' || cleanWeight > 15
+        ? 'tricycle'
+        : form.required_vehicle || 'motorcycle'
+
   const { pendingFiles: _ignoredFiles, ...restForm } = form
 
   const payload = {
     ...restForm,
+    weight_kg: cleanWeight,
+    required_vehicle: effectiveVehicle,
     condition_note: form.condition === 'new' ? null : form.condition_note.trim() || null,
     images: finalImages,
     slug: slugify(form.name)
@@ -274,7 +311,7 @@ async function handleSubmit() {
             href="#sec-pricing"
             class="rounded-full bg-elevated px-3 py-1.5 text-xs font-bold text-muted transition hover:text-primary"
           >
-            2. Pricing & Variants
+            2. Pricing & Logistics
           </a>
           <a
             href="#sec-org"
@@ -344,7 +381,6 @@ async function handleSubmit() {
             />
           </UFormField>
         </div>
-
         <!-- 2. Basic Information & Pricing -->
         <div
           id="sec-pricing"
@@ -352,9 +388,9 @@ async function handleSubmit() {
         >
           <div>
             <h2 class="text-base font-extrabold text-highlighted">2. Pricing & Stock</h2>
-            <p class="text-xs text-muted"
-              >Set your base price, optional discount, and available stock</p
-            >
+            <p class="text-xs text-muted">
+              Set your base price, optional discount, and available stock
+            </p>
           </div>
 
           <UFormField label="Product Name *" name="name">
@@ -415,10 +451,65 @@ async function handleSubmit() {
           </div>
         </div>
 
+        <!-- Shipping Weight & Rider Vehicle Tier -->
+        <div class="space-y-4 rounded-3xl border border-default bg-default p-4 shadow-xs sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-extrabold text-highlighted">
+                Shipping Weight & Dispatch Vehicle
+              </h2>
+              <p class="text-xs text-muted">
+                Ensures Trove dispatches a Keke or Mini Van automatically for bulky/heavy items
+              </p>
+            </div>
+            <UBadge
+              :color="form.required_vehicle === 'motorcycle' ? 'primary' : 'warning'"
+              variant="subtle"
+              size="sm"
+              class="rounded-full font-extrabold uppercase"
+            >
+              {{
+                form.required_vehicle === 'van'
+                  ? 'Mini Van'
+                  : form.required_vehicle === 'tricycle'
+                    ? 'Tricycle (Keke)'
+                    : 'Motorcycle'
+              }}
+            </UBadge>
+          </div>
+
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <UFormField
+              label="Estimated Weight (kg) *"
+              name="weight_kg"
+              hint="Auto-escalates to Tricycle (>15 kg) or Van (>120 kg)"
+            >
+              <UInput
+                v-model.number="form.weight_kg"
+                size="lg"
+                type="number"
+                min="0.1"
+                step="0.5"
+                icon="i-mdi-weight-kilogram"
+                class="w-full"
+              />
+            </UFormField>
+
+            <UFormField label="Required Dispatch Vehicle *" name="required_vehicle">
+              <USelect
+                v-model="form.required_vehicle"
+                size="lg"
+                :items="vehicleTierOptions"
+                value-key="value"
+                class="w-full"
+              />
+            </UFormField>
+          </div>
+        </div>
+
         <!-- Color & Size Variants -->
         <ProductsVariantEditor v-model="form.variants" :default-price="form.price ?? 0" />
       </div>
-
       <!-- Right Column (4 cols): Live Preview, Organization & Specs -->
       <div id="sec-org" class="scroll-mt-20 space-y-5 lg:col-span-4">
         <!-- Live Buyer Card Preview -->
@@ -467,7 +558,6 @@ async function handleSubmit() {
             </div>
           </div>
         </div>
-
         <!-- Condition, Organization & Visibility -->
         <div class="space-y-4 rounded-3xl border border-default bg-default p-4 shadow-xs sm:p-5">
           <h2 class="text-base font-extrabold text-highlighted">3. Condition & Category</h2>
@@ -568,15 +658,14 @@ async function handleSubmit() {
         <!-- Specifications -->
         <ProductsSpecificationEditor v-model="form.specifications" />
       </div>
-
       <!-- 4. Full Width Bottom: Rich Text Overview & Description -->
       <div
         id="sec-story"
         class="scroll-mt-20 space-y-4 rounded-3xl border border-default bg-default p-4 shadow-xs sm:p-6 lg:col-span-12"
       >
-        <h2 class="text-base font-extrabold text-highlighted"
-          >4. Detailed Description & Overview</h2
-        >
+        <h2 class="text-base font-extrabold text-highlighted">
+          4. Detailed Description & Overview
+        </h2>
 
         <UFormField
           label="Short Overview *"

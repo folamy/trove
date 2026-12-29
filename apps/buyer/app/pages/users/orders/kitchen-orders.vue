@@ -6,7 +6,6 @@ definePageMeta({
 
 const supabase = useSupabaseClient<Database>()
 const user = useSupabaseUser()
-const toast = useToast()
 const uid = computed(() => user.value?.sub ?? user.value?.id ?? null)
 const formatPrice = (price: number) => usePriceFormatter(price)
 
@@ -114,10 +113,9 @@ async function copyKitchenPin(pin: string) {
     return
   }
   await navigator.clipboard.writeText(pin)
-  toast.add({
-    title: '6-digit rider PIN copied!',
-    color: 'success',
-    icon: 'i-mdi-content-copy'
+  notify({
+    message: '6-digit rider PIN copied!',
+    type: 'positive'
   })
 }
 
@@ -347,6 +345,12 @@ useHead({ title: 'My Kitchen Orders — Trove Kitchen' })
             />
           </div>
         </div>
+        <!-- Live Trove Rider Dispatch Tracker -->
+        <OrdersRiderDispatchTrackerCard
+          v-if="order.id && order.status !== 'cancelled'"
+          vertical="kitchen"
+          :source-order-id="order.id"
+        />
 
         <!-- Dish Breakdown -->
         <div class="divide-y divide-default rounded-2xl border border-default px-4">

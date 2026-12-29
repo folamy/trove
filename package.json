@@ -11,7 +11,8 @@
   "scripts": {
     "dev:buyer": "pnpm --filter ./apps/buyer exec nuxt dev --dotenv ../../.env --port 3000",
     "dev:seller": "pnpm --filter ./apps/seller exec nuxt dev --dotenv ../../.env --port 3001",
-    "dev:all": "concurrently -n buyer,seller -c cyan,magenta \"pnpm dev:buyer\" \"pnpm dev:seller\"",
+    "dev:rider": "pnpm --filter ./apps/riders exec nuxt dev --dotenv ../../.env --port 3003",
+    "dev:all": "concurrently -n buyer,seller,rider -c cyan,magenta,blue \"pnpm dev:buyer\" \"pnpm dev:seller\" \"pnpm dev:rider\"",
     "build:buyer": "pnpm --filter ./apps/buyer exec nuxt build --dotenv ../../.env",
     "build:seller": "pnpm --filter ./apps/seller exec nuxt build --dotenv ../../.env",
     "prepare": "pnpm -r exec nuxt prepare --dotenv ../../.env",
