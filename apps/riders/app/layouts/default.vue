@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { Geolocation } from '@capacitor/geolocation'
+
 const route = useRoute()
 const {
   riderProfile,
@@ -6,8 +8,10 @@ const {
   isOnline,
   isTogglingShift,
   toggleOnlineShift,
-  pushGpsCoordinates
+  pushGpsCoordinates,
+  updateRiderProfile
 } = useRiderProfile()
+const { isNative, registerPushToken } = useNativeBridge()
 
 const navTabs = [
   { label: 'Radar', to: '/', icon: 'i-mdi-radar' },
@@ -23,40 +27,78 @@ function isTabActive(to: string) {
   return route.path === to || route.path.startsWith(`${to}/`)
 }
 
-// Lightweight background GPS telemetry while Online
-let geoWatchId: number | null = null
+// Register native FCM/APNs push token when rider profile loads on mobile
+watch(
+  () => riderProfile.value?.id,
+  riderId => {
+    if (!riderId || !isNative.value) {
+      return
+    }
+    void registerPushToken(async token => {
+      if (token && token !== riderProfile.value?.push_token) {
+        await updateRiderProfile({ push_token: token })
+      }
+    })
+  },
+  { immediate: true }
+)
+
+// Continuous GPS telemetry while Online (works on both Capacitor Native & Web Browser)
+let geoWatchId: string | null = null
 let lastPushTs = 0
+
+async function startGpsWatcher() {
+  if (!import.meta.client || geoWatchId !== null) {
+    return
+  }
+  try {
+    if (isNative.value) {
+      const perm = await Geolocation.requestPermissions()
+      if (perm.location !== 'granted' && perm.coarseLocation !== 'granted') {
+        return
+      }
+    }
+
+    geoWatchId = await Geolocation.watchPosition(
+      { enableHighAccuracy: true, maximumAge: 10_000 },
+      pos => {
+        if (!pos) {
+          return
+        }
+        const now = Date.now()
+        if (now - lastPushTs >= 12_000) {
+          lastPushTs = now
+          void pushGpsCoordinates(pos.coords.latitude, pos.coords.longitude, pos.coords.heading)
+        }
+      }
+    )
+  } catch {
+    // Ignore permission denial
+  }
+}
+
+async function stopGpsWatcher() {
+  if (geoWatchId !== null) {
+    const idToClear = geoWatchId
+    geoWatchId = null
+    await Geolocation.clearWatch({ id: idToClear }).catch(() => {})
+  }
+}
 
 watch(
   isOnline,
   online => {
-    if (!import.meta.client || !('geolocation' in navigator)) {
-      return
-    }
-    if (online && geoWatchId === null) {
-      geoWatchId = navigator.geolocation.watchPosition(
-        pos => {
-          const now = Date.now()
-          if (now - lastPushTs >= 12_000) {
-            lastPushTs = now
-            pushGpsCoordinates(pos.coords.latitude, pos.coords.longitude, pos.coords.heading)
-          }
-        },
-        () => {},
-        { enableHighAccuracy: true, maximumAge: 10_000 }
-      )
-    } else if (!online && geoWatchId !== null) {
-      navigator.geolocation.clearWatch(geoWatchId)
-      geoWatchId = null
+    if (online) {
+      void startGpsWatcher()
+    } else {
+      void stopGpsWatcher()
     }
   },
   { immediate: true }
 )
 
 onBeforeUnmount(() => {
-  if (geoWatchId !== null && import.meta.client && 'geolocation' in navigator) {
-    navigator.geolocation.clearWatch(geoWatchId)
-  }
+  void stopGpsWatcher()
 })
 </script>
 

@@ -9,8 +9,13 @@ export default defineNuxtRouteMiddleware(async to => {
     await refresh()
   }
 
-  // Force new riders without a profile row to complete onboarding first
+  // New riders without a profile row must complete onboarding first
   if (!riderProfile.value && to.path !== '/onboarding') {
     return navigateTo('/onboarding', { replace: true })
+  }
+
+  // Existing / verified riders cannot revisit onboarding or re-register
+  if (riderProfile.value && to.path === '/onboarding') {
+    return navigateTo('/', { replace: true })
   }
 })

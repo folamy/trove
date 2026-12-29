@@ -5,7 +5,7 @@ definePageMeta({
 
 const supabase = useSupabaseClient()
 const user = useSupabaseUser()
-const toast = useToast()
+const { isNative, bindDeepLinkAuth } = useNativeBridge()
 
 const email = ref('')
 const password = ref('')
@@ -22,10 +22,54 @@ watch(
   { immediate: true }
 )
 
+onMounted(() => {
+  bindDeepLinkAuth(async callbackUrl => {
+    try {
+      const parsed = new URL(callbackUrl)
+      const code = parsed.searchParams.get('code')
+      if (code) {
+        const { error } = await supabase.auth.exchangeCodeForSession(code)
+        if (error) {
+          throw error
+        }
+        await navigateTo('/', { replace: true })
+        return
+      }
+
+      // Implicit hash fallback (#access_token=...&refresh_token=...)
+      const hashParams = new URLSearchParams(parsed.hash.replace(/^#/, ''))
+      const accessToken = hashParams.get('access_token')
+      const refreshToken = hashParams.get('refresh_token')
+      if (accessToken && refreshToken) {
+        const { error } = await supabase.auth.setSession({
+          access_token: accessToken,
+          refresh_token: refreshToken
+        })
+        if (error) {
+          throw error
+        }
+        await navigateTo('/', { replace: true })
+      }
+    } catch (error) {
+      notify({
+        message: error instanceof Error ? error.message : 'Could not complete mobile sign-in',
+        type: 'negative'
+      })
+    } finally {
+      isGoogleLoading.value = false
+    }
+  })
+})
+
 async function handleGoogleLogin() {
   isGoogleLoading.value = true
   try {
-    const redirectTo = import.meta.client ? `${globalThis.window.location.origin}/` : undefined
+    const redirectTo = isNative.value
+      ? 'ng.trove.riders://auth/callback'
+      : import.meta.client
+        ? `${globalThis.window.location.origin}/`
+        : undefined
+
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo }
@@ -34,10 +78,9 @@ async function handleGoogleLogin() {
       throw error
     }
   } catch (error) {
-    toast.add({
-      title: error instanceof Error ? error.message : 'Could not launch Google sign-in',
-      color: 'error',
-      icon: 'i-mdi-alert-circle-outline'
+    notify({
+      message: error instanceof Error ? error.message : 'Could not launch Google sign-in',
+      type: 'negative'
     })
     isGoogleLoading.value = false
   }
@@ -45,7 +88,7 @@ async function handleGoogleLogin() {
 
 async function handleEmailLogin() {
   if (!email.value.trim() || !password.value) {
-    toast.add({ title: 'Enter your email and password', color: 'warning' })
+    notify({ message: 'Enter your email and password', type: 'warning' })
     return
   }
 
@@ -60,10 +103,9 @@ async function handleEmailLogin() {
     }
     await navigateTo('/', { replace: true })
   } catch (error) {
-    toast.add({
-      title: error instanceof Error ? error.message : 'Invalid login credentials',
-      color: 'error',
-      icon: 'i-mdi-alert-circle-outline'
+    notify({
+      message: error instanceof Error ? error.message : 'Invalid login credentials',
+      type: 'negative'
     })
   } finally {
     isSubmitting.value = false

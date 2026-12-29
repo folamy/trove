@@ -31,6 +31,7 @@ export interface RiderProfileRow {
   payout_account_name: string | null
   created_at: string
   updated_at: string
+  push_token?: string | null
 }
 
 export function useRiderProfile() {

@@ -5,12 +5,16 @@ const config: CapacitorConfig = {
   appName: 'Trove Riders',
   webDir: '.output/public',
   server: {
-    androidScheme: 'https'
+    androidScheme: 'https',
+    iosScheme: 'https'
   },
   plugins: {
     SplashScreen: {
       launchAutoHide: true,
       backgroundColor: '#090d16'
+    },
+    PushNotifications: {
+      presentationOptions: ['badge', 'sound', 'alert']
     }
   }
 }

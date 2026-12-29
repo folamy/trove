@@ -1,4 +1,6 @@
 // https://nuxt.com
+const isCapacitorBuild = process.env.CAPACITOR_BUILD === 'true'
+
 export default defineNuxtConfig({
   compatibilityDate: 'latest',
   devtools: {
@@ -9,6 +11,19 @@ export default defineNuxtConfig({
   },
   extends: ['../../packages/shared'],
   modules: ['@nuxtjs/sitemap', '@nuxtjs/robots'],
+  ssr: !isCapacitorBuild,
+  ...(isCapacitorBuild
+    ? {
+        sitemap: { enabled: false },
+        robots: { enabled: false },
+        nitro: {
+          prerender: {
+            crawlLinks: false,
+            routes: []
+          }
+        }
+      }
+    : {}),
   site: {
     url: process.env.NUXT_PUBLIC_BUYER_URL || 'https://trove.ng',
     name: 'Trove e-Market'

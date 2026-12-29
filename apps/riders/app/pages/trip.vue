@@ -4,7 +4,7 @@ definePageMeta({
 })
 
 const supabase = useSupabaseClient()
-const toast = useToast()
+const { triggerHaptic } = useNativeBridge()
 const { uid } = useRiderProfile()
 const formatPrice = (price: number) => usePriceFormatter(price)
 
@@ -140,19 +140,18 @@ async function advanceTripStage(nextStatus: 'arrived_pickup' | 'picked_up') {
         .eq('id', activeJob.value.source_order_id)
     }
 
-    toast.add({
-      title:
+    notify({
+      message:
         nextStatus === 'arrived_pickup'
           ? 'Marked arrived at pickup location'
           : 'Parcel picked up! Heading to buyer drop-off.',
-      color: 'success',
-      icon: 'i-mdi-check-circle-outline'
+      type: 'positive'
     })
     await refresh()
   } catch (error) {
-    toast.add({
-      title: error instanceof Error ? error.message : 'Could not update trip status',
-      color: 'error'
+    notify({
+      message: error instanceof Error ? error.message : 'Could not update trip status',
+      type: 'negative'
     })
   } finally {
     isAdvancing.value = false
@@ -170,7 +169,7 @@ async function handleVerifyBuyerPin() {
   }
   const cleanPin = pinDigits.value.join('')
   if (cleanPin.length !== 6) {
-    toast.add({ title: 'Enter all 6 digits of the buyer delivery PIN', color: 'warning' })
+    notify({ message: 'Enter all 6 digits of the buyer delivery PIN', type: 'warning' })
     return
   }
 
@@ -185,23 +184,24 @@ async function handleVerifyBuyerPin() {
       throw error
     }
 
+    await triggerHaptic('heavy')
+
     const earned = Number(
       (data as { earned?: number } | null)?.earned ?? activeJob.value.rider_payout_ngn
     )
     showPinModal.value = false
 
-    toast.add({
-      title: `Delivery verified! ${formatPrice(earned)} credited to your wallet.`,
-      color: 'success',
-      icon: 'i-mdi-check-decagram'
+    notify({
+      message: `Delivery verified! ${formatPrice(earned)} credited to your wallet.`,
+      type: 'positive'
     })
 
     await navigateTo('/', { replace: true })
   } catch (error) {
-    toast.add({
-      title: error instanceof Error ? error.message : 'Incorrect 6-digit PIN',
-      color: 'error',
-      icon: 'i-mdi-alert-circle-outline'
+    await triggerHaptic('light')
+    notify({
+      message: error instanceof Error ? error.message : 'Incorrect 6-digit PIN',
+      type: 'negative'
     })
   } finally {
     isVerifyingPin.value = false

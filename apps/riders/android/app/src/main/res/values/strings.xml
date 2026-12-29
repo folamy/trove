@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Trove Riders</string>
+    <string name="title_activity_main">Trove Riders</string>
+    <string name="package_name">ng.trove.riders</string>
+    <string name="custom_url_scheme">ng.trove.riders</string>
+</resources>
