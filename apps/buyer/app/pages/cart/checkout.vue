@@ -17,6 +17,9 @@ const toast = useToast()
 
 const { cartLength, isLoading, cartTotal, cartItems, savedItemsIds } = storeToRefs(useUserCart())
 const { profile, userEmail, userId } = storeToRefs(useUserStore())
+const { profile: fetchedProfile } = useUserProfile()
+const activeProfile = computed(() => profile.value ?? fetchedProfile.value)
+
 const { pay, closeModal } = useFlutterwave()
 
 const isProcessingPayment = ref(false)
@@ -200,7 +203,7 @@ useSeoMeta({
 })
 
 watch(
-  profile,
+  activeProfile,
   p => {
     if (!p) {
       return
@@ -371,9 +374,9 @@ const { data: expressDistanceQuotes } = await useAsyncData<ExpressQuoteMap>(
         try {
           const loadInfo = sellerHeavyLoadMap.value[pkg.sellerId]
           const quote = await $fetch<{
-            standardFee: number
+            standardFee?: number
             expressFee?: number
-            distanceKm: number | null
+            distanceKm?: number | null
           }>('/api/logistics/quote', {
             method: 'POST',
             body: {
@@ -387,10 +390,19 @@ const { data: expressDistanceQuotes } = await useAsyncData<ExpressQuoteMap>(
               totalWeightKg: loadInfo?.totalWeightKg ?? 1
             }
           })
-          result[pkg.sellerId] = {
-            standardFee: quote.standardFee,
-            expressFee: Math.max(quote.expressFee ?? 0, quote.standardFee + surcharge),
-            distanceKm: quote.distanceKm
+
+          const std = Number(quote?.standardFee)
+          if (Number.isFinite(std)) {
+            const expRaw = Number(quote?.expressFee)
+            const exp = Number.isFinite(expRaw)
+              ? Math.max(expRaw, std + surcharge)
+              : std + surcharge
+
+            result[pkg.sellerId] = {
+              standardFee: std,
+              expressFee: exp,
+              distanceKm: quote?.distanceKm ?? null
+            }
           }
         } catch {
           // Fall back to zone express calculation

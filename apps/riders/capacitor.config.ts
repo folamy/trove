@@ -9,6 +9,11 @@ const config: CapacitorConfig = {
     iosScheme: 'https'
   },
   plugins: {
+    StatusBar: {
+      overlaysWebView: false,
+      style: 'DARK',
+      backgroundColor: '#020617'
+    },
     SplashScreen: {
       launchAutoHide: true,
       backgroundColor: '#090d16'

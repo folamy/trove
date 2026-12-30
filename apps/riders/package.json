@@ -4,13 +4,14 @@
   "type": "module",
   "scripts": {
     "build": "nuxt build --dotenv ../../.env",
-    "dev": "nuxt dev --port 3003 --dotenv ../../.env",
+    "dev": "nuxt dev --port 3003 --dotenv --host ../../.env",
     "generate": "nuxt generate --dotenv ../../.env",
     "preview": "nuxt preview",
     "cap:sync": "nuxt generate --dotenv ../../.env && npx cap sync"
   },
   "dependencies": {
     "@capacitor/app": "^9.0.3",
+    "@capacitor/browser": "^9.0.3",
     "@capacitor/core": "^9.2.1",
     "@capacitor/geolocation": "^9.0.1",
     "@capacitor/haptics": "^9.0.0",

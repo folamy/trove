@@ -9,10 +9,16 @@ const user = useSupabaseUser()
 const { riderProfile, refresh } = useRiderProfile()
 const { triggerHaptic } = useNativeBridge()
 const { data: ngStates, status: statesStatus } = await useGetNgState()
+const isSigningOut = ref(false)
 
 if (riderProfile.value) {
   await navigateTo('/', { replace: true })
 }
+
+const hasEmailPasswordIdentity = computed(() => {
+  const identities = user.value?.identities ?? []
+  return identities.some((identity: { provider: string }) => identity.provider === 'email')
+})
 
 const currentStep = ref<1 | 2 | 3>(1)
 
@@ -67,7 +73,9 @@ const form = reactive({
   kycIdType: 'National ID (NIN Slip / Card)',
   kycIdNumber: '',
   guarantorName: '',
-  guarantorPhone: ''
+  guarantorPhone: '',
+  backupPassword: '',
+  confirmBackupPassword: ''
 })
 
 const { data: ngLocations, status: locationsStatus } = await useGetNgLocations(() => form.state)
@@ -124,6 +132,17 @@ const stateItems = computed(() => (ngStates.value ?? []).map((s: { state: string
 
 function validateStep(step: 1 | 2 | 3): boolean {
   if (step === 1) {
+    if (hasEmailPasswordIdentity.value && form.backupPassword) {
+      if (form.backupPassword.length < 6) {
+        notify({ message: 'Backup password must be at least 6 characters', type: 'warning' })
+        return false
+      }
+      if (form.backupPassword !== form.confirmBackupPassword) {
+        notify({ message: 'Backup passwords do not match', type: 'warning' })
+        return false
+      }
+    }
+
     if (!form.fullName.trim() || !form.phone.trim() || !form.state || !form.city) {
       notify({
         message: 'Please enter your full name, phone number, state, and city/LGA',
@@ -199,6 +218,14 @@ async function handleCompleteOnboarding() {
       uploadKycFile(idDocFile.value!, 'gov-id'),
       uploadKycFile(selfieFile.value!, 'selfie')
     ])
+    if (hasEmailPasswordIdentity.value && form.backupPassword) {
+      const { error: pwdError } = await supabase.auth.updateUser({
+        password: form.backupPassword
+      })
+      if (pwdError) {
+        throw pwdError
+      }
+    }
 
     const { error } = await supabase.from('riders').insert({
       id: uid,
@@ -239,6 +266,16 @@ async function handleCompleteOnboarding() {
     isSubmitting.value = false
   }
 }
+async function handleSignOut() {
+  isSigningOut.value = true
+  try {
+    await triggerHaptic('light')
+    await supabase.auth.signOut()
+    await navigateTo('/login', { replace: true })
+  } finally {
+    isSigningOut.value = false
+  }
+}
 </script>
 
 <template>
@@ -257,9 +294,28 @@ async function handleCompleteOnboarding() {
               </span>
             </div>
 
-            <UBadge color="primary" variant="subtle" size="sm" class="rounded-full font-extrabold">
-              Step {{ currentStep }} of 3
-            </UBadge>
+            <div class="flex items-center gap-2">
+              <UBadge
+                color="primary"
+                variant="subtle"
+                size="sm"
+                class="rounded-full font-extrabold"
+              >
+                Step {{ currentStep }} of 3
+              </UBadge>
+
+              <UButton
+                type="button"
+                size="xs"
+                color="error"
+                variant="soft"
+                icon="i-mdi-logout"
+                label="Sign Out"
+                class="min-h-8 rounded-full px-3 font-bold"
+                :loading="isSigningOut"
+                @click="handleSignOut"
+              />
+            </div>
           </div>
 
           <!-- 3-Segment Progress Stepper -->
@@ -299,6 +355,42 @@ async function handleCompleteOnboarding() {
           v-if="currentStep === 1"
           class="space-y-4 rounded-3xl border border-default bg-default p-5 shadow-xs sm:p-6"
         >
+          <div
+            v-if="hasEmailPasswordIdentity"
+            class="space-y-3 rounded-2xl border border-default bg-elevated/35 p-3.5"
+          >
+            <div>
+              <div class="text-xs font-extrabold text-highlighted">
+                Set a Backup Password (Optional)
+              </div>
+              <p class="text-[11px] text-muted">
+                Allows you to sign in with email & password in addition to Google.
+              </p>
+            </div>
+
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <UFormField label="Password (Min 6 chars)">
+                <UInput
+                  v-model="form.backupPassword"
+                  size="lg"
+                  type="password"
+                  placeholder="Create password"
+                  class="w-full"
+                />
+              </UFormField>
+
+              <UFormField label="Confirm Password">
+                <UInput
+                  v-model="form.confirmBackupPassword"
+                  size="lg"
+                  type="password"
+                  placeholder="Repeat password"
+                  class="w-full"
+                />
+              </UFormField>
+            </div>
+          </div>
+
           <div class="space-y-1">
             <h1 class="font-display text-xl font-extrabold text-highlighted sm:text-2xl">
               Personal & Dispatch Zone

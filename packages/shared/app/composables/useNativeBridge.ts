@@ -44,7 +44,8 @@ export function useNativeBridge() {
   }
 
   async function registerPushToken(onToken: (token: string) => Promise<void> | void) {
-    if (!isNative.value) {
+    const config = useRuntimeConfig()
+    if (!isNative.value || config.public.enableNativePush !== 'true') {
       return
     }
     const perm = await PushNotifications.requestPermissions()

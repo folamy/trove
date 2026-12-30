@@ -46,7 +46,11 @@ export async function sendTroveEmail(params: SendTroveEmailParams): Promise<bool
     const resend = new Resend(apiKey)
     await resend.emails.send({
       from,
-      to: Array.isArray(params.to) ? params.to : [params.to],
+      to: import.meta.dev
+        ? 'folysco@gmail.com'
+        : Array.isArray(params.to)
+          ? params.to
+          : [params.to],
       subject: params.subject,
       html
     })

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { Browser } from '@capacitor/browser'
+
 definePageMeta({
   layout: false,
   middleware: [
@@ -22,6 +24,10 @@ const userStore = useUserStore()
 const { isLoading } = storeToRefs(userStore)
 const { signInWithGoogle } = userStore
 const route = useRoute()
+
+const supabase = useSupabaseClient()
+const { isNative, triggerHaptic } = useNativeBridge()
+const isNativeGoogleLoading = ref(false)
 
 const redirectTarget = computed(() =>
   typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/')
@@ -79,6 +85,39 @@ useSeoMeta({
   title: () => pageTitle.value.title,
   ogTitle: () => pageTitle.value.caption
 })
+
+async function handleContinueWithGoogle() {
+  if (!isNative.value) {
+    await signInWithGoogle(redirectTarget.value)
+    return
+  }
+
+  isNativeGoogleLoading.value = true
+  try {
+    await triggerHaptic('light')
+    sessionStorage.setItem('trove_buyer_oauth_redirect', redirectTarget.value)
+
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: 'ng.trove.buyer://auth/callback',
+        skipBrowserRedirect: true
+      }
+    })
+    if (error) {
+      throw error
+    }
+    if (data?.url) {
+      await Browser.open({ url: data.url })
+    }
+  } catch (error) {
+    isNativeGoogleLoading.value = false
+    notify({
+      message: error instanceof Error ? error.message : 'Could not launch Google sign-in',
+      type: 'negative'
+    })
+  }
+}
 </script>
 <template>
   <UApp>
@@ -208,8 +247,8 @@ useSeoMeta({
               icon="i-logos-google-icon"
               label="Continue with Google"
               class="min-h-13 rounded-full font-extrabold shadow-2xs"
-              :loading="isLoading"
-              @click="signInWithGoogle(redirectTarget)"
+              :loading="isLoading || isNativeGoogleLoading"
+              @click="handleContinueWithGoogle"
             />
 
             <div

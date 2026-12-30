@@ -6,6 +6,20 @@ export default defineNuxtConfig({
   devtools: { enabled: false },
 
   ssr: false,
+  pwa: {
+    disable: true
+  },
+  supabase: {
+    redirect: false,
+    clientOptions: {
+      auth: {
+        flowType: 'implicit',
+        detectSessionInUrl: false,
+        persistSession: true,
+        autoRefreshToken: true
+      }
+    }
+  },
 
   app: {
     head: {

@@ -14,8 +14,20 @@ export default defineNuxtConfig({
   ssr: !isCapacitorBuild,
   ...(isCapacitorBuild
     ? {
-        sitemap: { enabled: false },
+        pwa: { disable: true },
+        sitemap: { enabled: false, sources: [] },
         robots: { enabled: false },
+        supabase: {
+          redirect: false,
+          clientOptions: {
+            auth: {
+              flowType: 'implicit',
+              detectSessionInUrl: false,
+              persistSession: true,
+              autoRefreshToken: true
+            }
+          }
+        },
         nitro: {
           prerender: {
             crawlLinks: false,

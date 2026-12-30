@@ -98,35 +98,55 @@ const {
   () =>
     `kitchen-distance-quote-${sellerId.value}-${deliveryDetails.city}-${dropoffLat.value ?? ''}-${dropoffLng.value ?? ''}`,
   async () => {
+    const fallback = {
+      distanceKm: null as number | null,
+      durationMinutes: null as number | null,
+      withinRadius: true,
+      maxRadiusKm: 25,
+      standardFee: 1500,
+      expressFee: 2500
+    }
     if (!sellerId.value) {
-      return {
-        distanceKm: null as number | null,
-        durationMinutes: null as number | null,
-        withinRadius: true,
-        maxRadiusKm: 25,
-        standardFee: 1500,
-        expressFee: 2500
-      }
+      return fallback
     }
 
-    return await $fetch<{
-      distanceKm: number | null
-      durationMinutes: number | null
-      withinRadius: boolean
-      maxRadiusKm: number
-      standardFee: number
-      expressFee: number
-    }>('/api/logistics/quote', {
-      method: 'POST',
-      body: {
-        vertical: 'kitchen',
-        sellerId: sellerId.value,
-        dropoffLat: dropoffLat.value,
-        dropoffLng: dropoffLng.value,
-        dropoffCity: deliveryDetails.city,
-        dropoffState: deliveryDetails.state
+    try {
+      const res = await $fetch<{
+        distanceKm?: number | null
+        durationMinutes?: number | null
+        withinRadius?: boolean
+        maxRadiusKm?: number
+        standardFee?: number
+        expressFee?: number
+      }>('/api/logistics/quote', {
+        method: 'POST',
+        body: {
+          vertical: 'kitchen',
+          sellerId: sellerId.value,
+          dropoffLat: dropoffLat.value,
+          dropoffLng: dropoffLng.value,
+          dropoffCity: deliveryDetails.city,
+          dropoffState: deliveryDetails.state
+        }
+      })
+
+      const std = Number(res?.standardFee)
+      const exp = Number(res?.expressFee)
+      if (!Number.isFinite(std) || !Number.isFinite(exp)) {
+        return fallback
       }
-    })
+
+      return {
+        distanceKm: res?.distanceKm ?? null,
+        durationMinutes: res?.durationMinutes ?? null,
+        withinRadius: res?.withinRadius ?? true,
+        maxRadiusKm: Number(res?.maxRadiusKm ?? 25),
+        standardFee: std,
+        expressFee: exp
+      }
+    } catch {
+      return fallback
+    }
   },
   {
     default: () => ({
@@ -173,11 +193,14 @@ const foodSubtotal = computed(() =>
   kitchenBag.value.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0)
 )
 const packagingTotal = computed(() => kitchenBag.value.reduce((sum, i) => sum + i.packagingFee, 0))
-const deliveryFee = computed(() =>
-  deliverySpeed.value === 'express'
-    ? (distanceQuote.value?.expressFee ?? 2500)
-    : (distanceQuote.value?.standardFee ?? 1500)
-)
+const deliveryFee = computed(() => {
+  const raw =
+    deliverySpeed.value === 'express'
+      ? Number(distanceQuote.value?.expressFee ?? 2500)
+      : Number(distanceQuote.value?.standardFee ?? 1500)
+  return Number.isFinite(raw) ? raw : deliverySpeed.value === 'express' ? 2500 : 1500
+})
+
 const totalAmountToPay = computed(
   () => foodSubtotal.value + packagingTotal.value + deliveryFee.value
 )

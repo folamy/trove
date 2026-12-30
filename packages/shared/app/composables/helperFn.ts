@@ -8,15 +8,14 @@ export function debouncerFn(fn: () => void, delay?: number) {
   }
 }
 
-export function usePriceFormatter(figure: number, currency = 'NGN') {
-  const formatter = new Intl.NumberFormat('en-NG', {
+export function usePriceFormatter(amount: number | string | null | undefined): string {
+  const numeric = Number(amount)
+  const safeAmount = Number.isFinite(numeric) ? numeric : 0
+  return new Intl.NumberFormat('en-NG', {
     style: 'currency',
-    currency,
-    // These options are needed to round to whole numbers if that's what you want.
-    minimumFractionDigits: 0, // (this suffices for whole numbers, but will print 2500.10 as $2,500.1)
-    maximumFractionDigits: 0 // (causes 2500.99 to be printed as $2,501)
-  })
-  return formatter.format(figure)
+    currency: 'NGN',
+    maximumFractionDigits: 0
+  }).format(safeAmount)
 }
 
 export function capitalizedSentence(text: any) {

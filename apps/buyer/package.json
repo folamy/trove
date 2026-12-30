@@ -7,10 +7,12 @@
     "dev": "nuxt dev --port 3000 --dotenv ../../.env --host",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
-    "postinstall": "nuxt prepare"
+    "postinstall": "nuxt prepare",
+    "cap:sync": "CAPACITOR_BUILD=true nuxt generate --dotenv ../../.env && npx cap sync"
   },
   "dependencies": {
     "@capacitor/app": "^9.0.3",
+    "@capacitor/browser": "^9.0.3",
     "@capacitor/core": "^9.2.1",
     "@capacitor/geolocation": "^9.0.1",
     "@capacitor/haptics": "^9.0.0",
