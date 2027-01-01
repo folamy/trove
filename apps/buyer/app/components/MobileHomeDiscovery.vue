@@ -68,8 +68,9 @@ const { triggerHaptic } = useNativeBridge()
 
 const searchScope = ref<PillarTab>('retail')
 const searchQuery = ref('')
-const searchDropdownOpen = ref(false)
+const searchModalOpen = ref(false)
 const isSearchingLive = ref(false)
+const modalInputWrapRef = ref<HTMLElement | null>(null)
 
 const pillarChips = [
   {
@@ -106,9 +107,29 @@ const pillarChips = [
   }
 ]
 
+const quickSuggestions: Record<PillarTab, string[]> = {
+  retail: ['iPhone', 'Samsung', 'Sneakers', 'Laptops', 'Watches'],
+  kitchen: ['Jollof Rice', 'Amala', 'Grilled Fish', 'Shawarma', 'Platters'],
+  rentals: ['Apartment', 'SUV', 'Generator', 'Sound System', 'Shortlet'],
+  jobs: ['Sales', 'Driver', 'Hospitality', 'Logistics', 'Remote']
+}
+
 const activePillarRoute = computed(
   () => pillarChips.find(p => p.key === searchScope.value)?.to ?? '/retail'
 )
+
+const searchPlaceholder = computed(() => {
+  if (searchScope.value === 'retail') {
+    return 'Search products, stores, categories...'
+  }
+  if (searchScope.value === 'kitchen') {
+    return 'Search jollof, amala, grills, platters...'
+  }
+  if (searchScope.value === 'rentals') {
+    return 'Search cars, apartments, event gear...'
+  }
+  return 'Search job roles, companies...'
+})
 
 const searchResults = reactive<{
   retailItems: RetailItemHit[]
@@ -174,7 +195,6 @@ const { data: liveDiscoveryFeed } = await useAsyncData(
   },
   { default: () => ({ items: [] as ItemDetailWithSeller[], dishes: [] }) }
 )
-
 let liveSearchTimer: ReturnType<typeof setTimeout> | null = null
 
 function buildStemmedPatterns(rawQuery: string): string[] {
@@ -219,23 +239,36 @@ function clearSearchResults() {
   searchResults.retailItems = []
   searchResults.retailStores = []
   searchResults.retailCategories = []
+  searchResults.retailMakers = []
   searchResults.kitchenDishes = []
   searchResults.rentals = []
   searchResults.jobs = []
-  searchResults.retailMakers = []
+}
+
+async function openSearchModal(presetScope?: PillarTab) {
+  await triggerHaptic('light')
+  if (presetScope) {
+    searchScope.value = presetScope
+  }
+  searchModalOpen.value = true
+  await nextTick()
+  setTimeout(() => {
+    const inputEl = modalInputWrapRef.value?.querySelector('input')
+    inputEl?.focus()
+  }, 80)
+  if (searchQuery.value.trim().length >= 2) {
+    void runLivePillarSearch()
+  }
 }
 
 async function runLivePillarSearch() {
   const term = searchQuery.value.trim()
   if (term.length < 2) {
     clearSearchResults()
-    searchDropdownOpen.value = false
     return
   }
 
   isSearchingLive.value = true
-  searchDropdownOpen.value = true
-  const pattern = `%${term}%`
 
   try {
     if (searchScope.value === 'retail') {
@@ -256,7 +289,7 @@ async function runLivePillarSearch() {
           .or(buildMultiColumnOr(['name'], term))
           .limit(5)
       ])
-      console.log(makersRes)
+
       const matchedCategoryIds = (categoriesRes.data ?? []).map(c => c.id)
       const matchedMakerIds = (makersRes.data ?? []).map(m => m.id)
 
@@ -274,7 +307,6 @@ async function runLivePillarSearch() {
           'item_id, name, slug, price, discount_percent, qty_in_store, images, rating, review_count, maker, categories(name), sellers(business_name, state)'
         )
         .eq('published', true)
-        // .gt('qty_in_store', 0)
         .or(orParts.join(','))
         .limit(12)
 
@@ -334,7 +366,7 @@ async function runLivePillarSearch() {
         )
         .eq('is_available', true)
         .or(buildMultiColumnOr(['name', 'description', 'category'], term))
-        .limit(6)
+        .limit(8)
 
       searchResults.kitchenDishes = (data ?? []).map(row => {
         const seller = row.sellers as {
@@ -362,7 +394,7 @@ async function runLivePillarSearch() {
         )
         .eq('published', true)
         .or(buildMultiColumnOr(['title', 'description', 'category', 'city', 'state'], term))
-        .limit(6)
+        .limit(8)
 
       searchResults.rentals = (data ?? []).map(row => {
         const host = row.sellers as { business_name?: string } | null
@@ -385,7 +417,7 @@ async function runLivePillarSearch() {
         .eq('published', true)
         .eq('status', 'open')
         .or(buildMultiColumnOr(['title', 'description', 'company_name', 'category', 'city'], term))
-        .limit(6)
+        .limit(8)
 
       searchResults.jobs = (data ?? []).map(row => ({
         id: row.id,
@@ -420,9 +452,9 @@ async function handleSelectPillar(tab: PillarTab) {
   }
 }
 
-function handleSearchSubmit() {
-  const q = searchQuery.value.trim()
-  searchDropdownOpen.value = false
+function handleSearchSubmit(presetTerm?: string) {
+  const q = (presetTerm ?? searchQuery.value).trim()
+  searchModalOpen.value = false
   const targetPath = searchScope.value === 'retail' ? '/shop' : activePillarRoute.value
   navigateTo(q ? { path: targetPath, query: { q } } : targetPath)
 }
@@ -430,13 +462,14 @@ function handleSearchSubmit() {
 function handleClearSearch() {
   searchQuery.value = ''
   clearSearchResults()
-  searchDropdownOpen.value = false
+  const inputEl = modalInputWrapRef.value?.querySelector('input')
+  inputEl?.focus()
 }
 </script>
 <template>
   <section class="space-y-5 px-3.5 pt-3.5 pb-6 md:hidden">
-    <!-- 1. Full-Width Search Bar + Live %ilike% Dropdown + 4 Pillar Scope Tiles Below -->
-    <div class="relative space-y-3 rounded-2xl border border-default bg-default p-3 shadow-2xs">
+    <!-- 1. Clean Search Trigger Bar + 4 Pillar Scope Tiles Below -->
+    <div class="space-y-3 rounded-2xl border border-default bg-default p-3 shadow-2xs">
       <div class="flex items-center justify-between px-0.5 text-[11px]">
         <span class="font-bold text-muted">
           Searching in:
@@ -447,308 +480,28 @@ function handleClearSearch() {
         </NuxtLink>
       </div>
 
-      <form class="relative flex items-center gap-2" @submit.prevent="handleSearchSubmit">
-        <UInput
-          v-model="searchQuery"
-          size="lg"
-          icon="i-mdi-magnify"
-          :placeholder="
-            searchScope === 'retail'
-              ? 'Search products, stores, categories...'
-              : searchScope === 'kitchen'
-                ? 'Search jollof, amala, grills, platters...'
-                : searchScope === 'rentals'
-                  ? 'Search cars, apartments, event gear...'
-                  : 'Search job roles, companies...'
-          "
-          class="min-w-0 flex-1"
-          @focus="searchQuery.trim().length >= 2 && (searchDropdownOpen = true)"
-        >
-          <template v-if="searchQuery" #trailing>
-            <UButton
-              type="button"
-              round
-              size="xs"
-              color="neutral"
-              variant="ghost"
-              icon="i-mdi-close"
-              aria-label="Clear search"
-              @click="handleClearSearch"
-            />
-          </template>
-        </UInput>
-
-        <UButton
-          type="submit"
-          size="lg"
-          color="primary"
-          variant="solid"
-          icon="i-mdi-arrow-right"
-          aria-label="Search"
-          class="min-h-12 min-w-12 shrink-0 justify-center rounded-xl"
-        />
-
-        <!-- Rich Grouped %ilike% Autocomplete Dropdown -->
-        <div
-          v-if="searchDropdownOpen && searchQuery.trim().length >= 2"
-          class="absolute inset-x-0 top-full z-2 mt-2 max-h-96 overflow-y-auto rounded-2xl border border-default bg-default p-2.5 shadow-2xl"
-        >
-          <div v-if="isSearchingLive" class="space-y-2 p-2">
-            <USkeleton class="h-14 rounded-xl" />
-            <USkeleton class="h-14 rounded-xl" />
-          </div>
-
-          <div v-else-if="totalLiveHits === 0" class="px-3 py-6 text-center text-xs text-muted">
-            No {{ searchScope }} matches for "<strong>{{ searchQuery.trim() }}</strong>".
-          </div>
-
-          <div v-else class="space-y-3">
-            <div class="flex flex-wrap gap-2">
-              <!-- RETAIL: 1a. Matching Categories -->
-              <div v-if="searchScope === 'retail' && searchResults.retailCategories.length > 0">
-                <div
-                  class="px-2 pb-1 text-[10px] font-extrabold tracking-wider text-muted uppercase"
-                >
-                  Categories
-                </div>
-                <div class="flex flex-wrap gap-1.5 px-1">
-                  <NuxtLink
-                    v-for="cat in searchResults.retailCategories"
-                    :key="cat.name"
-                    :to="cat.to"
-                    class="inline-flex items-center gap-1.5 rounded-full border border-default bg-elevated/50 px-3 py-1.5 text-xs font-bold text-highlighted hover:border-primary hover:text-primary"
-                    @click="searchDropdownOpen = false"
-                  >
-                    <UIcon name="i-mdi-tag-outline" class="size-3.5 text-primary" />
-                    <span>{{ cat.name }}</span>
-                    <UBadge color="neutral" variant="subtle" size="xs">{{ cat.itemCount }}</UBadge>
-                  </NuxtLink>
-                </div>
-              </div>
-              <!-- RETAIL: 1b. Matching Brands / Makers -->
-              <div v-if="searchScope === 'retail' && searchResults.retailMakers.length > 0">
-                <div
-                  class="px-2 pb-1 text-[10px] font-extrabold tracking-wider text-muted uppercase"
-                >
-                  Brands & Makers
-                </div>
-                <div class="flex flex-wrap gap-1.5 px-1">
-                  <NuxtLink
-                    v-for="mk in searchResults.retailMakers"
-                    :key="mk.name"
-                    :to="mk.to"
-                    class="inline-flex items-center gap-1.5 rounded-full border border-default bg-elevated/50 px-3 py-1.5 text-xs font-bold text-highlighted hover:border-primary hover:text-primary"
-                    @click="searchDropdownOpen = false"
-                  >
-                    <UIcon name="i-mdi-check-decagram-outline" class="size-3.5 text-primary" />
-                    <span>{{ mk.name }}</span>
-                    <UBadge color="neutral" variant="subtle" size="xs">{{ mk.itemCount }}</UBadge>
-                  </NuxtLink>
-                </div>
-              </div>
-            </div>
-
-            <!-- RETAIL: 2. Matching Stores (Sellers) -->
-            <div v-if="searchScope === 'retail' && searchResults.retailStores.length > 0">
-              <div class="px-2 pb-1 text-[10px] font-extrabold tracking-wider text-muted uppercase">
-                Stores & Merchants
-              </div>
-              <div class="divide-y divide-default/60">
-                <NuxtLink
-                  v-for="st in searchResults.retailStores"
-                  :key="st.id"
-                  :to="st.to"
-                  class="flex items-center gap-3 rounded-xl p-2 transition hover:bg-elevated/60"
-                  @click="searchDropdownOpen = false"
-                >
-                  <UAvatar
-                    :src="st.logo || undefined"
-                    :alt="st.name"
-                    size="md"
-                    class="shrink-0 rounded-xl"
-                  />
-                  <div class="min-w-0 flex-1">
-                    <div class="truncate text-xs font-extrabold text-highlighted">
-                      {{ st.name }}
-                    </div>
-                    <div class="truncate text-[11px] text-muted">
-                      {{ st.itemCount }} item(s) • {{ st.state }}
-                      <template v-if="st.rating"> • {{ st.rating }}</template>
-                    </div>
-                  </div>
-                  <UIcon name="i-mdi-storefront-outline" class="size-4 shrink-0 text-primary" />
-                </NuxtLink>
-              </div>
-            </div>
-
-            <!-- RETAIL: 3. Matching Products -->
-            <div v-if="searchScope === 'retail' && searchResults.retailItems.length > 0">
-              <div class="px-2 pb-1 text-[10px] font-extrabold tracking-wider text-muted uppercase">
-                Products
-              </div>
-              <div class="divide-y divide-default/60">
-                <NuxtLink
-                  v-for="item in searchResults.retailItems"
-                  :key="item.id"
-                  :to="item.to"
-                  class="flex items-center gap-3 rounded-xl p-2 transition hover:bg-elevated/60"
-                  @click="searchDropdownOpen = false"
-                >
-                  <img
-                    :src="item.image || '/store/bg-1.jpg'"
-                    :alt="item.name"
-                    class="size-12 shrink-0 rounded-xl border border-default bg-white object-cover"
-                  />
-                  <div class="min-w-0 flex-1">
-                    <div class="truncate text-xs font-extrabold text-highlighted">
-                      {{ item.name }}
-                    </div>
-                    <div class="truncate text-[11px] text-muted">
-                      {{ item.storeName }} • {{ item.category }}
-                    </div>
-                    <div class="text-[10px] font-semibold text-muted">
-                      {{ item.state }} • {{ item.rating }}
-                    </div>
-                  </div>
-                  <!-- <span class="shrink-0 text-xs font-extrabold text-primary">
-                    {{ item.priceLabel }}
-                  </span> -->
-                  <div class="flex shrink-0 flex-col items-end gap-0.5">
-                    <span class="text-xs font-extrabold text-primary">{{ item.priceLabel }}</span>
-                    <UBadge
-                      v-if="!item.inStock"
-                      color="neutral"
-                      variant="subtle"
-                      size="xs"
-                      label="Out of stock"
-                    />
-                  </div>
-                </NuxtLink>
-              </div>
-            </div>
-
-            <!-- KITCHEN: Matching Menu Dishes -->
-            <div v-if="searchScope === 'kitchen' && searchResults.kitchenDishes.length > 0">
-              <div
-                class="px-2 pb-1 text-[10px] font-extrabold tracking-wider text-warning uppercase"
-              >
-                Kitchen Menu Dishes
-              </div>
-              <div class="divide-y divide-default/60">
-                <NuxtLink
-                  v-for="dish in searchResults.kitchenDishes"
-                  :key="dish.id"
-                  :to="dish.to"
-                  class="flex items-center gap-3 rounded-xl p-2 transition hover:bg-elevated/60"
-                  @click="searchDropdownOpen = false"
-                >
-                  <img
-                    :src="dish.image || '/store/bg-1.jpg'"
-                    :alt="dish.name"
-                    class="size-12 shrink-0 rounded-xl border border-default object-cover"
-                  />
-                  <div class="min-w-0 flex-1">
-                    <div class="truncate text-xs font-extrabold text-highlighted">
-                      {{ dish.name }}
-                    </div>
-                    <div class="truncate text-[11px] text-muted">
-                      {{ dish.kitchenName }} • {{ dish.category }}
-                    </div>
-                    <div class="text-[10px] font-semibold text-muted">
-                      {{ dish.state }} • {{ dish.prepLabel }}
-                    </div>
-                  </div>
-                  <span class="shrink-0 text-xs font-extrabold text-warning">
-                    {{ dish.priceLabel }}
-                  </span>
-                </NuxtLink>
-              </div>
-            </div>
-            <!-- RENTALS: Matching Listings -->
-            <div v-if="searchScope === 'rentals' && searchResults.rentals.length > 0">
-              <div
-                class="px-2 pb-1 text-[10px] font-extrabold tracking-wider text-accent uppercase"
-              >
-                Available Rentals
-              </div>
-              <div class="divide-y divide-default/60">
-                <NuxtLink
-                  v-for="r in searchResults.rentals"
-                  :key="r.id"
-                  :to="r.to"
-                  class="flex items-center gap-3 rounded-xl p-2 transition hover:bg-elevated/60"
-                  @click="searchDropdownOpen = false"
-                >
-                  <img
-                    :src="r.image || '/store/bg-1.jpg'"
-                    :alt="r.title"
-                    class="size-12 shrink-0 rounded-xl border border-default object-cover"
-                  />
-                  <div class="min-w-0 flex-1">
-                    <div class="truncate text-xs font-extrabold text-highlighted">
-                      {{ r.title }}
-                    </div>
-                    <div class="truncate text-[11px] text-muted">
-                      Host: {{ r.hostName }} • {{ r.state }}
-                    </div>
-                  </div>
-                  <span class="shrink-0 text-xs font-extrabold text-accent">
-                    {{ r.rateLabel }}
-                  </span>
-                </NuxtLink>
-              </div>
-            </div>
-
-            <!-- JOBS: Matching Roles -->
-            <div v-if="searchScope === 'jobs' && searchResults.jobs.length > 0">
-              <div
-                class="px-2 pb-1 text-[10px] font-extrabold tracking-wider text-secondary uppercase"
-              >
-                Open Roles
-              </div>
-              <div class="divide-y divide-default/60">
-                <NuxtLink
-                  v-for="job in searchResults.jobs"
-                  :key="job.id"
-                  :to="job.to"
-                  class="flex items-center gap-3 rounded-xl p-2 transition hover:bg-elevated/60"
-                  @click="searchDropdownOpen = false"
-                >
-                  <UAvatar
-                    :src="job.companyLogo || undefined"
-                    :alt="job.companyName"
-                    size="md"
-                    class="shrink-0 rounded-xl"
-                  />
-                  <div class="min-w-0 flex-1">
-                    <div class="truncate text-xs font-extrabold text-highlighted">
-                      {{ job.title }}
-                    </div>
-                    <div class="truncate text-[11px] text-muted">
-                      {{ job.companyName }} • {{ job.state }}
-                    </div>
-                    <div class="text-[10px] font-semibold text-secondary">
-                      {{ job.jobTypeLabel }}
-                    </div>
-                  </div>
-                  <span class="shrink-0 text-xs font-extrabold text-success">
-                    {{ job.salaryLabel }}
-                  </span>
-                </NuxtLink>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              class="flex w-full cursor-pointer items-center justify-center gap-1 rounded-xl border-t border-default pt-2 pb-1 text-xs font-extrabold text-primary hover:underline"
-              @click="handleSearchSubmit"
-            >
-              <span>View all {{ searchScope }} results for "{{ searchQuery.trim() }}"</span>
-              <UIcon name="i-mdi-arrow-right" class="size-4" />
-            </button>
-          </div>
+      <!-- Tappable Search Bar Button (Opens Full-Screen Search Modal with Autofocus) -->
+      <button
+        type="button"
+        class="flex min-h-12 w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl border border-default bg-elevated/45 px-3.5 text-left transition active:scale-[0.99]"
+        @click="openSearchModal()"
+      >
+        <div class="flex min-w-0 flex-1 items-center gap-2.5">
+          <UIcon name="i-mdi-magnify" class="size-5 shrink-0 text-primary" />
+          <span
+            class="truncate text-sm"
+            :class="searchQuery ? 'font-bold text-highlighted' : 'text-muted'"
+          >
+            {{ searchQuery || searchPlaceholder }}
+          </span>
         </div>
-      </form>
+
+        <span
+          class="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-white shadow-2xs"
+        >
+          <UIcon name="i-mdi-arrow-right" class="size-4.5" />
+        </span>
+      </button>
 
       <!-- 4 Pillar Scope Tiles Below Search Input (Selects Pillar Without Navigating Away) -->
       <div class="grid grid-cols-4 gap-1.5">
@@ -841,7 +594,6 @@ function handleClearSearch() {
         </NuxtLink>
       </div>
     </div>
-
     <!-- 3. Trending Retail Products (2-Column Dense App Grid Above the Fold!) -->
     <div v-if="liveDiscoveryFeed.items.length > 0" class="space-y-2.5">
       <div class="flex items-center justify-between">
@@ -870,5 +622,373 @@ function handleClearSearch() {
         />
       </div>
     </div>
+
+    <!-- FULL-SCREEN MOBILE SEARCH MODAL (Autofocus + Pillar Tabs + Live Grouped Results) -->
+    <UModal v-model:open="searchModalOpen" fullscreen :ui="{ content: 'bg-default' }">
+      <template #content>
+        <div class="flex h-dvh flex-col bg-default pt-[env(safe-area-inset-top)]">
+          <!-- Sticky Top Search Header Inside Modal -->
+          <div class="space-y-2.5 border-b border-default bg-default px-3.5 py-3 shadow-2xs">
+            <div ref="modalInputWrapRef">
+              <form class="w-full" @submit.prevent="handleSearchSubmit()">
+                <UInput
+                  v-model="searchQuery"
+                  autofocus
+                  size="lg"
+                  :placeholder="searchPlaceholder"
+                  class="w-full"
+                >
+                  <template #leading>
+                    <UButton
+                      type="button"
+                      round
+                      size="md"
+                      color="neutral"
+                      variant="ghost"
+                      icon="i-mdi-arrow-left"
+                      aria-label="Close search"
+                      @click="searchModalOpen = false"
+                    />
+                  </template>
+
+                  <template v-if="searchQuery" #trailing>
+                    <UButton
+                      type="button"
+                      round
+                      size="xs"
+                      color="neutral"
+                      variant="ghost"
+                      icon="i-mdi-close"
+                      aria-label="Clear search"
+                      @click="handleClearSearch"
+                    />
+                  </template>
+                </UInput>
+              </form>
+            </div>
+
+            <!-- Horizontal Pillar Switcher Pills -->
+            <div
+              class="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none]"
+            >
+              <UButton
+                v-for="pill in pillarChips"
+                :key="pill.key"
+                type="button"
+                size="sm"
+                :color="searchScope === pill.key ? 'primary' : 'neutral'"
+                :variant="searchScope === pill.key ? 'solid' : 'soft'"
+                :icon="pill.icon"
+                :label="pill.label"
+                class="min-h-9 shrink-0 rounded-full px-3.5 font-extrabold"
+                @click="handleSelectPillar(pill.key)"
+              />
+            </div>
+          </div>
+
+          <!-- Scrollable Modal Body -->
+          <div
+            class="flex-1 overflow-y-auto px-3.5 py-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
+          >
+            <!-- Empty Query State: Popular Suggestions -->
+            <div v-if="searchQuery.trim().length < 2" class="space-y-4">
+              <div class="space-y-2">
+                <p class="text-xs font-extrabold tracking-wider text-muted uppercase">
+                  Popular in {{ searchScope }}
+                </p>
+                <div class="flex flex-wrap gap-2">
+                  <button
+                    v-for="term in quickSuggestions[searchScope]"
+                    :key="term"
+                    type="button"
+                    class="min-h-9 cursor-pointer rounded-full border border-default bg-elevated/50 px-3.5 text-xs font-bold text-highlighted transition active:scale-95"
+                    @click="searchQuery = term"
+                  >
+                    {{ term }}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Loading Skeletons -->
+            <div v-else-if="isSearchingLive" class="space-y-2.5">
+              <USkeleton class="h-16 rounded-2xl" />
+              <USkeleton class="h-16 rounded-2xl" />
+              <USkeleton class="h-16 rounded-2xl" />
+            </div>
+
+            <!-- No Matches State -->
+            <div
+              v-else-if="totalLiveHits === 0"
+              class="flex flex-col items-center justify-center gap-2 py-14 text-center"
+            >
+              <UIcon name="i-mdi-magnify-close" class="size-10 text-muted" />
+              <p class="text-sm font-extrabold text-highlighted">
+                No {{ searchScope }} matches found
+              </p>
+              <p class="max-w-xs text-xs text-muted">
+                Nothing matched "<strong>{{ searchQuery.trim() }}</strong>" in {{ searchScope }}.
+                Try another keyword or switch pillar tabs above.
+              </p>
+            </div>
+
+            <!-- Live Grouped Results -->
+            <div v-else class="space-y-5">
+              <!-- RETAIL: Categories & Brands -->
+              <div
+                v-if="
+                  searchScope === 'retail' &&
+                  (searchResults.retailCategories.length > 0 ||
+                    searchResults.retailMakers.length > 0)
+                "
+                class="space-y-3"
+              >
+                <div v-if="searchResults.retailCategories.length > 0" class="space-y-1.5">
+                  <div class="text-[11px] font-extrabold tracking-wider text-muted uppercase">
+                    Categories
+                  </div>
+                  <div class="flex flex-wrap gap-1.5">
+                    <NuxtLink
+                      v-for="cat in searchResults.retailCategories"
+                      :key="cat.name"
+                      :to="cat.to"
+                      class="inline-flex items-center gap-1.5 rounded-full border border-default bg-elevated/50 px-3 py-1.5 text-xs font-bold text-highlighted"
+                      @click="searchModalOpen = false"
+                    >
+                      <UIcon name="i-mdi-tag-outline" class="size-3.5 text-primary" />
+                      <span>{{ cat.name }}</span>
+                      <UBadge color="neutral" variant="subtle" size="xs">{{
+                        cat.itemCount
+                      }}</UBadge>
+                    </NuxtLink>
+                  </div>
+                </div>
+
+                <div v-if="searchResults.retailMakers.length > 0" class="space-y-1.5">
+                  <div class="text-[11px] font-extrabold tracking-wider text-muted uppercase">
+                    Brands & Makers
+                  </div>
+                  <div class="flex flex-wrap gap-1.5">
+                    <NuxtLink
+                      v-for="mk in searchResults.retailMakers"
+                      :key="mk.name"
+                      :to="mk.to"
+                      class="inline-flex items-center gap-1.5 rounded-full border border-default bg-elevated/50 px-3 py-1.5 text-xs font-bold text-highlighted"
+                      @click="searchModalOpen = false"
+                    >
+                      <UIcon name="i-mdi-check-decagram-outline" class="size-3.5 text-primary" />
+                      <span>{{ mk.name }}</span>
+                      <UBadge color="neutral" variant="subtle" size="xs">{{ mk.itemCount }}</UBadge>
+                    </NuxtLink>
+                  </div>
+                </div>
+              </div>
+
+              <!-- RETAIL: Stores -->
+              <div
+                v-if="searchScope === 'retail' && searchResults.retailStores.length > 0"
+                class="space-y-2"
+              >
+                <div class="text-[11px] font-extrabold tracking-wider text-muted uppercase">
+                  Stores & Merchants
+                </div>
+                <div class="divide-y divide-default rounded-2xl border border-default bg-default">
+                  <NuxtLink
+                    v-for="st in searchResults.retailStores"
+                    :key="st.id"
+                    :to="st.to"
+                    class="flex items-center gap-3 p-3"
+                    @click="searchModalOpen = false"
+                  >
+                    <UAvatar
+                      :src="st.logo || undefined"
+                      :alt="st.name"
+                      size="md"
+                      class="shrink-0 rounded-xl"
+                    />
+                    <div class="min-w-0 flex-1">
+                      <div class="truncate text-xs font-extrabold text-highlighted">
+                        {{ st.name }}
+                      </div>
+                      <div class="truncate text-[11px] text-muted">
+                        {{ st.itemCount }} item(s) • {{ st.state }}
+                      </div>
+                    </div>
+                    <UIcon name="i-mdi-chevron-right" class="size-5 shrink-0 text-muted" />
+                  </NuxtLink>
+                </div>
+              </div>
+              <!-- RETAIL: Products -->
+              <div
+                v-if="searchScope === 'retail' && searchResults.retailItems.length > 0"
+                class="space-y-2"
+              >
+                <div class="text-[11px] font-extrabold tracking-wider text-muted uppercase">
+                  Products
+                </div>
+                <div class="divide-y divide-default rounded-2xl border border-default bg-default">
+                  <NuxtLink
+                    v-for="item in searchResults.retailItems"
+                    :key="item.id"
+                    :to="item.to"
+                    class="flex items-center gap-3 p-3"
+                    @click="searchModalOpen = false"
+                  >
+                    <img
+                      :src="item.image || '/store/bg-1.jpg'"
+                      :alt="item.name"
+                      class="size-13 shrink-0 rounded-xl border border-default bg-white object-cover"
+                    />
+                    <div class="min-w-0 flex-1">
+                      <div class="truncate text-xs font-extrabold text-highlighted">
+                        {{ item.name }}
+                      </div>
+                      <div class="truncate text-[11px] text-muted">
+                        {{ item.storeName }} • {{ item.category }}
+                      </div>
+                      <div class="text-[10px] font-semibold text-muted">
+                        {{ item.state }} • {{ item.rating }}
+                      </div>
+                    </div>
+                    <div class="flex shrink-0 flex-col items-end gap-0.5">
+                      <span class="text-xs font-extrabold text-primary">{{ item.priceLabel }}</span>
+                      <UBadge
+                        v-if="!item.inStock"
+                        color="neutral"
+                        variant="subtle"
+                        size="xs"
+                        label="Out of stock"
+                      />
+                    </div>
+                  </NuxtLink>
+                </div>
+              </div>
+
+              <!-- KITCHEN: Menu Dishes -->
+              <div
+                v-if="searchScope === 'kitchen' && searchResults.kitchenDishes.length > 0"
+                class="space-y-2"
+              >
+                <div class="text-[11px] font-extrabold tracking-wider text-warning uppercase">
+                  Kitchen Menu Dishes
+                </div>
+                <div class="divide-y divide-default rounded-2xl border border-default bg-default">
+                  <NuxtLink
+                    v-for="dish in searchResults.kitchenDishes"
+                    :key="dish.id"
+                    :to="dish.to"
+                    class="flex items-center gap-3 p-3"
+                    @click="searchModalOpen = false"
+                  >
+                    <img
+                      :src="dish.image || '/store/bg-1.jpg'"
+                      :alt="dish.name"
+                      class="size-13 shrink-0 rounded-xl border border-default object-cover"
+                    />
+                    <div class="min-w-0 flex-1">
+                      <div class="truncate text-xs font-extrabold text-highlighted">
+                        {{ dish.name }}
+                      </div>
+                      <div class="truncate text-[11px] text-muted">
+                        {{ dish.kitchenName }} • {{ dish.category }}
+                      </div>
+                      <div class="text-[10px] font-semibold text-muted">
+                        {{ dish.state }} • {{ dish.prepLabel }}
+                      </div>
+                    </div>
+                    <span class="shrink-0 text-xs font-extrabold text-warning">
+                      {{ dish.priceLabel }}
+                    </span>
+                  </NuxtLink>
+                </div>
+              </div>
+              <!-- RENTALS: Available Listings -->
+              <div
+                v-if="searchScope === 'rentals' && searchResults.rentals.length > 0"
+                class="space-y-2"
+              >
+                <div class="text-[11px] font-extrabold tracking-wider text-accent uppercase">
+                  Available Rentals
+                </div>
+                <div class="divide-y divide-default rounded-2xl border border-default bg-default">
+                  <NuxtLink
+                    v-for="r in searchResults.rentals"
+                    :key="r.id"
+                    :to="r.to"
+                    class="flex items-center gap-3 p-3"
+                    @click="searchModalOpen = false"
+                  >
+                    <img
+                      :src="r.image || '/store/bg-1.jpg'"
+                      :alt="r.title"
+                      class="size-13 shrink-0 rounded-xl border border-default object-cover"
+                    />
+                    <div class="min-w-0 flex-1">
+                      <div class="truncate text-xs font-extrabold text-highlighted">
+                        {{ r.title }}
+                      </div>
+                      <div class="truncate text-[11px] text-muted">
+                        Host: {{ r.hostName }} • {{ r.state }}
+                      </div>
+                    </div>
+                    <span class="shrink-0 text-xs font-extrabold text-accent">
+                      {{ r.rateLabel }}
+                    </span>
+                  </NuxtLink>
+                </div>
+              </div>
+
+              <!-- JOBS: Open Roles -->
+              <div v-if="searchScope === 'jobs' && searchResults.jobs.length > 0" class="space-y-2">
+                <div class="text-[11px] font-extrabold tracking-wider text-secondary uppercase">
+                  Open Roles
+                </div>
+                <div class="divide-y divide-default rounded-2xl border border-default bg-default">
+                  <NuxtLink
+                    v-for="job in searchResults.jobs"
+                    :key="job.id"
+                    :to="job.to"
+                    class="flex items-center gap-3 p-3"
+                    @click="searchModalOpen = false"
+                  >
+                    <UAvatar
+                      :src="job.companyLogo || undefined"
+                      :alt="job.companyName"
+                      size="md"
+                      class="shrink-0 rounded-xl"
+                    />
+                    <div class="min-w-0 flex-1">
+                      <div class="truncate text-xs font-extrabold text-highlighted">
+                        {{ job.title }}
+                      </div>
+                      <div class="truncate text-[11px] text-muted">
+                        {{ job.companyName }} • {{ job.state }}
+                      </div>
+                      <div class="text-[10px] font-semibold text-secondary">
+                        {{ job.jobTypeLabel }}
+                      </div>
+                    </div>
+                    <span class="shrink-0 text-xs font-extrabold text-success">
+                      {{ job.salaryLabel }}
+                    </span>
+                  </NuxtLink>
+                </div>
+              </div>
+
+              <UButton
+                block
+                size="lg"
+                color="primary"
+                variant="soft"
+                trailing-icon="i-mdi-arrow-right"
+                :label="`See all ${searchScope} results for '${searchQuery.trim()}'`"
+                class="min-h-12 rounded-2xl font-extrabold"
+                @click="handleSearchSubmit()"
+              />
+            </div>
+          </div>
+        </div>
+      </template>
+    </UModal>
   </section>
 </template>

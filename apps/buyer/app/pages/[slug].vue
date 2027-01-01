@@ -105,9 +105,7 @@ const querySize = computed(() =>
 
 const selectedColor = ref(queryColor.value)
 const selectedSize = ref(querySize.value)
-// const activeVariant = ref<ItemVariant | null>(null)
 const activeImageIdx = ref(0)
-const activeDetailTab = ref<'overview' | 'specs' | 'reviews'>('overview')
 const buyButtonsRef = ref<HTMLElement | null>(null)
 const showBuyButtons = ref(true)
 const localQty = ref(1)
@@ -121,7 +119,6 @@ const currentImage = computed(() => images.value[activeImageIdx.value] || images
 
 const parsedVariants = computed(() => parseItemVariants(item.value?.variants))
 
-// Pre-select the first available variant synchronously on both SSR & Client
 const firstInStockVariant =
   parsedVariants.value.find(v => v.qty > 0) ?? parsedVariants.value[0] ?? null
 if (!selectedColor.value && firstInStockVariant?.color) {
@@ -181,7 +178,6 @@ const canAddToCart = computed(() => {
   }
   return (item.value.qty_in_store ?? 0) > 0
 })
-
 const currentCartKey = computed(() => {
   if (!item.value) {
     return ''
@@ -315,6 +311,7 @@ async function handleOrderNow() {
     return
   }
   if (!isCurrentVariantInCart.value) {
+    await triggerHaptic('medium')
     addItemByKey(currentCartKey.value, localQty.value)
     localQty.value = 1
   }
@@ -459,7 +456,6 @@ useSeoMeta({
             </template>
           </div>
         </div>
-
         <!-- MOBILE FIRST-FOLD BUYING CARD (< lg): Title, Price, Variants & CTAs Right Under Photo -->
         <div class="space-y-4 rounded-3xl border border-default bg-default p-4 shadow-sm lg:hidden">
           <div class="flex items-start justify-between gap-2.5">
@@ -481,17 +477,19 @@ useSeoMeta({
               </h1>
             </div>
 
-            <UButton
-              v-if="item"
-              round
-              size="md"
-              :color="inWishlist ? 'error' : 'neutral'"
-              variant="soft"
-              :icon="inWishlist ? 'i-mdi-heart' : 'i-mdi-heart-outline'"
-              aria-label="Toggle wishlist"
-              class="min-h-10 min-w-10 shrink-0 justify-center"
-              @click="toggleWishlist(item.item_id)"
-            />
+            <ClientOnly>
+              <UButton
+                v-if="item"
+                round
+                size="md"
+                :color="inWishlist ? 'error' : 'neutral'"
+                variant="soft"
+                :icon="inWishlist ? 'i-mdi-heart' : 'i-mdi-heart-outline'"
+                aria-label="Toggle wishlist"
+                class="min-h-10 min-w-10 shrink-0 justify-center"
+                @click="toggleWishlist(item.item_id)"
+              />
+            </ClientOnly>
           </div>
 
           <!-- Price & Rating Strip -->
@@ -550,56 +548,66 @@ useSeoMeta({
           />
 
           <!-- Mobile Inline Quantity + Buy Buttons -->
-          <div class="flex items-center gap-2 pt-1">
-            <div
-              class="inline-flex h-12 shrink-0 items-center rounded-full border border-default bg-elevated/60 p-0.5"
-            >
+          <ClientOnly>
+            <div class="flex items-center gap-2 pt-1">
+              <div
+                class="inline-flex h-12 shrink-0 items-center rounded-full border border-default bg-elevated/60 p-0.5"
+              >
+                <UButton
+                  icon="i-mdi-minus"
+                  color="neutral"
+                  variant="ghost"
+                  size="sm"
+                  class="min-h-10 min-w-10 justify-center rounded-full"
+                  @click="handleStepperMinus"
+                />
+                <span class="min-w-7 text-center text-sm font-extrabold text-highlighted">
+                  {{ displayedQty }}
+                </span>
+                <UButton
+                  icon="i-mdi-plus"
+                  color="neutral"
+                  variant="ghost"
+                  size="sm"
+                  class="min-h-10 min-w-10 justify-center rounded-full"
+                  @click="handleStepperPlus"
+                />
+              </div>
+
               <UButton
-                icon="i-mdi-minus"
-                color="neutral"
-                variant="ghost"
-                size="sm"
-                class="min-h-10 min-w-10 justify-center rounded-full"
-                @click="handleStepperMinus"
+                block
+                size="lg"
+                color="primary"
+                variant="solid"
+                :icon="isCurrentVariantInCart ? 'i-mdi-cart-check' : 'i-mdi-cart-plus'"
+                :label="isCurrentVariantInCart ? 'In Bag' : 'Add to Bag'"
+                :disabled="!canAddToCart"
+                class="min-h-12 flex-1 rounded-full font-extrabold"
+                @click="handleAddToCart"
               />
-              <span class="min-w-7 text-center text-sm font-extrabold text-highlighted">
-                {{ displayedQty }}
-              </span>
+
               <UButton
-                icon="i-mdi-plus"
-                color="neutral"
-                variant="ghost"
-                size="sm"
-                class="min-h-10 min-w-10 justify-center rounded-full"
-                @click="handleStepperPlus"
+                size="lg"
+                color="accent"
+                variant="outline"
+                icon="i-mdi-lightning-bolt"
+                label="Buy"
+                :disabled="!canAddToCart"
+                class="min-h-12 shrink-0 rounded-full px-4 font-extrabold"
+                @click="handleOrderNow"
               />
             </div>
 
-            <UButton
-              block
-              size="lg"
-              color="primary"
-              variant="solid"
-              :icon="isCurrentVariantInCart ? 'i-mdi-cart-check' : 'i-mdi-cart-plus'"
-              :label="isCurrentVariantInCart ? 'In Bag' : 'Add to Bag'"
-              :disabled="!canAddToCart"
-              class="min-h-12 flex-1 rounded-full font-extrabold"
-              @click="handleAddToCart"
-            />
-
-            <UButton
-              size="lg"
-              color="accent"
-              variant="outline"
-              icon="i-mdi-lightning-bolt"
-              label="Buy"
-              :disabled="!canAddToCart"
-              class="min-h-12 shrink-0 rounded-full px-4 font-extrabold"
-              @click="handleOrderNow"
-            />
-          </div>
+            <template #fallback>
+              <div class="flex items-center gap-2 pt-1">
+                <USkeleton class="h-12 w-28 rounded-full" />
+                <USkeleton class="h-12 flex-1 rounded-full" />
+                <USkeleton class="h-12 w-20 rounded-full" />
+              </div>
+            </template>
+          </ClientOnly>
         </div>
-        <!-- ALL-VISIBLE PRODUCT DETAILS: Description, Specifications & Reviews (Never Hidden!) -->
+        <!-- ALL-VISIBLE PRODUCT DETAILS: Description, Specifications & Reviews -->
         <div class="space-y-4">
           <!-- Quick Jump Pills so Users Instantly Spot Specs & Reviews -->
           <div
@@ -742,17 +750,19 @@ useSeoMeta({
                 </h1>
               </div>
 
-              <UButton
-                v-if="item"
-                round
-                size="lg"
-                :color="inWishlist ? 'error' : 'neutral'"
-                variant="soft"
-                :icon="inWishlist ? 'i-mdi-heart' : 'i-mdi-heart-outline'"
-                aria-label="Toggle wishlist"
-                class="min-h-11 min-w-11 shrink-0 justify-center"
-                @click="toggleWishlist(item.item_id)"
-              />
+              <ClientOnly>
+                <UButton
+                  v-if="item"
+                  round
+                  size="lg"
+                  :color="inWishlist ? 'error' : 'neutral'"
+                  variant="soft"
+                  :icon="inWishlist ? 'i-mdi-heart' : 'i-mdi-heart-outline'"
+                  aria-label="Toggle wishlist"
+                  class="min-h-11 min-w-11 shrink-0 justify-center"
+                  @click="toggleWishlist(item.item_id)"
+                />
+              </ClientOnly>
             </div>
 
             <!-- Brand & Star Rating Row -->
@@ -846,60 +856,72 @@ useSeoMeta({
           />
 
           <!-- Quantity & Primary CTAs -->
-          <div class="space-y-3 border-t border-default pt-4">
-            <div class="flex items-center justify-between">
-              <span class="text-sm font-extrabold text-highlighted">Quantity</span>
-              <div
-                class="inline-flex items-center rounded-full border border-default bg-elevated/50 p-0.5"
-              >
+          <ClientOnly>
+            <div class="space-y-3 border-t border-default pt-4">
+              <div class="flex items-center justify-between">
+                <span class="text-sm font-extrabold text-highlighted">Quantity</span>
+                <div
+                  class="inline-flex items-center rounded-full border border-default bg-elevated/50 p-0.5"
+                >
+                  <UButton
+                    icon="i-mdi-minus"
+                    color="neutral"
+                    variant="ghost"
+                    size="md"
+                    class="min-h-10 min-w-10 justify-center rounded-full"
+                    @click="handleStepperMinus"
+                  />
+                  <span class="min-w-10 text-center text-sm font-extrabold text-highlighted">
+                    {{ displayedQty }}
+                  </span>
+                  <UButton
+                    icon="i-mdi-plus"
+                    color="neutral"
+                    variant="ghost"
+                    size="md"
+                    class="min-h-10 min-w-10 justify-center rounded-full"
+                    @click="handleStepperPlus"
+                  />
+                </div>
+              </div>
+
+              <div ref="buyButtonsRef" class="grid grid-cols-1 gap-2.5 pt-1 sm:grid-cols-2">
                 <UButton
-                  icon="i-mdi-minus"
-                  color="neutral"
-                  variant="ghost"
-                  size="md"
-                  class="min-h-10 min-w-10 justify-center rounded-full"
-                  @click="handleStepperMinus"
+                  block
+                  size="xl"
+                  color="primary"
+                  variant="solid"
+                  :icon="isCurrentVariantInCart ? 'i-mdi-cart-check' : 'i-mdi-cart-plus'"
+                  :label="isCurrentVariantInCart ? 'View in Bag' : 'Add to Bag'"
+                  :disabled="!canAddToCart"
+                  class="min-h-12 rounded-full font-extrabold shadow-sm"
+                  @click="handleAddToCart"
                 />
-                <span class="min-w-10 text-center text-sm font-extrabold text-highlighted">
-                  {{ displayedQty }}
-                </span>
+
                 <UButton
-                  icon="i-mdi-plus"
-                  color="neutral"
-                  variant="ghost"
-                  size="md"
-                  class="min-h-10 min-w-10 justify-center rounded-full"
-                  @click="handleStepperPlus"
+                  block
+                  size="xl"
+                  color="accent"
+                  variant="outline"
+                  icon="i-mdi-lightning-bolt"
+                  :label="canAddToCart ? 'Buy Now' : 'Out of Stock'"
+                  :disabled="!canAddToCart"
+                  class="min-h-12 rounded-full font-extrabold"
+                  @click="handleOrderNow"
                 />
               </div>
             </div>
 
-            <div ref="buyButtonsRef" class="grid grid-cols-1 gap-2.5 pt-1 sm:grid-cols-2">
-              <UButton
-                block
-                size="xl"
-                color="primary"
-                variant="solid"
-                :icon="isCurrentVariantInCart ? 'i-mdi-cart-check' : 'i-mdi-cart-plus'"
-                :label="isCurrentVariantInCart ? 'View in Bag' : 'Add to Bag'"
-                :disabled="!canAddToCart"
-                class="min-h-12 rounded-full font-extrabold shadow-sm"
-                @click="handleAddToCart"
-              />
-
-              <UButton
-                block
-                size="xl"
-                color="accent"
-                variant="outline"
-                icon="i-mdi-lightning-bolt"
-                :label="canAddToCart ? 'Buy Now' : 'Out of Stock'"
-                :disabled="!canAddToCart"
-                class="min-h-12 rounded-full font-extrabold"
-                @click="handleOrderNow"
-              />
-            </div>
-          </div>
+            <template #fallback>
+              <div class="space-y-3 border-t border-default pt-4">
+                <USkeleton class="h-10 rounded-full" />
+                <div class="grid grid-cols-2 gap-2.5">
+                  <USkeleton class="h-12 rounded-full" />
+                  <USkeleton class="h-12 rounded-full" />
+                </div>
+              </div>
+            </template>
+          </ClientOnly>
         </div>
         <!-- Compact Seller Storefront Card (Visible on Both Mobile & Desktop) -->
         <div
@@ -989,64 +1011,66 @@ useSeoMeta({
     </div>
 
     <!-- Sticky Mobile Bottom Buy Bar -->
-    <div
-      v-if="!showBuyButtons"
-      class="fixed inset-x-0 bottom-17 z-30 border-t border-default bg-default/95 px-3 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] shadow-lg backdrop-blur-md md:bottom-0 lg:hidden"
-    >
-      <div class="mx-auto flex max-w-2xl items-center gap-2">
-        <!-- Quantity Stepper -->
-        <div
-          class="inline-flex h-12 shrink-0 items-center rounded-full border border-default bg-elevated/60 p-0.5"
-        >
-          <UButton
-            icon="i-mdi-minus"
-            color="neutral"
-            variant="ghost"
-            size="sm"
-            aria-label="Decrease quantity"
-            class="min-h-10 min-w-10 justify-center rounded-full"
-            @click="handleStepperMinus"
-          />
-          <span class="min-w-7 text-center text-sm font-extrabold text-highlighted">
-            {{ displayedQty }}
-          </span>
-          <UButton
-            icon="i-mdi-plus"
-            color="neutral"
-            variant="ghost"
-            size="sm"
-            aria-label="Increase quantity"
-            class="min-h-10 min-w-10 justify-center rounded-full"
-            @click="handleStepperPlus"
-          />
-        </div>
+    <ClientOnly>
+      <div
+        v-if="!showBuyButtons"
+        class="fixed inset-x-0 bottom-17 z-30 border-t border-default bg-default/95 px-3 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] shadow-lg backdrop-blur-md md:bottom-0 lg:hidden"
+      >
+        <div class="mx-auto flex max-w-2xl items-center gap-2">
+          <!-- Quantity Stepper -->
+          <div
+            class="inline-flex h-12 shrink-0 items-center rounded-full border border-default bg-elevated/60 p-0.5"
+          >
+            <UButton
+              icon="i-mdi-minus"
+              color="neutral"
+              variant="ghost"
+              size="sm"
+              aria-label="Decrease quantity"
+              class="min-h-10 min-w-10 justify-center rounded-full"
+              @click="handleStepperMinus"
+            />
+            <span class="min-w-7 text-center text-sm font-extrabold text-highlighted">
+              {{ displayedQty }}
+            </span>
+            <UButton
+              icon="i-mdi-plus"
+              color="neutral"
+              variant="ghost"
+              size="sm"
+              aria-label="Increase quantity"
+              class="min-h-10 min-w-10 justify-center rounded-full"
+              @click="handleStepperPlus"
+            />
+          </div>
 
-        <!-- Action Buttons -->
-        <div class="grid min-w-0 flex-1 grid-cols-2 gap-2">
-          <UButton
-            block
-            size="md"
-            color="primary"
-            variant="solid"
-            :icon="isCurrentVariantInCart ? 'i-mdi-cart-check' : 'i-mdi-cart-plus'"
-            :label="isCurrentVariantInCart ? 'In Bag' : 'Add to Bag'"
-            :disabled="!canAddToCart"
-            class="min-h-12 rounded-full px-3 font-extrabold"
-            @click="handleAddToCart"
-          />
-          <UButton
-            block
-            size="md"
-            color="accent"
-            variant="outline"
-            icon="i-mdi-lightning-bolt"
-            :label="canAddToCart ? 'Buy Now' : 'Sold Out'"
-            :disabled="!canAddToCart"
-            class="min-h-12 rounded-full px-3 font-extrabold"
-            @click="handleOrderNow"
-          />
+          <!-- Action Buttons -->
+          <div class="grid min-w-0 flex-1 grid-cols-2 gap-2">
+            <UButton
+              block
+              size="md"
+              color="primary"
+              variant="solid"
+              :icon="isCurrentVariantInCart ? 'i-mdi-cart-check' : 'i-mdi-cart-plus'"
+              :label="isCurrentVariantInCart ? 'In Bag' : 'Add to Bag'"
+              :disabled="!canAddToCart"
+              class="min-h-12 rounded-full px-3 font-extrabold"
+              @click="handleAddToCart"
+            />
+            <UButton
+              block
+              size="md"
+              color="accent"
+              variant="outline"
+              icon="i-mdi-lightning-bolt"
+              :label="canAddToCart ? 'Buy Now' : 'Sold Out'"
+              :disabled="!canAddToCart"
+              class="min-h-12 rounded-full px-3 font-extrabold"
+              @click="handleOrderNow"
+            />
+          </div>
         </div>
       </div>
-    </div>
+    </ClientOnly>
   </div>
 </template>
