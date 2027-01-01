@@ -24,48 +24,39 @@ export default defineAppConfig({
     },
     input: {
       defaultVariants: {
-        size: 'xl'
+        size: 'lg'
       },
-      variants: {
-        size: {
-          sm: { base: 'px-3 py-2 text-xs' },
-          md: { base: 'px-3.5 py-2.5 text-sm' },
-          lg: { base: 'px-4 py-2.5 text-sm' },
-          xl: { base: 'px-4.5 py-3.5 text-base' }
-        }
+      slots: {
+        base: 'min-h-12 text-base sm:text-sm'
       }
     },
     select: {
       defaultVariants: {
         size: 'lg'
       },
-      variants: {
-        size: {
-          md: { base: 'px-3.5 py-2.5 text-sm' },
-          lg: { base: 'px-4 py-2.5 text-sm' }
-        }
+      slots: {
+        base: 'min-h-12 text-base sm:text-sm'
       }
     },
     selectMenu: {
       defaultVariants: {
         size: 'lg'
       },
-      variants: {
-        size: {
-          md: { base: 'px-3.5 py-2.5 text-sm' },
-          lg: { base: 'px-4 py-2.5 text-sm' }
-        }
+      slots: {
+        base: 'min-h-12 text-base sm:text-sm'
       }
     },
     textarea: {
       defaultVariants: {
         size: 'lg'
       },
-      variants: {
-        size: {
-          md: { base: 'px-3.5 py-2.5 text-sm' },
-          lg: { base: 'px-4 py-2.5 text-sm' }
-        }
+      slots: {
+        base: 'text-base sm:text-sm'
+      }
+    },
+    breadcrumb: {
+      slots: {
+        root: 'hidden md:flex'
       }
     }
   }

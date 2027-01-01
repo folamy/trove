@@ -21,6 +21,7 @@
   },
   "devDependencies": {
     "@capacitor/android": "^9.2.1",
+    "@capacitor/assets": "^4.0.0",
     "@capacitor/cli": "^9.2.1",
     "@capacitor/ios": "^9.2.1",
     "nuxt": "^4.0.0"

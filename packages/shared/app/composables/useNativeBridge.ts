@@ -1,3 +1,4 @@
+import { Share } from '@capacitor/share'
 import { Capacitor } from '@capacitor/core'
 import { App as CapApp } from '@capacitor/app'
 import { Geolocation } from '@capacitor/geolocation'
@@ -69,12 +70,61 @@ export function useNativeBridge() {
     })
   }
 
+  async function shareNativeContent(payload: {
+    title: string
+    text?: string
+    url: string
+    dialogTitle?: string
+  }): Promise<boolean> {
+    await triggerHaptic('light')
+
+    if (isNative.value) {
+      try {
+        await Share.share({
+          title: payload.title,
+          text: payload.text,
+          url: payload.url,
+          dialogTitle: payload.dialogTitle || payload.title
+        })
+        return true
+      } catch {
+        return false
+      }
+    }
+
+    if (import.meta.client && navigator.share) {
+      try {
+        await navigator.share({
+          title: payload.title,
+          text: payload.text,
+          url: payload.url
+        })
+        return true
+      } catch {
+        return false
+      }
+    }
+
+    if (import.meta.client && navigator.clipboard) {
+      await navigator.clipboard.writeText(payload.url)
+      notify({
+        message: 'Link copied to clipboard!',
+        type: 'positive',
+        icon: 'i-mdi-content-copy'
+      })
+      return true
+    }
+
+    return false
+  }
+
   return {
     isNative,
     platform,
     getNativePosition,
     triggerHaptic,
     registerPushToken,
-    bindDeepLinkAuth
+    bindDeepLinkAuth,
+    shareNativeContent
   }
 }

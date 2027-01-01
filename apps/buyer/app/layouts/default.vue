@@ -1,14 +1,20 @@
 <script setup lang="ts">
 const route = useRoute()
+const router = useRouter()
 const config = useRuntimeConfig()
 const sellerUrl = computed(() => String(config.public.sellerUrl || '').replace(/\/$/, ''))
 
+const { isNative, triggerHaptic } = useNativeBridge()
+const { pageTitle } = usePageTitle()
 const { isLoggedIn } = storeToRefs(useUserStore())
 const { wishlistCount } = storeToRefs(useUserWishlist())
 const { cartLength } = storeToRefs(useUserCart())
 const { bagItemCount } = useKitchenBag()
 
 const mobileMenuOpen = ref(false)
+const isCheckoutRoute = computed(() =>
+  ['/cart/checkout', '/kitchen/checkout'].includes(route.path.replace(/\/$/, ''))
+)
 
 const verticals = [
   {
@@ -41,8 +47,23 @@ const verticals = [
   }
 ]
 
+const rootPaths = new Set(['/', '/retail', '/kitchen', '/rentals', '/jobs'])
+const showNativeBackBtn = computed(() => {
+  const clean = route.path.replace(/\/$/, '') || '/'
+  return !rootPaths.has(clean)
+})
+
 function isVerticalActive(to: string) {
   return route.path === to || route.path.startsWith(`${to}/`)
+}
+
+async function handleNativeBack() {
+  await triggerHaptic('light')
+  if (import.meta.client && globalThis.window.history.length > 1) {
+    router.back()
+  } else {
+    await navigateTo('/')
+  }
 }
 
 const showTrustStrip = ref(true)
@@ -63,11 +84,15 @@ onBeforeUnmount(() => {
 <template>
   <UApp>
     <NetworkStatusBanner />
-    <PwaInstallBanner app-name="Trove e-Market" />
+    <PwaInstallBanner v-if="!isNative" app-name="Trove e-Market" />
 
-    <div class="flex min-h-dvh flex-col bg-default pb-20 text-default md:pb-0">
-      <!-- Slim Brand Trust Strip (Auto-collapses smoothly after 12s) -->
+    <div
+      class="flex min-h-dvh flex-col bg-default pb-20 text-default md:pb-0"
+      :class="isNative ? 'pb-[calc(4.5rem+env(safe-area-inset-bottom))]' : ''"
+    >
+      <!-- Slim Brand Trust Strip (Web Only) -->
       <div
+        v-if="!isNative"
         class="overflow-hidden bg-elevated/60 px-3 text-center text-xs font-semibold text-muted transition-all duration-500 ease-in-out"
         :class="
           showTrustStrip
@@ -83,8 +108,78 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <!-- Unified Flagship Header -->
-      <header class="sticky top-0 z-40 border-b border-default bg-default/90 backdrop-blur-xl">
+      <!-- COMPACT NATIVE MOBILE APP TOOLBAR (Capacitor Android & iOS) -->
+      <header
+        v-if="isNative"
+        class="sticky top-0 z-40 border-b border-default bg-default/95 pt-[env(safe-area-inset-top)] backdrop-blur-xl"
+      >
+        <div class="flex h-14 items-center justify-between gap-2 px-3.5">
+          <div class="flex min-w-0 items-center gap-2">
+            <UButton
+              v-if="showNativeBackBtn"
+              type="button"
+              round
+              size="md"
+              color="neutral"
+              variant="ghost"
+              icon="i-mdi-arrow-left"
+              aria-label="Go back"
+              class="min-h-10 min-w-10 justify-center"
+              @click="handleNativeBack"
+            />
+            <NuxtLink v-else to="/" class="inline-flex shrink-0 items-center pl-1">
+              <img src="/icons/light-logo.png" alt="Trove" class="h-8 w-auto dark:hidden" />
+              <img src="/icons/dark-logo.png" alt="Trove" class="hidden h-8 w-auto dark:block" />
+            </NuxtLink>
+
+            <span
+              v-if="showNativeBackBtn && pageTitle.title"
+              class="truncate text-base font-extrabold text-highlighted"
+            >
+              {{ pageTitle.title }}
+            </span>
+          </div>
+
+          <div class="flex shrink-0 items-center gap-1.5">
+            <UButton
+              v-if="bagItemCount > 0"
+              round
+              size="md"
+              color="warning"
+              variant="soft"
+              icon="i-mdi-pot-steam-outline"
+              to="/kitchen/checkout"
+              aria-label="Meal Bag"
+              class="relative min-h-10 min-w-10 justify-center"
+            >
+              <span
+                class="absolute -top-1 -right-1 grid min-w-4 place-items-center rounded-full bg-warning px-1 text-[10px] font-extrabold text-white"
+              >
+                {{ bagItemCount }}
+              </span>
+            </UButton>
+
+            <NotificationsBell portal="buyer" />
+
+            <UButton
+              round
+              size="md"
+              :color="isLoggedIn ? 'neutral' : 'primary'"
+              :variant="isLoggedIn ? 'ghost' : 'soft'"
+              icon="i-mdi-account-circle-outline"
+              :to="isLoggedIn ? '/users/profile' : '/users'"
+              aria-label="Account"
+              class="min-h-10 min-w-10 justify-center"
+            />
+          </div>
+        </div>
+      </header>
+
+      <!-- UNIFIED FLAGSHIP WEB HEADER (Desktop & Mobile Browser) -->
+      <header
+        v-else
+        class="sticky top-0 z-40 border-b border-default bg-default/90 backdrop-blur-xl"
+      >
         <div class="mx-auto flex h-18 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
           <div class="flex items-center gap-6">
             <NuxtLink to="/" class="inline-flex shrink-0 items-center">
@@ -92,7 +187,6 @@ onBeforeUnmount(() => {
               <img src="/icons/dark-logo.png" alt="Trove" class="hidden h-10 w-auto dark:block" />
             </NuxtLink>
 
-            <!-- Large Vertical Switcher Pills (Desktop) -->
             <nav
               aria-label="Vertical switcher"
               class="hidden items-center gap-1.5 rounded-full border border-default bg-elevated/60 p-1.5 lg:flex"
@@ -114,7 +208,6 @@ onBeforeUnmount(() => {
             </nav>
           </div>
 
-          <!-- Single-Instance Right Actions -->
           <div class="flex items-center gap-2">
             <div class="hidden items-center gap-1.5 md:flex">
               <UButton
@@ -196,8 +289,8 @@ onBeforeUnmount(() => {
           </div>
         </div>
       </header>
-      <!-- Mobile Slide-Over Menu Drawer (< md) -->
-      <USlideover v-model:open="mobileMenuOpen" title="Explore Trove" side="right">
+      <!-- Mobile Slide-Over Menu Drawer (Web Only) -->
+      <USlideover v-if="!isNative" v-model:open="mobileMenuOpen" title="Explore Trove" side="right">
         <template #body>
           <div class="flex h-full flex-col justify-between gap-6">
             <div class="space-y-5">
@@ -262,19 +355,18 @@ onBeforeUnmount(() => {
                 @click="mobileMenuOpen = false"
               />
 
-              <template v-if="isLoggedIn">
-                <UButton
-                  block
-                  size="lg"
-                  color="primary"
-                  variant="solid"
-                  icon="i-mdi-account-circle-outline"
-                  label="My Account Dashboard"
-                  to="/users"
-                  class="min-h-12 rounded-2xl font-extrabold"
-                  @click="mobileMenuOpen = false"
-                />
-              </template>
+              <UButton
+                v-if="isLoggedIn"
+                block
+                size="lg"
+                color="primary"
+                variant="solid"
+                icon="i-mdi-account-circle-outline"
+                label="My Account Dashboard"
+                to="/users"
+                class="min-h-12 rounded-2xl font-extrabold"
+                @click="mobileMenuOpen = false"
+              />
 
               <UButton
                 v-else
@@ -296,12 +388,13 @@ onBeforeUnmount(() => {
         <slot />
       </main>
 
-      <AppFooter />
+      <AppFooter v-if="!isNative" />
 
       <!-- Fixed Thumb-Friendly Mobile Bottom Dock (< 768px) -->
       <nav
+        v-if="!isCheckoutRoute"
         aria-label="Mobile vertical navigation"
-        class="fixed inset-x-0 bottom-0 z-40 grid h-17 grid-cols-5 border-t border-default bg-default/95 backdrop-blur-md md:hidden"
+        class="fixed inset-x-0 bottom-0 z-40 grid min-h-17 grid-cols-5 border-t border-default bg-default/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
       >
         <NuxtLink
           v-for="v in verticals"

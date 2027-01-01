@@ -17,10 +17,21 @@ const props = withDefaults(
 const route = useRoute()
 const config = useRuntimeConfig()
 const toast = useToast()
+const { shareNativeContent, triggerHaptic } = useNativeBridge()
 
-const buyerBaseUrl = computed(() =>
-  String(config.public.buyerUrl || 'http://localhost:3000').replace(/\/$/, '')
-)
+const buyerBaseUrl = computed(() => {
+  const configured = String(config.public.buyerUrl || '').replace(/\/$/, '')
+  if (configured && !configured.includes('localhost')) {
+    return configured
+  }
+  const apiBase = String(config.public.apiBaseUrl || '').replace(/\/$/, '')
+  if (apiBase && !apiBase.includes('localhost')) {
+    return apiBase
+  }
+  return import.meta.client && !globalThis.window.location.origin.includes('localhost')
+    ? globalThis.window.location.origin
+    : configured || 'https://vercel.app'
+})
 
 const targetUrl = computed(() => {
   const relPath = props.path || route.fullPath
@@ -43,7 +54,7 @@ const socialShareLinks = computed(() => {
     {
       label: 'Share on X',
       icon: 'i-simple-icons-x',
-      href: `https://twitter.com{encodeURIComponent(messageText.value)}&url=${encodedUrl}`,
+      href: `https://twitter.com${encodeURIComponent(messageText.value)}&url=${encodedUrl}`,
       color: 'neutral' as const
     },
     {
@@ -59,6 +70,7 @@ async function handleCopyLink() {
   if (!import.meta.client) {
     return
   }
+  await triggerHaptic('light')
   await navigator.clipboard.writeText(targetUrl.value)
   toast.add({
     title: 'Link copied to clipboard!',
@@ -68,22 +80,12 @@ async function handleCopyLink() {
 }
 
 async function handleNativeShare() {
-  if (!import.meta.client) {
-    return
-  }
-  if (navigator.share) {
-    try {
-      await navigator.share({
-        title: props.title,
-        text: messageText.value,
-        url: targetUrl.value
-      })
-      return
-    } catch {
-      return
-    }
-  }
-  await handleCopyLink()
+  await shareNativeContent({
+    title: props.title,
+    text: messageText.value,
+    url: targetUrl.value,
+    dialogTitle: `Share ${props.title}`
+  })
 }
 </script>
 

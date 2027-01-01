@@ -29,45 +29,45 @@ const dropoffLat = ref<number | null>(null)
 const dropoffLng = ref<number | null>(null)
 const isLocatingGps = ref(false)
 
-function captureDropoffGps() {
-  if (!import.meta.client || !('geolocation' in navigator)) {
-    notify({ message: 'GPS location is not supported in this browser', type: 'warning' })
-    return
-  }
+const { getNativePosition, triggerHaptic } = useNativeBridge()
+
+async function captureDropoffGps() {
   isLocatingGps.value = true
-  navigator.geolocation.getCurrentPosition(
-    pos => {
-      const lat = Number(pos.coords.latitude.toFixed(6))
-      const lng = Number(pos.coords.longitude.toFixed(6))
-      isLocatingGps.value = false
-
-      if (lat < 4 || lat > 14 || lng < 2.5 || lng > 15) {
-        notify({
-          message: 'Device GPS is outside Nigeria — using City/LGA distance estimate instead',
-          type: 'info',
-          icon: 'i-mdi-map-marker-outline'
-        })
-        return
-      }
-
-      dropoffLat.value = lat
-      dropoffLng.value = lng
+  try {
+    const pos = await getNativePosition()
+    if (!pos) {
       notify({
-        message: 'Exact delivery GPS pin captured!',
-        type: 'positive',
-        icon: 'i-mdi-crosshairs-gps'
-      })
-    },
-    () => {
-      isLocatingGps.value = false
-      notify({
-        message: 'Could not read GPS location—please allow location permission',
+        message: 'Could not read GPS location — please allow location permission',
         type: 'warning'
       })
-    },
-    { enableHighAccuracy: true, timeout: 10_000 }
-  )
+      return
+    }
+
+    const lat = Number(pos.lat.toFixed(6))
+    const lng = Number(pos.lng.toFixed(6))
+
+    if (lat < 4 || lat > 14 || lng < 2.5 || lng > 15) {
+      notify({
+        message: 'Device GPS is outside Nigeria — using City/LGA distance estimate instead',
+        type: 'info',
+        icon: 'i-mdi-map-marker-outline'
+      })
+      return
+    }
+
+    dropoffLat.value = lat
+    dropoffLng.value = lng
+    await triggerHaptic('medium')
+    notify({
+      message: 'Exact delivery GPS pin captured!',
+      type: 'positive',
+      icon: 'i-mdi-crosshairs-gps'
+    })
+  } finally {
+    isLocatingGps.value = false
+  }
 }
+
 const [
   ,
   { data: ngStates, status: statesStatus },
@@ -1082,7 +1082,7 @@ async function handleCheckoutSubmit() {
 
       <!-- Fixed Mobile Bottom Pay Dock (Positioned cleanly above the h-17 mobile nav dock) -->
       <div
-        class="fixed inset-x-0 bottom-17 z-30 border-t border-default bg-default/95 px-4 py-3 shadow-lg backdrop-blur-md md:bottom-0 lg:hidden"
+        class="fixed inset-x-0 bottom-0 z-30 border-t border-default bg-default/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-lg backdrop-blur-md lg:hidden"
       >
         <div class="mx-auto flex max-w-2xl items-center justify-between gap-3">
           <div>

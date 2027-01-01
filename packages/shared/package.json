@@ -20,6 +20,7 @@
     "@capacitor/geolocation": "^9.0.1",
     "@capacitor/haptics": "^9.0.0",
     "@capacitor/push-notifications": "^9.0.3",
+    "@capacitor/share": "^9.0.3",
     "@nuxt/ui": "^4.13.2",
     "@nuxtjs/supabase": "^2.1.0",
     "@pinia/nuxt": "^1.0.3",

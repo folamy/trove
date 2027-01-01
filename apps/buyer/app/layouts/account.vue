@@ -1,6 +1,8 @@
 <script setup lang="ts">
 const route = useRoute()
+const router = useRouter()
 const { pageTitle } = usePageTitle()
+const { isNative, triggerHaptic } = useNativeBridge()
 
 const mobileDrawerOpen = ref(false)
 
@@ -36,16 +38,27 @@ const mobileDockItems = computed(() =>
     icon: normalizeIcon(item.icon)
   }))
 )
+
+async function handleNativeBack() {
+  await triggerHaptic('light')
+  if (import.meta.client && globalThis.window.history.length > 1) {
+    router.back()
+  } else {
+    await navigateTo('/')
+  }
+}
 </script>
 
 <template>
   <UApp>
     <NetworkStatusBanner />
-    <PwaInstallBanner app-name="Trove e-Market" />
+    <PwaInstallBanner v-if="!isNative" app-name="Trove e-Market" />
 
-    <div class="min-h-dvh bg-elevated/35 pb-20 text-default lg:pb-0">
+    <div
+      class="min-h-dvh bg-elevated/35 pb-20 text-default lg:pb-0"
+      :class="isNative ? 'pb-[calc(4.5rem+env(safe-area-inset-bottom))]' : ''"
+    >
       <div class="mx-auto flex min-h-dvh w-full max-w-[1440px]">
-        <!-- Desktop Floating Account Rail (>= 1024px) -->
         <aside class="sticky top-0 hidden h-dvh w-76 shrink-0 p-4 lg:flex lg:flex-col">
           <div
             class="flex h-full flex-col overflow-hidden rounded-3xl border border-default bg-default shadow-sm"
@@ -56,19 +69,32 @@ const mobileDockItems = computed(() =>
           </div>
         </aside>
 
-        <!-- Mobile Full Account Slideover (< 1024px) -->
         <USlideover v-model:open="mobileDrawerOpen" title="My Trove Account" side="left">
           <template #body>
             <HeadersUsersLeftDrawer @navigate="mobileDrawerOpen = false" />
           </template>
         </USlideover>
 
-        <!-- Main Column: Frosted Top Bar + Page Slot -->
         <div class="flex min-w-0 flex-1 flex-col">
-          <header class="sticky top-0 z-30 border-b border-default bg-default/90 backdrop-blur-md">
-            <div class="flex h-16 items-center justify-between gap-3 px-4 sm:px-6">
-              <div class="flex min-w-0 items-center gap-3">
+          <header
+            class="sticky top-0 z-30 border-b border-default bg-default/95 pt-[env(safe-area-inset-top)] backdrop-blur-md"
+          >
+            <div class="flex h-15 items-center justify-between gap-2 px-3.5 sm:px-6">
+              <div class="flex min-w-0 items-center gap-2">
                 <UButton
+                  v-if="isNative"
+                  type="button"
+                  round
+                  size="md"
+                  color="neutral"
+                  variant="ghost"
+                  icon="i-mdi-arrow-left"
+                  aria-label="Go back"
+                  class="min-h-10 min-w-10 justify-center"
+                  @click="handleNativeBack"
+                />
+                <UButton
+                  v-else
                   size="md"
                   color="neutral"
                   variant="outline"
@@ -83,15 +109,14 @@ const mobileDockItems = computed(() =>
                     <h1 class="truncate text-base font-extrabold text-highlighted sm:text-lg">
                       {{ pageTitle.title }}
                     </h1>
-                    <p v-if="pageTitle.caption" class="truncate text-xs text-muted">
+                    <p v-if="!isNative && pageTitle.caption" class="truncate text-xs text-muted">
                       {{ pageTitle.caption }}
                     </p>
                   </div>
                 </ClientOnly>
               </div>
 
-              <!-- Right Quick Actions -->
-              <div class="flex shrink-0 items-center gap-2">
+              <div class="flex shrink-0 items-center gap-1.5">
                 <UButton
                   to="/retail"
                   size="md"
@@ -99,28 +124,27 @@ const mobileDockItems = computed(() =>
                   variant="soft"
                   icon="i-mdi-storefront-outline"
                   aria-label="Explore Marketplace"
-                  class="min-h-10 rounded-full px-3.5 font-bold"
+                  class="min-h-10 rounded-full px-3 font-bold"
                 >
                   <span class="hidden sm:inline">Marketplace</span>
                 </UButton>
 
                 <NotificationsBell portal="buyer" />
-                <DarkModeSwitch />
+                <DarkModeSwitch v-if="!isNative" />
               </div>
             </div>
           </header>
 
-          <!-- Main Page Content -->
           <main class="flex-1">
             <slot />
           </main>
+          <AppFooter v-if="!isNative" />
         </div>
       </div>
 
-      <!-- Fixed Thumb-Friendly Mobile Bottom Account Dock (< 1024px) -->
       <nav
         aria-label="Account sections"
-        class="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-5 border-t border-default bg-default/95 backdrop-blur-md lg:hidden"
+        class="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-5 border-t border-default bg-default/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
       >
         <NuxtLink
           v-for="item in mobileDockItems"

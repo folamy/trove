@@ -240,30 +240,41 @@ async function submitRejectKyc() {
     processingRiderId.value = null
   }
 }
-async function updatePayoutStatus(payoutId: string, nextStatus: 'paid' | 'rejected') {
+async function updatePayoutStatus(payoutId: string, action: 'disburse' | 'paid' | 'rejected') {
   processingPayoutId.value = payoutId
   try {
-    const now = new Date().toISOString()
-    const { error } = await supabase
-      .from('rider_payouts')
-      .update({
-        status: nextStatus,
-        processed_at: now,
-        updated_at: now
-      })
-      .eq('id', payoutId)
-
-    if (error) {
-      throw error
-    }
-    notify({
-      message: nextStatus === 'paid' ? 'Rider payout marked as Paid!' : 'Rider payout rejected',
-      type: nextStatus === 'paid' ? 'positive' : 'warning'
+    const res = await $fetch<{
+      ok: boolean
+      transferId?: string | number
+      transferStatus?: string
+    }>('/api/admin/riders/payout', {
+      method: 'POST',
+      body: {
+        payoutId,
+        action
+      }
     })
+
+    if (action === 'disburse') {
+      notify({
+        message: `Flutterwave NUBAN transfer sent! Ref ID: #${res.transferId ?? 'OK'}`,
+        type: 'positive'
+      })
+    } else if (action === 'paid') {
+      notify({ message: 'Rider payout manually marked as Paid!', type: 'positive' })
+    } else {
+      notify({ message: 'Rider payout rejected & balance restored', type: 'warning' })
+    }
+
     await refresh()
   } catch (error) {
+    const msg =
+      (error as { data?: { statusMessage?: string; message?: string } } | null)?.data
+        ?.statusMessage ||
+      (error as { data?: { message?: string } } | null)?.data?.message ||
+      (error instanceof Error ? error.message : 'Failed to process rider payout')
     notify({
-      message: error instanceof Error ? error.message : 'Failed to update payout',
+      message: msg,
       type: 'negative'
     })
   } finally {
@@ -794,11 +805,17 @@ useSeoMeta({ title: 'Riders & Fleet — Trove Admin' })
             class="flex flex-col justify-between gap-3 rounded-3xl border border-default bg-default p-4 shadow-2xs sm:flex-row sm:items-center"
           >
             <div class="space-y-1 text-xs">
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
                 <span class="font-mono font-extrabold text-highlighted">{{ p.reference }}</span>
                 <UBadge
                   :color="
-                    p.status === 'paid' ? 'success' : p.status === 'rejected' ? 'error' : 'warning'
+                    p.status === 'paid'
+                      ? 'success'
+                      : p.status === 'rejected'
+                        ? 'error'
+                        : p.status === 'processing'
+                          ? 'info'
+                          : 'warning'
                   "
                   variant="solid"
                   size="xs"
@@ -806,34 +823,57 @@ useSeoMeta({ title: 'Riders & Fleet — Trove Admin' })
                 >
                   {{ p.status }}
                 </UBadge>
+                <span v-if="p.flw_transfer_id" class="font-mono text-[11px] font-bold text-primary">
+                  FLW #{{ p.flw_transfer_id }}
+                </span>
               </div>
+
               <div class="font-bold text-default">
                 {{ (p.riders as { full_name?: string } | null)?.full_name }} • {{ p.bank_name }} (
                 {{ p.account_number }} — {{ p.account_name }})
               </div>
+
+              <div v-if="p.failure_reason" class="text-[11px] font-semibold text-error">
+                Last Error: {{ p.failure_reason }}
+              </div>
             </div>
 
-            <div class="flex items-center gap-2">
-              <span class="mr-2 text-base font-extrabold text-highlighted">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="mr-1 text-base font-extrabold text-highlighted">
                 {{ formatPrice(Number(p.amount)) }}
               </span>
-              <template v-if="p.status === 'pending'">
+
+              <template v-if="p.status === 'pending' || p.status === 'rejected'">
+                <UButton
+                  size="sm"
+                  color="primary"
+                  variant="solid"
+                  icon="i-mdi-bank-transfer-out"
+                  label="Disburse (FLW)"
+                  class="min-h-9 rounded-full px-3.5 font-extrabold"
+                  :loading="processingPayoutId === p.id"
+                  :disabled="processingPayoutId !== null"
+                  @click="updatePayoutStatus(p.id, 'disburse')"
+                />
                 <UButton
                   size="sm"
                   color="success"
-                  variant="solid"
+                  variant="soft"
                   label="Mark Paid"
-                  class="min-h-9 rounded-full px-3.5 font-extrabold"
+                  class="min-h-9 rounded-full px-3 font-bold"
                   :loading="processingPayoutId === p.id"
+                  :disabled="processingPayoutId !== null"
                   @click="updatePayoutStatus(p.id, 'paid')"
                 />
                 <UButton
+                  v-if="p.status === 'pending'"
                   size="sm"
                   color="error"
                   variant="outline"
                   label="Reject"
-                  class="min-h-9 rounded-full px-3.5 font-bold"
+                  class="min-h-9 rounded-full px-3 font-bold"
                   :loading="processingPayoutId === p.id"
+                  :disabled="processingPayoutId !== null"
                   @click="updatePayoutStatus(p.id, 'rejected')"
                 />
               </template>

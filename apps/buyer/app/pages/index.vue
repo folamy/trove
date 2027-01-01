@@ -366,6 +366,37 @@ watch(searchScope, scope => {
   activeTab.value = scope
 })
 
+const { data: liveDiscoveryFeed } = await useAsyncData(
+  'landing-mobile-discovery-feed',
+  async () => {
+    const [itemsRes, dishesRes] = await Promise.all([
+      supabase
+        .from('items')
+        .select(
+          'item_id, name, slug, price, discount_percent, images, rating, review_count, qty_in_store, seller_id'
+        )
+        .eq('published', true)
+        .gt('qty_in_store', 0)
+        .order('created_at', { ascending: false })
+        .limit(8),
+      supabase
+        .from('kitchen_menu_items')
+        .select(
+          'id, name, price, images, prep_minutes, seller_id, sellers(business_name, city, state)'
+        )
+        .eq('is_available', true)
+        .order('created_at', { ascending: false })
+        .limit(8)
+    ])
+
+    return {
+      items: itemsRes.data ?? [],
+      dishes: dishesRes.data ?? []
+    }
+  },
+  { default: () => ({ items: [], dishes: [] }) }
+)
+
 const heroWords = ['Shop.', 'Dine.', 'Rent.', 'Hire.', 'Thrive.']
 const activeWordIndex = ref(0)
 const currentHeroWord = computed(() => heroWords[activeWordIndex.value] ?? 'Shop.')
@@ -399,9 +430,10 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <div class="overflow-x-clip">
-    <!-- FULL-BLEED ROTATING PHOTO HERO STAGE -->
+    <MobileHomeDiscovery />
+    <!-- FULL-BLEED ROTATING PHOTO HERO STAGE (Desktop Web >= md) -->
     <section
-      class="relative flex min-h-[82dvh] items-center overflow-hidden border-b border-default py-12 sm:py-20"
+      class="relative hidden min-h-[82dvh] items-center overflow-hidden border-b border-default py-12 sm:py-20 md:flex"
     >
       <!-- Smooth Crossfade Background Stack -->
       <div

@@ -89,7 +89,15 @@ export default defineNuxtConfig({
     clientBundle: { scan: true }
   },
   app: {
+    pageTransition: { name: 'page', mode: 'out-in' },
     head: {
+      meta: [
+        {
+          name: 'viewport',
+          content:
+            'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover'
+        }
+      ],
       link: [
         { rel: 'icon', type: 'image/png', sizes: '128x128', href: '/icons/favicon-512.png' },
         { rel: 'icon', type: 'image/png', sizes: '128x128', href: '/icons/favicon-192.png' },

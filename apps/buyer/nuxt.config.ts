@@ -1,4 +1,8 @@
 // https://nuxt.com
+
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
 const isCapacitorBuild = process.env.CAPACITOR_BUILD === 'true'
 
 export default defineNuxtConfig({
@@ -81,6 +85,21 @@ export default defineNuxtConfig({
           purpose: 'any maskable'
         }
       ]
+    }
+  },
+  hooks: {
+    close: nuxt => {
+      const pubDir = resolve(nuxt.options.rootDir, '.output/public')
+      for (const rel of ['index.html', '200.html', '404.html']) {
+        const file = resolve(pubDir, rel)
+        if (existsSync(file)) {
+          const html = readFileSync(file, 'utf8')
+          const endIdx = html.indexOf('</html>')
+          if (endIdx !== -1 && endIdx + 7 < html.length) {
+            writeFileSync(file, html.slice(0, endIdx + 7), 'utf8')
+          }
+        }
+      }
     }
   }
 })

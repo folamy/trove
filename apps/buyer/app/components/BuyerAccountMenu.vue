@@ -76,6 +76,7 @@ const menuLinks = [
         trailing-icon="i-mdi-chevron-down"
         :label="shortName"
         class="min-h-10 rounded-full px-4 font-bold"
+        :ui="{}"
       />
 
       <template #content>
