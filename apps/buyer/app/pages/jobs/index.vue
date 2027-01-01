@@ -137,6 +137,30 @@ const {
   }
 )
 
+const { setPageTitle } = usePageTitle()
+setPageTitle({ title: 'Jobs & Careers' })
+
+const filterDrawerOpen = ref(false)
+const activeFilterCount = computed(() => {
+  let count = 0
+  if (selectedCategory.value !== 'all') {
+    count += 1
+  }
+  if (selectedJobType.value !== 'all') {
+    count += 1
+  }
+  if (selectedWorkMode.value !== 'all') {
+    count += 1
+  }
+  if (selectedTrack.value !== 'all') {
+    count += 1
+  }
+  if (selectedState.value) {
+    count += 1
+  }
+  return count
+})
+
 const visibleCategoryOptions = computed(() => {
   if (selectedTrack.value === 'blue_collar') {
     return [...BLUE_COLLAR_CATEGORIES]
@@ -214,9 +238,186 @@ useSeoMeta({
 
 <template>
   <div>
-    <!-- Asymmetric Careers & Talent Hero Stage -->
+    <!-- STICKY MOBILE JOBS SEARCH, FILTER & TRENDING CHIPS BAR (< md) -->
+    <div
+      class="sticky top-14 z-30 space-y-2 border-b border-default bg-default/95 px-3.5 py-2.5 backdrop-blur-xl md:hidden"
+    >
+      <div class="flex items-center gap-2">
+        <UInput
+          v-model="search"
+          size="lg"
+          icon="i-mdi-magnify"
+          placeholder="Search roles, companies, cities..."
+          class="min-w-0 flex-1"
+        >
+          <template v-if="search" #trailing>
+            <UButton
+              round
+              size="xs"
+              color="neutral"
+              variant="ghost"
+              icon="i-mdi-close"
+              aria-label="Clear search"
+              @click="search = ''"
+            />
+          </template>
+        </UInput>
+
+        <UButton
+          type="button"
+          size="lg"
+          :color="activeFilterCount > 0 ? 'secondary' : 'neutral'"
+          :variant="activeFilterCount > 0 ? 'solid' : 'outline'"
+          icon="i-mdi-tune-variant"
+          aria-label="Filter jobs"
+          class="relative min-h-12 min-w-12 shrink-0 justify-center rounded-xl"
+          @click="filterDrawerOpen = true"
+        >
+          <span
+            v-if="activeFilterCount > 0"
+            class="absolute -top-1.5 -right-1.5 grid min-w-4.5 place-items-center rounded-full bg-primary px-1 text-[10px] font-extrabold text-white"
+          >
+            {{ activeFilterCount }}
+          </span>
+        </UButton>
+      </div>
+
+      <!-- One-Tap Trending Role Chips -->
+      <div
+        class="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none]"
+      >
+        <span
+          class="inline-flex shrink-0 items-center gap-1 text-[11px] font-extrabold text-secondary"
+        >
+          <UIcon name="i-mdi-fire" class="size-3.5" />
+          <span>Trending:</span>
+        </span>
+        <button
+          v-for="chip in popularRoleChips"
+          :key="chip"
+          type="button"
+          class="min-h-7.5 shrink-0 cursor-pointer rounded-full border border-default bg-elevated/60 px-3 text-[11px] font-bold text-highlighted transition active:scale-95"
+          @click="applyQuickRole(chip)"
+        >
+          {{ chip }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Job Filters & Quick Career Links Bottom Slideover (< md) -->
+    <USlideover v-model:open="filterDrawerOpen" title="Filter Jobs & Careers" side="bottom">
+      <template #body>
+        <div class="space-y-4 pb-4">
+          <UFormField label="Location (State)">
+            <div class="flex items-center gap-1.5">
+              <USelect
+                v-model="selectedState"
+                size="lg"
+                :items="stateItems"
+                icon="i-mdi-map-marker-outline"
+                placeholder="All States"
+                class="w-full"
+              />
+              <UButton
+                v-if="selectedState"
+                round
+                size="sm"
+                color="neutral"
+                variant="ghost"
+                icon="i-mdi-close"
+                class="shrink-0"
+                @click="selectedState = undefined"
+              />
+            </div>
+          </UFormField>
+
+          <div class="grid grid-cols-2 gap-3">
+            <UFormField label="Job Type">
+              <USelect
+                v-model="selectedJobType"
+                size="lg"
+                :items="[{ label: 'All Types', value: 'all' }, ...JOB_TYPES]"
+                value-key="value"
+                class="w-full"
+              />
+            </UFormField>
+
+            <UFormField label="Work Mode">
+              <USelect
+                v-model="selectedWorkMode"
+                size="lg"
+                :items="[{ label: 'All Modes', value: 'all' }, ...WORK_MODES]"
+                value-key="value"
+                class="w-full"
+              />
+            </UFormField>
+          </div>
+
+          <!-- Quick Career Links (ClientOnly prevents SSR savedJobsCount / uid mismatch) -->
+          <ClientOnly>
+            <div class="flex flex-wrap gap-2 border-t border-default pt-3">
+              <UButton
+                v-if="uid"
+                to="/users/jobs/applications"
+                size="md"
+                color="neutral"
+                variant="soft"
+                icon="i-mdi-file-document-check-outline"
+                :label="`My Applications (${appliedJobIds.length})`"
+                class="min-h-10 rounded-full px-4 font-bold"
+                @click="filterDrawerOpen = false"
+              />
+              <UButton
+                to="/users/jobs/applications?tab=saved"
+                size="md"
+                color="neutral"
+                variant="soft"
+                icon="i-mdi-bookmark-outline"
+                :label="`Saved Jobs (${savedJobsCount})`"
+                class="min-h-10 rounded-full px-4 font-bold"
+                @click="filterDrawerOpen = false"
+              />
+              <UButton
+                v-if="uid"
+                to="/users/jobs/manage/post"
+                size="md"
+                color="secondary"
+                variant="soft"
+                icon="i-mdi-plus-circle-outline"
+                label="Post a Job"
+                class="min-h-10 rounded-full px-4 font-bold"
+                @click="filterDrawerOpen = false"
+              />
+            </div>
+          </ClientOnly>
+
+          <div class="grid grid-cols-2 gap-2.5 border-t border-default pt-3">
+            <UButton
+              block
+              size="lg"
+              color="neutral"
+              variant="outline"
+              label="Reset All"
+              class="min-h-12 rounded-full font-bold"
+              @click="resetFilters"
+            />
+            <UButton
+              block
+              size="lg"
+              color="secondary"
+              variant="solid"
+              :label="`Show ${jobsData.totalCount} Roles`"
+              class="min-h-12 rounded-full font-extrabold"
+              @click="filterDrawerOpen = false"
+            />
+          </div>
+        </div>
+      </template>
+    </USlideover>
+
+    <!-- Asymmetric Careers & Talent Hero Stage (Desktop >= md) -->
     <section
-      class="relative overflow-hidden border-b border-default bg-linear-to-br from-secondary/10 via-elevated/40 to-default py-10 sm:py-14"
+      class="relative hidden overflow-hidden border-b border-default bg-linear-to-br from-secondary/10 via-elevated/40 to-default py-10 sm:py-14 md:block"
     >
       <div
         aria-hidden="true"
@@ -254,43 +455,45 @@ useSeoMeta({
 
           <!-- Thumb-Friendly Career Action Pills -->
           <div class="flex flex-wrap items-center gap-2.5 pt-1">
-            <UButton
-              v-if="uid"
-              to="/users/jobs/manage/post"
-              size="xl"
-              color="secondary"
-              variant="solid"
-              icon="i-mdi-plus-circle-outline"
-              label="Post a Job"
-              class="min-h-12 rounded-full px-6 font-extrabold shadow-sm"
-            />
+            <ClientOnly>
+              <UButton
+                v-if="uid"
+                to="/users/jobs/manage/post"
+                size="xl"
+                color="secondary"
+                variant="solid"
+                icon="i-mdi-plus-circle-outline"
+                label="Post a Job"
+                class="min-h-12 rounded-full px-6 font-extrabold shadow-sm"
+              />
 
-            <UButton
-              v-if="uid"
-              to="/users/jobs/applications"
-              size="xl"
-              color="neutral"
-              variant="outline"
-              icon="i-mdi-file-document-check-outline"
-              label="My Applications"
-              class="min-h-12 rounded-full bg-default px-5 font-bold"
-            >
-              <template v-if="appliedJobIds.length > 0" #trailing>
-                <UBadge color="primary" size="sm" class="font-extrabold">
-                  {{ appliedJobIds.length }}
-                </UBadge>
-              </template>
-            </UButton>
+              <UButton
+                v-if="uid"
+                to="/users/jobs/applications"
+                size="xl"
+                color="neutral"
+                variant="outline"
+                icon="i-mdi-file-document-check-outline"
+                label="My Applications"
+                class="min-h-12 rounded-full bg-default px-5 font-bold"
+              >
+                <template v-if="appliedJobIds.length > 0" #trailing>
+                  <UBadge color="primary" size="sm" class="font-extrabold">
+                    {{ appliedJobIds.length }}
+                  </UBadge>
+                </template>
+              </UButton>
 
-            <UButton
-              to="/users/jobs/applications?tab=saved"
-              size="xl"
-              color="neutral"
-              variant="outline"
-              icon="i-mdi-bookmark-outline"
-              :label="savedJobsCount > 0 ? `Saved (${savedJobsCount})` : 'Saved'"
-              class="min-h-12 rounded-full bg-default px-5 font-bold"
-            />
+              <UButton
+                to="/users/jobs/applications?tab=saved"
+                size="xl"
+                color="neutral"
+                variant="outline"
+                icon="i-mdi-bookmark-outline"
+                :label="savedJobsCount > 0 ? `Saved (${savedJobsCount})` : 'Saved'"
+                class="min-h-12 rounded-full bg-default px-5 font-bold"
+              />
+            </ClientOnly>
           </div>
         </div>
 
@@ -396,7 +599,7 @@ useSeoMeta({
 
     <div
       id="jobs-board"
-      class="mx-auto max-w-7xl scroll-mt-24 space-y-6 px-4 py-6 sm:px-6 sm:py-10"
+      class="mx-auto max-w-7xl scroll-mt-24 space-y-6 px-3.5 py-4 sm:px-6 sm:py-10"
     >
       <!-- Track & Department Filter Strip -->
       <div class="space-y-3 rounded-3xl border border-default bg-default p-4 shadow-2xs">
@@ -407,7 +610,7 @@ useSeoMeta({
               :color="selectedTrack === 'all' ? 'secondary' : 'neutral'"
               :variant="selectedTrack === 'all' ? 'solid' : 'outline'"
               icon="i-mdi-briefcase-outline"
-              label="All Opportunities"
+              label="All Types"
               class="min-h-11 shrink-0 rounded-full px-5 font-bold"
               @click="selectedTrack = 'all'"
             />
@@ -544,15 +747,6 @@ useSeoMeta({
                   class="rounded-full font-bold"
                 />
                 <UBadge
-                  v-if="appliedJobIds.includes(job.id)"
-                  color="primary"
-                  variant="solid"
-                  size="xs"
-                  icon="i-mdi-check-circle"
-                  label="Applied"
-                  class="rounded-full font-bold"
-                />
-                <UBadge
                   v-if="isActivelyFeatured(job)"
                   color="warning"
                   variant="solid"
@@ -562,16 +756,27 @@ useSeoMeta({
                   class="rounded-full font-extrabold"
                 />
 
-                <UButton
-                  round
-                  size="md"
-                  :color="isJobSaved(job.id) ? 'primary' : 'neutral'"
-                  :variant="isJobSaved(job.id) ? 'soft' : 'ghost'"
-                  :icon="isJobSaved(job.id) ? 'i-mdi-bookmark' : 'i-mdi-bookmark-outline'"
-                  :aria-label="isJobSaved(job.id) ? 'Unsave job' : 'Save job'"
-                  class="min-h-10 min-w-10 justify-center"
-                  @click.prevent.stop="toggleSavedJob(job.id, job.title)"
-                />
+                <ClientOnly>
+                  <UBadge
+                    v-if="appliedJobIds.includes(job.id)"
+                    color="primary"
+                    variant="solid"
+                    size="xs"
+                    icon="i-mdi-check-circle"
+                    label="Applied"
+                    class="rounded-full font-bold"
+                  />
+                  <UButton
+                    round
+                    size="md"
+                    :color="isJobSaved(job.id) ? 'primary' : 'neutral'"
+                    :variant="isJobSaved(job.id) ? 'soft' : 'ghost'"
+                    :icon="isJobSaved(job.id) ? 'i-mdi-bookmark' : 'i-mdi-bookmark-outline'"
+                    :aria-label="isJobSaved(job.id) ? 'Unsave job' : 'Save job'"
+                    class="min-h-10 min-w-10 justify-center"
+                    @click.prevent.stop="toggleSavedJob(job.id, job.title)"
+                  />
+                </ClientOnly>
               </div>
             </div>
 

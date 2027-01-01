@@ -63,9 +63,77 @@ watchEffect(() => {
 </script>
 <template>
   <div>
-    <!-- Asymmetric Fleet & Property Hero Stage -->
+    <!-- STICKY MOBILE RENTALS SEARCH, BOOKINGS & POPULAR TAGS BAR (< md) -->
+    <div
+      class="sticky top-14 z-30 space-y-2 border-b border-default bg-default/95 px-3.5 py-2.5 backdrop-blur-xl md:hidden"
+    >
+      <div class="flex items-center gap-2">
+        <UInput
+          v-model="search"
+          size="lg"
+          icon="i-mdi-magnify"
+          placeholder="Search cars, apartments, tools, cities..."
+          class="min-w-0 flex-1"
+        >
+          <template v-if="search" #trailing>
+            <UButton
+              round
+              size="xs"
+              color="neutral"
+              variant="ghost"
+              icon="i-mdi-close"
+              aria-label="Clear search"
+              @click="search = ''"
+            />
+          </template>
+        </UInput>
+
+        <UButton
+          to="/rentals/booking"
+          size="lg"
+          color="accent"
+          variant="soft"
+          icon="i-mdi-calendar-check-outline"
+          aria-label="My Bookings"
+          class="relative min-h-12 shrink-0 rounded-xl px-3 font-extrabold"
+        >
+          <span class="text-xs">Bookings</span>
+          <ClientOnly>
+            <span
+              v-if="userBookedIds.length > 0"
+              class="ml-1 grid min-w-4.5 place-items-center rounded-full bg-accent px-1 text-[10px] font-extrabold text-white"
+            >
+              {{ userBookedIds.length }}
+            </span>
+          </ClientOnly>
+        </UButton>
+      </div>
+
+      <!-- One-Tap Popular Rental Chips -->
+      <div
+        class="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none]"
+      >
+        <span
+          class="inline-flex shrink-0 items-center gap-1 text-[11px] font-extrabold text-accent"
+        >
+          <UIcon name="i-mdi-fire" class="size-3.5" />
+          <span>Popular:</span>
+        </span>
+        <button
+          v-for="chip in popularSearches"
+          :key="chip"
+          type="button"
+          class="min-h-7.5 shrink-0 cursor-pointer rounded-full border border-default bg-elevated/60 px-3 text-[11px] font-bold text-highlighted transition active:scale-95"
+          @click="applyQuickSearch(chip)"
+        >
+          {{ chip }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Asymmetric Fleet & Property Hero Stage (Desktop >= md) -->
     <section
-      class="relative overflow-hidden border-b border-default bg-linear-to-br from-accent/10 via-elevated/40 to-default py-10 sm:py-14"
+      class="relative hidden overflow-hidden border-b border-default bg-linear-to-br from-accent/10 via-elevated/40 to-default py-10 sm:py-14 md:block"
     >
       <div
         aria-hidden="true"
@@ -104,18 +172,22 @@ watchEffect(() => {
           <div class="flex flex-wrap items-center gap-3 pt-1">
             <UButton
               to="/rentals/booking"
-              size="xl"
+              size="lg"
               color="accent"
-              variant="solid"
+              variant="soft"
               icon="i-mdi-calendar-check-outline"
-              label="My Bookings"
-              class="min-h-12 rounded-full px-6 font-extrabold shadow-sm"
+              aria-label="My Bookings"
+              class="relative min-h-12 shrink-0 rounded-xl px-3 font-extrabold"
             >
-              <template v-if="userBookedIds.length > 0" #trailing>
-                <UBadge color="neutral" variant="solid" size="sm" class="font-extrabold">
+              <span class="text-xs">Bookings</span>
+              <ClientOnly>
+                <span
+                  v-if="userBookedIds.length > 0"
+                  class="ml-1 grid min-w-4.5 place-items-center rounded-full bg-accent px-1 text-[10px] font-extrabold text-white"
+                >
                   {{ userBookedIds.length }}
-                </UBadge>
-              </template>
+                </span>
+              </ClientOnly>
             </UButton>
 
             <ClientOnly>
@@ -205,7 +277,7 @@ watchEffect(() => {
 
     <div
       id="rentals-catalog"
-      class="mx-auto max-w-7xl scroll-mt-24 space-y-6 px-4 py-6 sm:px-6 sm:py-10"
+      class="mx-auto max-w-7xl scroll-mt-24 space-y-6 px-3.5 py-4 sm:px-6 sm:py-10"
     >
       <!-- Large Touch-Friendly Category Filter Pills -->
       <div class="flex flex-wrap items-center justify-between gap-3">

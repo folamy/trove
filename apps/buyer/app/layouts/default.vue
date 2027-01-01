@@ -6,6 +6,9 @@ const sellerUrl = computed(() => String(config.public.sellerUrl || '').replace(/
 
 const { isNative, triggerHaptic } = useNativeBridge()
 const { pageTitle } = usePageTitle()
+
+const isHomeRoute = computed(() => (route.path.replace(/\/$/, '') || '/') === '/')
+
 const { isLoggedIn } = storeToRefs(useUserStore())
 const { wishlistCount } = storeToRefs(useUserWishlist())
 const { cartLength } = storeToRefs(useUserCart())
@@ -108,10 +111,10 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <!-- COMPACT NATIVE MOBILE APP TOOLBAR (Capacitor Android & iOS) -->
+      <!-- COMPACT MOBILE APP TOOLBAR (< md on all non-home routes — Native App & Mobile Web) -->
       <header
-        v-if="isNative"
-        class="sticky top-0 z-40 border-b border-default bg-default/95 pt-[env(safe-area-inset-top)] backdrop-blur-xl"
+        v-if="!isHomeRoute"
+        class="sticky top-0 z-40 border-b border-default bg-default/95 pt-[env(safe-area-inset-top)] backdrop-blur-xl md:hidden"
       >
         <div class="flex h-14 items-center justify-between gap-2 px-3.5">
           <div class="flex min-w-0 items-center gap-2">
@@ -175,10 +178,9 @@ onBeforeUnmount(() => {
         </div>
       </header>
 
-      <!-- UNIFIED FLAGSHIP WEB HEADER (Desktop & Mobile Browser) -->
+      <!-- UNIFIED FLAGSHIP WEB HEADER (Desktop >= md) -->
       <header
-        v-else
-        class="sticky top-0 z-40 border-b border-default bg-default/90 backdrop-blur-xl"
+        class="sticky top-0 z-40 hidden border-b border-default bg-default/90 backdrop-blur-xl md:block"
       >
         <div class="mx-auto flex h-18 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
           <div class="flex items-center gap-6">
@@ -209,7 +211,7 @@ onBeforeUnmount(() => {
           </div>
 
           <div class="flex items-center gap-2">
-            <div class="hidden items-center gap-1.5 md:flex">
+            <div class="flex items-center gap-1.5">
               <UButton
                 v-if="bagItemCount > 0"
                 size="lg"
@@ -274,21 +276,12 @@ onBeforeUnmount(() => {
               variant="solid"
               to="/users"
               label="Sign in"
-              class="ml-1 hidden min-h-11 rounded-full px-6 font-extrabold md:inline-flex"
-            />
-
-            <UButton
-              size="lg"
-              color="neutral"
-              variant="outline"
-              icon="i-mdi-menu"
-              aria-label="Open menu"
-              class="min-h-11 min-w-11 justify-center rounded-full md:hidden"
-              @click="mobileMenuOpen = true"
+              class="ml-1 min-h-11 rounded-full px-6 font-extrabold"
             />
           </div>
         </div>
       </header>
+
       <!-- Mobile Slide-Over Menu Drawer (Web Only) -->
       <USlideover v-if="!isNative" v-model:open="mobileMenuOpen" title="Explore Trove" side="right">
         <template #body>
@@ -388,7 +381,7 @@ onBeforeUnmount(() => {
         <slot />
       </main>
 
-      <AppFooter v-if="!isNative" />
+      <AppFooter v-if="!isNative" class="hidden md:block" />
 
       <!-- Fixed Thumb-Friendly Mobile Bottom Dock (< 768px) -->
       <nav

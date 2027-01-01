@@ -7,6 +7,7 @@ interface LogisticsQuoteBody {
   sellerId: string
   dropoffLat?: number | null
   dropoffLng?: number | null
+  dropoffAddress?: string | null
   dropoffCity?: string | null
   dropoffState?: string | null
   requiredVehicle?: VehicleTier

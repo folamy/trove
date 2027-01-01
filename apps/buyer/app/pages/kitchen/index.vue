@@ -72,6 +72,21 @@ watch(selectedState, (next, prev) => {
   }
 })
 
+const { triggerHaptic } = useNativeBridge()
+const { setPageTitle } = usePageTitle()
+setPageTitle({ title: 'Trove Kitchen' })
+
+const locationDrawerOpen = ref(false)
+const activeLocationLabel = computed(() => {
+  if (selectedCity.value && selectedState.value) {
+    return `${selectedCity.value}, ${selectedState.value}`
+  }
+  if (selectedState.value) {
+    return selectedState.value
+  }
+  return 'All Nigeria'
+})
+
 const stateItems = computed(() => (ngStates.value ?? []).map((s: { state: string }) => s.state))
 
 const [{ data: dishes, status }, { data: sponsoredAds }] = await Promise.all([
@@ -413,6 +428,7 @@ function handleAddToKitchenBag() {
   })
 
   customizerOpen.value = false
+  void triggerHaptic('medium')
   toast.add({
     title: `${dish.name} added to your Kitchen Bag!`,
     color: 'success',
@@ -440,9 +456,134 @@ useHead({
 </script>
 <template>
   <div>
-    <!-- Asymmetric Culinary Hero Stage -->
+    <!-- STICKY MOBILE KITCHEN SEARCH, LOCATION & CRAVINGS BAR (< md) -->
+    <div
+      class="sticky top-14 z-30 space-y-2 border-b border-default bg-default/95 px-3.5 py-2.5 backdrop-blur-xl md:hidden"
+    >
+      <div class="flex items-center gap-2">
+        <UInput
+          v-model="searchQuery"
+          size="lg"
+          icon="i-mdi-magnify"
+          placeholder="Search jollof, amala, suya, kitchens..."
+          class="min-w-0 flex-1"
+        >
+          <template v-if="searchQuery" #trailing>
+            <UButton
+              round
+              size="xs"
+              color="neutral"
+              variant="ghost"
+              icon="i-mdi-close"
+              aria-label="Clear search"
+              @click="searchQuery = ''"
+            />
+          </template>
+        </UInput>
+
+        <UButton
+          type="button"
+          size="lg"
+          :color="selectedState ? 'warning' : 'neutral'"
+          :variant="selectedState ? 'soft' : 'outline'"
+          icon="i-mdi-map-marker-outline"
+          aria-label="Delivery area"
+          class="min-h-12 shrink-0 rounded-xl px-3 font-extrabold"
+          @click="locationDrawerOpen = true"
+        >
+          <span class="max-w-22 truncate text-xs">{{
+            selectedCity || selectedState || 'Area'
+          }}</span>
+        </UButton>
+      </div>
+
+      <!-- One-Tap Cravings Strip -->
+      <div
+        class="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none]"
+      >
+        <span
+          class="inline-flex shrink-0 items-center gap-1 text-[11px] font-extrabold text-warning"
+        >
+          <UIcon name="i-mdi-fire" class="size-3.5" />
+          <span>Cravings:</span>
+        </span>
+        <button
+          v-for="chip in popularCravings"
+          :key="chip"
+          type="button"
+          class="min-h-7.5 shrink-0 cursor-pointer rounded-full border border-default bg-elevated/60 px-3 text-[11px] font-bold text-highlighted transition active:scale-95"
+          @click="applyCraving(chip)"
+        >
+          {{ chip }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Delivery Location Bottom Slideover (< md) -->
+    <USlideover
+      v-model:open="locationDrawerOpen"
+      title="Select Delivery Area"
+      :description="`Currently showing kitchens in ${activeLocationLabel}`"
+      side="bottom"
+    >
+      <template #body>
+        <div class="space-y-4 pb-4">
+          <UFormField label="Delivery State">
+            <USelectMenu
+              v-model="selectedState"
+              :items="stateItems"
+              size="lg"
+              icon="i-mdi-map-outline"
+              placeholder="All States"
+              class="w-full"
+            />
+          </UFormField>
+
+          <UFormField label="Delivery City / LGA">
+            <USelectMenu
+              v-model="selectedCity"
+              :items="ngLocations.combined"
+              size="lg"
+              icon="i-mdi-map-marker-outline"
+              :placeholder="selectedState ? 'All Cities / LGAs' : 'Select state first'"
+              :disabled="!selectedState"
+              :loading="locationsStatus === 'pending'"
+              class="w-full"
+            />
+          </UFormField>
+
+          <div class="grid grid-cols-2 gap-2.5 border-t border-default pt-3">
+            <UButton
+              block
+              size="lg"
+              color="neutral"
+              variant="outline"
+              label="All Nigeria"
+              class="min-h-12 rounded-full font-bold"
+              @click="
+                () => {
+                  selectedState = ''
+                  selectedCity = ''
+                }
+              "
+            />
+            <UButton
+              block
+              size="lg"
+              color="warning"
+              variant="solid"
+              :label="`Show ${filteredDishes.length} Dishes`"
+              class="min-h-12 rounded-full font-extrabold"
+              @click="locationDrawerOpen = false"
+            />
+          </div>
+        </div>
+      </template>
+    </USlideover>
+
+    <!-- Asymmetric Culinary Hero Stage (Desktop >= md) -->
     <section
-      class="relative overflow-hidden border-b border-default bg-linear-to-br from-warning/10 via-elevated/40 to-default py-10 sm:py-14"
+      class="relative hidden overflow-hidden border-b border-default bg-linear-to-br from-warning/10 via-elevated/40 to-default py-10 sm:py-14 md:block"
     >
       <div
         aria-hidden="true"
@@ -594,7 +735,7 @@ useHead({
       </div>
     </section>
 
-    <div class="mx-auto max-w-7xl space-y-8 px-4 py-6 sm:px-6 sm:py-10">
+    <div class="mx-auto max-w-7xl space-y-6 px-3.5 py-4 sm:space-y-8 sm:px-6 sm:py-10">
       <!-- Featured Kitchens & Caterers Horizontal Rail -->
       <section v-if="featuredKitchens.length > 0" class="space-y-3.5">
         <div class="flex items-center justify-between">
@@ -907,7 +1048,7 @@ useHead({
     <!-- Floating Bag Summary Pill -->
     <div
       v-if="bagItemCount > 0"
-      class="fixed right-4 bottom-20 left-4 z-30 mx-auto flex max-w-xl items-center justify-between gap-3 rounded-2xl border border-warning/40 bg-slate-950 px-4 py-3 text-white shadow-2xl md:bottom-5"
+      class="fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-4 z-30 mx-auto flex max-w-xl items-center justify-between gap-3 rounded-2xl border border-warning/40 bg-slate-950 px-4 py-3 text-white shadow-2xl md:bottom-5"
     >
       <button type="button" class="text-left" @click="bagDrawerOpen = true">
         <div class="text-[11px] text-slate-300">

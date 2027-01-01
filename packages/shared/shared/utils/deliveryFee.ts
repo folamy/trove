@@ -27,10 +27,14 @@ export interface DeliveryQuoteResult {
 }
 
 function norm(val: string | null | undefined): string {
-  return String(val ?? '')
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, '')
+  return (
+    String(val ?? '')
+      .trim()
+      .toLowerCase()
+      // oxlint-disable-next-line prefer-named-capture-group
+      .replace(/\b(local government area|local government|l\.?g\.?a\.?|municipal|area)\b/g, '')
+      .replace(/[^a-z0-9]/g, '')
+  )
 }
 
 // oxlint-disable-next-line max-params

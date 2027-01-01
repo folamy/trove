@@ -57,6 +57,7 @@ async function captureDropoffGps() {
 
     dropoffLat.value = lat
     dropoffLng.value = lng
+    lastPinnedAddressLabel.value = deliveryDetails.address.trim()
     await triggerHaptic('medium')
     notify({
       message: 'Exact delivery GPS pin captured!',
@@ -138,12 +139,39 @@ watch(
   }
 )
 
+const lastPinnedAddressLabel = ref('')
+const debouncedStreetAddress = ref(deliveryDetails.address.trim())
+let streetQuoteTimer: ReturnType<typeof setTimeout> | null = null
+
 watch(
   () => deliveryDetails.city,
-  next => {
+  (next, prev) => {
+    if (prev && next !== prev) {
+      dropoffLat.value = null
+      dropoffLng.value = null
+      lastPinnedAddressLabel.value = ''
+    }
     if (next) {
       refreshLogisticsSettings()
     }
+  }
+)
+
+watch(
+  () => deliveryDetails.address,
+  val => {
+    const trimmed = val.trim()
+    if (!trimmed || (lastPinnedAddressLabel.value && trimmed !== lastPinnedAddressLabel.value)) {
+      dropoffLat.value = null
+      dropoffLng.value = null
+      lastPinnedAddressLabel.value = ''
+    }
+    if (streetQuoteTimer) {
+      clearTimeout(streetQuoteTimer)
+    }
+    streetQuoteTimer = setTimeout(() => {
+      debouncedStreetAddress.value = trimmed
+    }, 500)
   }
 )
 
@@ -213,6 +241,7 @@ watch(
     }
     if (!deliveryDetails.address && p.address) {
       deliveryDetails.address = p.address
+      debouncedStreetAddress.value = p.address.trim()
     }
     if (!deliveryDetails.city && p.city) {
       deliveryDetails.city = p.city
@@ -229,6 +258,7 @@ watch(
   },
   { immediate: true }
 )
+
 const vehicleRank: Record<VehicleTier, number> = {
   bicycle: 1,
   motorcycle: 2,
@@ -353,7 +383,7 @@ const sellerPackages = computed<SellerPackageInput[]>(() => {
 
 const { data: expressDistanceQuotes } = await useAsyncData<ExpressQuoteMap>(
   () =>
-    `retail-express-quotes-${uniqueSellerIds.value.join(',')}-${deliveryDetails.state}-${deliveryDetails.city}-${dropoffLat.value ?? ''}-${dropoffLng.value ?? ''}-${heaviestRequiredVehicle.value}`,
+    `retail-express-quotes-${uniqueSellerIds.value.join(',')}-${deliveryDetails.state}-${deliveryDetails.city}-${debouncedStreetAddress.value}-${dropoffLat.value ?? ''}-${dropoffLng.value ?? ''}-${heaviestRequiredVehicle.value}`,
   async () => {
     const result: ExpressQuoteMap = {}
     if (!deliveryDetails.state || sellerPackages.value.length === 0) {
@@ -384,6 +414,7 @@ const { data: expressDistanceQuotes } = await useAsyncData<ExpressQuoteMap>(
               sellerId: pkg.sellerId,
               dropoffLat: dropoffLat.value,
               dropoffLng: dropoffLng.value,
+              dropoffAddress: debouncedStreetAddress.value,
               dropoffCity: deliveryDetails.city,
               dropoffState: deliveryDetails.state,
               requiredVehicle: loadInfo?.requiredVehicle ?? 'motorcycle',
@@ -418,6 +449,7 @@ const { data: expressDistanceQuotes } = await useAsyncData<ExpressQuoteMap>(
       uniqueSellerIds,
       () => deliveryDetails.state,
       () => deliveryDetails.city,
+      debouncedStreetAddress,
       dropoffLat,
       dropoffLng,
       logisticsSettings,
@@ -427,15 +459,44 @@ const { data: expressDistanceQuotes } = await useAsyncData<ExpressQuoteMap>(
 )
 
 const standardQuote = computed(() => {
-  const base = calculateTroveDeliveryFee(
+  const baseZoneQuote = calculateTroveDeliveryFee(
     sellerPackages.value,
     { state: deliveryDetails.state, city: deliveryDetails.city },
     logisticsSettings.value,
     'standard'
   )
+
+  let total = 0
+  const updatedPerSeller = baseZoneQuote.perSeller.map(item => {
+    const distQuote = expressDistanceQuotes.value[item.sellerId]
+    const heavyFee = sellerHeavyLoadMap.value[item.sellerId]?.surchargeNgn ?? 0
+
+    // If free delivery threshold applies (item.fee === 0), keep standard delivery free (+ heavy vehicle surcharge)
+    if (item.fee === 0) {
+      total += heavyFee
+      return item
+    }
+
+    // Use real road-distance standardFee when street/GPS coordinates resolve a route
+    if (distQuote) {
+      const roadFee = distQuote.standardFee + heavyFee
+      total += roadFee
+      return {
+        ...item,
+        label:
+          distQuote.distanceKm != null ? `Road Delivery (~${distQuote.distanceKm} km)` : item.label,
+        fee: roadFee
+      }
+    }
+
+    total += item.fee + heavyFee
+    return item
+  })
+
   return {
-    ...base,
-    totalDeliveryFee: base.totalDeliveryFee + totalHeavyLoadSurcharge.value
+    ...baseZoneQuote,
+    perSeller: updatedPerSeller,
+    totalDeliveryFee: total
   }
 })
 
@@ -564,7 +625,7 @@ async function handleCheckoutSubmit() {
       notes: deliveryDetails.notes.trim(),
       dropoffLat: dropoffLat.value,
       dropoffLng: dropoffLng.value,
-      distanceKm: deliveryMethod.value === 'express' ? totalExpressDistanceKm.value : null,
+      distanceKm: totalExpressDistanceKm.value,
       requiredVehicle: heaviestRequiredVehicle.value
     }
 
@@ -802,11 +863,17 @@ async function handleCheckoutSubmit() {
           </div>
 
           <UFormField label="Street Address / Landmark *" name="address">
-            <UInput
+            <AddressPinAutocomplete
               v-model="deliveryDetails.address"
-              size="lg"
-              placeholder="House number, street name, or landmark"
-              class="w-full"
+              :city="deliveryDetails.city"
+              :state="deliveryDetails.state"
+              @select-coords="
+                coords => {
+                  dropoffLat = coords.lat
+                  dropoffLng = coords.lng
+                  lastPinnedAddressLabel = coords.label
+                }
+              "
             />
           </UFormField>
 

@@ -56,6 +56,7 @@ async function captureDropoffGps() {
 
     dropoffLat.value = lat
     dropoffLng.value = lng
+    lastPinnedAddressLabel.value = deliveryDetails.streetAddress.trim()
     await triggerHaptic('medium')
     notify({
       message: 'Exact delivery GPS pin captured!',
@@ -72,8 +73,18 @@ const deliveryDetails = reactive({
   email: profile.value?.email || userEmail.value || '',
   phoneNumber: profile.value?.phone_number ?? '',
   state: kitchenState.value || profile.value?.state || '',
-  city: kitchenCity.value || profile.value?.city || '',
-  streetAddress: profile.value?.address ?? '',
+  city:
+    profile.value?.state &&
+    kitchenState.value &&
+    profile.value.state.toLowerCase() === kitchenState.value.toLowerCase()
+      ? profile.value.city || kitchenCity.value || ''
+      : kitchenCity.value || '',
+  streetAddress:
+    profile.value?.state &&
+    kitchenState.value &&
+    profile.value.state.toLowerCase() === kitchenState.value.toLowerCase()
+      ? profile.value.address || ''
+      : '',
   notes: ''
 })
 
@@ -89,13 +100,74 @@ watch(kitchenCity, ct => {
   }
 })
 
+const debouncedStreetAddress = ref(deliveryDetails.streetAddress.trim())
+let streetQuoteTimer: ReturnType<typeof setTimeout> | null = null
+
+const lastPinnedAddressLabel = ref('')
+
+watch(
+  () => deliveryDetails.streetAddress,
+  val => {
+    const trimmed = val.trim()
+    if (!trimmed || (lastPinnedAddressLabel.value && trimmed !== lastPinnedAddressLabel.value)) {
+      dropoffLat.value = null
+      dropoffLng.value = null
+      lastPinnedAddressLabel.value = ''
+    }
+    if (streetQuoteTimer) {
+      clearTimeout(streetQuoteTimer)
+    }
+    streetQuoteTimer = setTimeout(() => {
+      debouncedStreetAddress.value = trimmed
+    }, 500)
+  }
+)
+
+watch(
+  profile,
+  p => {
+    if (!p) {
+      return
+    }
+    if (!deliveryDetails.fullName && p.full_name) {
+      deliveryDetails.fullName = p.full_name
+    }
+    if (!deliveryDetails.email && (p.email || userEmail.value)) {
+      deliveryDetails.email = p.email || userEmail.value
+    }
+    if (!deliveryDetails.phoneNumber && p.phone_number) {
+      deliveryDetails.phoneNumber = p.phone_number
+    }
+
+    const sameStateAsKitchen =
+      !kitchenState.value ||
+      (p.state ?? '').trim().toLowerCase() === kitchenState.value.trim().toLowerCase()
+
+    if (sameStateAsKitchen) {
+      if (!deliveryDetails.state && p.state) {
+        deliveryDetails.state = p.state
+      }
+      if (!deliveryDetails.city && p.city) {
+        deliveryDetails.city = p.city
+      }
+      if (!deliveryDetails.streetAddress && p.address) {
+        deliveryDetails.streetAddress = p.address
+        debouncedStreetAddress.value = p.address.trim()
+      }
+    }
+  },
+  { immediate: true }
+)
+
+const quoteCity = computed(() => deliveryDetails.city)
+
 const {
   data: distanceQuote,
   status: quoteStatus,
   refresh: refreshDistanceQuote
 } = await useAsyncData(
   () =>
-    `kitchen-distance-quote-${sellerId.value}-${deliveryDetails.city}-${dropoffLat.value ?? ''}-${dropoffLng.value ?? ''}`,
+    `kitchen-distance-quote-${sellerId.value}-${deliveryDetails.state}-${quoteCity.value}-${debouncedStreetAddress.value}-${dropoffLat.value ?? ''}-${dropoffLng.value ?? ''}`,
   async () => {
     const fallback = {
       distanceKm: null as number | null,
@@ -124,7 +196,8 @@ const {
           sellerId: sellerId.value,
           dropoffLat: dropoffLat.value,
           dropoffLng: dropoffLng.value,
-          dropoffCity: deliveryDetails.city,
+          dropoffAddress: debouncedStreetAddress.value,
+          dropoffCity: quoteCity.value,
           dropoffState: deliveryDetails.state
         }
       })
@@ -156,7 +229,7 @@ const {
       standardFee: 1500,
       expressFee: 2500
     }),
-    watch: [sellerId, () => deliveryDetails.city, dropoffLat, dropoffLng]
+    watch: [sellerId, quoteCity, debouncedStreetAddress, dropoffLat, dropoffLng]
   }
 )
 
@@ -522,11 +595,17 @@ useHead({ title: 'Kitchen Checkout — Trove Kitchen' })
           </div>
 
           <UFormField label="Street Address & Landmark *">
-            <UInput
+            <AddressPinAutocomplete
               v-model="deliveryDetails.streetAddress"
-              size="lg"
-              placeholder="House number, street name, building or nearest landmark"
-              class="w-full"
+              :city="deliveryDetails.city"
+              :state="deliveryDetails.state"
+              @select-coords="
+                coords => {
+                  dropoffLat = coords.lat
+                  dropoffLng = coords.lng
+                  lastPinnedAddressLabel = coords.label
+                }
+              "
             />
           </UFormField>
 

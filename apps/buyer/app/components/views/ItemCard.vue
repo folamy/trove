@@ -72,17 +72,19 @@ function handleCardCartClick() {
       </div>
 
       <!-- Top-Right Wishlist Button (Touch-Friendly) -->
-      <UButton
-        round
-        size="sm"
-        color="neutral"
-        variant="solid"
-        :icon="isFavorite ? 'i-mdi-heart' : 'i-mdi-heart-outline'"
-        :aria-label="isFavorite ? 'Remove from wishlist' : 'Add to wishlist'"
-        class="absolute top-2 right-2 z-10 bg-white/95 shadow-xs hover:scale-105 sm:top-2.5 sm:right-2.5 dark:bg-slate-900/90"
-        :class="isFavorite ? 'text-error' : 'text-highlighted'"
-        @click.stop="toggleWishlist(item.item_id)"
-      />
+      <ClientOnly>
+        <UButton
+          round
+          size="sm"
+          color="neutral"
+          variant="solid"
+          :icon="isFavorite ? 'i-mdi-heart' : 'i-mdi-heart-outline'"
+          :aria-label="isFavorite ? 'Remove from wishlist' : 'Add to wishlist'"
+          class="absolute top-2 right-2 z-10 bg-white/95 shadow-xs hover:scale-105 sm:top-2.5 sm:right-2.5 dark:bg-slate-900/90"
+          :class="isFavorite ? 'text-error' : 'text-highlighted'"
+          @click.stop="toggleWishlist(item.item_id)"
+        />
+      </ClientOnly>
 
       <!-- Desktop Hover Quick View Button -->
       <UButton
@@ -126,11 +128,16 @@ function handleCardCartClick() {
           {{ item.name }}
         </h3>
 
-        <div class="mt-1.5 flex flex-wrap items-baseline gap-1 sm:mt-2 sm:gap-1.5">
-          <span class="text-sm font-extrabold text-primary sm:text-base">
+        <div
+          class="mt-1.5 flex flex-col gap-0.5 sm:mt-2 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-1.5"
+        >
+          <span class="max-w-full truncate text-xs font-extrabold text-primary sm:text-base">
             {{ pricing.finalFormatted }}
           </span>
-          <del v-if="pricing.hasDiscount" class="truncate text-[11px] text-muted sm:text-xs">
+          <del
+            v-if="pricing.hasDiscount"
+            class="max-w-full truncate text-[10px] text-muted sm:text-xs"
+          >
             {{ pricing.originalFormatted }}
           </del>
         </div>

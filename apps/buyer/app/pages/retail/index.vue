@@ -135,6 +135,18 @@ const quickFilterTabs = computed(() => [
   }))
 ])
 
+const filterDrawerOpen = ref(false)
+const activeFilterCount = computed(() => {
+  let count = 0
+  if (activeCategory.value !== 'All') {
+    count += 1
+  }
+  if (activeCondition.value !== 'all') {
+    count += 1
+  }
+  return count
+})
+
 const filteredProducts = computed(() => {
   const term = appliedSearch.value.trim().toLowerCase()
 
@@ -235,8 +247,144 @@ useHead({
 
 <template>
   <div>
-    <!-- Flagship Centered Search-First Hero Stage -->
-    <section class="relative overflow-hidden border-b border-default bg-elevated/35 py-10 sm:py-14">
+    <!-- STICKY MOBILE RETAIL SEARCH & FILTER BAR (< md) -->
+    <div
+      class="sticky top-14 z-30 space-y-2 border-b border-default bg-default/95 px-3.5 py-2.5 backdrop-blur-xl md:hidden"
+    >
+      <div class="flex items-center gap-2">
+        <div class="min-w-0 flex-1">
+          <RetailSearchBar v-model="search" class="w-full" @search="handleApplySearch" />
+        </div>
+
+        <UButton
+          type="button"
+          size="lg"
+          :color="activeFilterCount > 0 ? 'primary' : 'neutral'"
+          :variant="activeFilterCount > 0 ? 'solid' : 'outline'"
+          icon="i-mdi-tune-variant"
+          aria-label="Filter products"
+          class="relative min-h-12 min-w-12 shrink-0 justify-center rounded-xl"
+          @click="filterDrawerOpen = true"
+        >
+          <span
+            v-if="activeFilterCount > 0"
+            class="absolute -top-1.5 -right-1.5 grid min-w-4.5 place-items-center rounded-full bg-warning px-1 text-[10px] font-extrabold text-white"
+          >
+            {{ activeFilterCount }}
+          </span>
+        </UButton>
+      </div>
+
+      <div
+        class="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none]"
+      >
+        <span
+          class="inline-flex shrink-0 items-center gap-1 text-[11px] font-extrabold text-primary"
+        >
+          <UIcon name="i-mdi-fire" class="size-3.5" />
+          <span>Hot:</span>
+        </span>
+        <button
+          v-for="chip in popularSearchChips"
+          :key="chip"
+          type="button"
+          class="min-h-7.5 shrink-0 cursor-pointer rounded-full border border-default bg-elevated/60 px-3 text-[11px] font-bold text-highlighted transition active:scale-95"
+          @click="
+            () => {
+              search = chip
+              handleApplySearch(chip)
+            }
+          "
+        >
+          {{ chip }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Filter Bottom Slideover (< md) -->
+    <USlideover v-model:open="filterDrawerOpen" title="Filter Retail Products" side="bottom">
+      <template #body>
+        <div class="space-y-5 pb-4">
+          <div class="space-y-2">
+            <div class="text-xs font-extrabold tracking-wider text-muted uppercase">
+              Department / Category
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <UButton
+                size="md"
+                :color="activeCategory === 'All' ? 'primary' : 'neutral'"
+                :variant="activeCategory === 'All' ? 'solid' : 'outline'"
+                label="All Categories"
+                class="min-h-10 rounded-full px-4 font-bold"
+                @click="activeCategory = 'All'"
+              />
+              <UButton
+                v-for="cat in retailData.categories"
+                :key="cat.id"
+                size="md"
+                :color="String(activeCategory) === String(cat.id) ? 'primary' : 'neutral'"
+                :variant="String(activeCategory) === String(cat.id) ? 'solid' : 'outline'"
+                :label="cat.name"
+                class="min-h-10 rounded-full px-4 font-bold"
+                @click="activeCategory = cat.id"
+              />
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <div class="text-xs font-extrabold tracking-wider text-muted uppercase">
+              Item Condition
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <UButton
+                v-for="cond in conditionFilterTabs"
+                :key="cond.value"
+                size="md"
+                :color="activeCondition === cond.value ? 'secondary' : 'neutral'"
+                :variant="activeCondition === cond.value ? 'solid' : 'outline'"
+                :icon="cond.icon"
+                :label="cond.label"
+                class="min-h-10 rounded-full px-4 font-bold"
+                @click="activeCondition = cond.value"
+              />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5 border-t border-default pt-4">
+            <UButton
+              block
+              size="lg"
+              color="neutral"
+              variant="outline"
+              label="Reset All"
+              class="min-h-12 rounded-full font-bold"
+              @click="
+                () => {
+                  activeCategory = 'All'
+                  activeCondition = 'all'
+                  search = ''
+                  appliedSearch = ''
+                }
+              "
+            />
+            <UButton
+              block
+              size="lg"
+              color="primary"
+              variant="solid"
+              :label="`Show ${filteredProducts.length} Items`"
+              class="min-h-12 rounded-full font-extrabold"
+              @click="filterDrawerOpen = false"
+            />
+          </div>
+        </div>
+      </template>
+    </USlideover>
+
+    <!-- Flagship Centered Search-First Hero Stage (Desktop >= md) -->
+    <section
+      class="relative hidden overflow-hidden border-b border-default bg-elevated/35 py-10 sm:py-14 md:block"
+    >
       <!-- Subtle Brand Mesh Glow -->
       <div
         aria-hidden="true"
@@ -596,7 +744,7 @@ useHead({
       </div>
     </section>
     <!-- Shop by Category -->
-    <section id="categories" class="mx-auto max-w-7xl px-4 pt-8 pb-4 sm:px-6">
+    <section id="categories" class="mx-auto max-w-7xl px-3.5 pt-4 pb-2 sm:px-6 sm:pt-8 sm:pb-4">
       <div class="mb-5 flex items-end justify-between gap-4">
         <div>
           <p class="text-[11px] font-extrabold tracking-widest text-primary uppercase">
@@ -784,7 +932,7 @@ useHead({
       <!-- Loading Skeletons -->
       <div
         v-if="(status === 'pending' || searchStatus === 'pending') && filteredProducts.length === 0"
-        class="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-4"
+        class="grid grid-cols-2 gap-2.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-4"
       >
         <USkeleton v-for="n in 8" :key="n" class="h-72 rounded-3xl" />
       </div>
@@ -792,7 +940,7 @@ useHead({
       <!-- Live Product Cards Grid -->
       <div
         v-else-if="filteredProducts.length"
-        class="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-4"
+        class="grid grid-cols-2 gap-2.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-4"
       >
         <ViewsItemCard v-for="item in filteredProducts" :key="item.item_id" :item="item" />
       </div>

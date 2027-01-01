@@ -1,5 +1,7 @@
 // oxlint-disable max-params
 const EARTH_RADIUS_KM = 6371
+const OSRM_DRIVING_BASE = 'https://router.project-osrm.org/route/v1/driving/'
+const NOMINATIM_SEARCH_API = 'https://nominatim.openstreetmap.org/search'
 
 export function haversineRoadEstimateKm(
   lat1: number,
@@ -30,7 +32,7 @@ export async function getDrivingDistanceKm(
   const fallbackMins = Math.max(10, Math.round(fallbackKm * 2.2))
 
   try {
-    const url = `https://project-osrm.org{pickupLng},${pickupLat};${dropoffLng},${dropoffLat}?overview=false`
+    const url = `${OSRM_DRIVING_BASE}${pickupLng},${pickupLat};${dropoffLng},${dropoffLat}?overview=false`
     const res = await $fetch<{
       code?: string
       routes?: { distance: number; duration: number }[]
@@ -59,7 +61,7 @@ export async function geocodeNigerianPlace(
   }
 
   try {
-    const results = await $fetch<{ lat: string; lon: string }[]>('https://openstreetmap.org', {
+    const results = await $fetch<{ lat: string; lon: string }[]>(NOMINATIM_SEARCH_API, {
       query: { q: query, format: 'json', limit: 1, countrycodes: 'ng' },
       headers: { 'User-Agent': 'TroveMarketplace/1.0' },
       timeout: 3000
