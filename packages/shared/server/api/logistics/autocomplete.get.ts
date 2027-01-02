@@ -34,6 +34,7 @@ const NOMINATIM_API = 'https://nominatim.openstreetmap.org/search'
 
 async function searchPhoton(searchText: string): Promise<PlaceResult[]> {
   const res = await $fetch<PhotonResponse>(PHOTON_API, {
+    timeout: 3500,
     query: {
       q: searchText,
       limit: 6,
@@ -74,6 +75,7 @@ async function searchNominatim(searchText: string): Promise<PlaceResult[]> {
     headers: {
       'User-Agent': 'TroveMarketplace/1.0 (https://vercel.app)'
     },
+    timeout: 3500,
     query: {
       q: searchText,
       format: 'jsonv2',
@@ -98,11 +100,21 @@ async function searchNominatim(searchText: string): Promise<PlaceResult[]> {
     .filter(s => Number.isFinite(s.lat) && Number.isFinite(s.lng))
 }
 
+function readQueryString(val: unknown): string {
+  if (typeof val === 'string') {
+    return val.trim()
+  }
+  if (Array.isArray(val) && typeof val[0] === 'string') {
+    return val[0].trim()
+  }
+  return ''
+}
+
 export default defineEventHandler(async event => {
   const query = getQuery(event)
-  const q = String(query?.q ?? '').trim()
-  const city = String(query?.city ?? '').trim()
-  const state = String(query?.state ?? '').trim()
+  const q = readQueryString(query?.q)
+  const city = readQueryString(query?.city ?? '')
+  const state = readQueryString(query?.state ?? '')
 
   if (q.length < 3) {
     return []

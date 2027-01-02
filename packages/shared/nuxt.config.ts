@@ -161,6 +161,7 @@ export default defineNuxtConfig({
     resendApiKey: process.env.RESEND_API_KEY || '',
     emailFrom: process.env.EMAIL_FROM || 'Trove <onboarding@resend.dev>',
     public: {
+      apiBaseUrl: process.env.NUXT_PUBLIC_API_BASE_URL || 'https://trove-one-rho.vercel.app',
       flwPublicKey: '',
       buyerUrl: 'http://localhost:3000',
       sellerUrl: 'http://localhost:3001'

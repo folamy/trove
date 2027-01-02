@@ -133,7 +133,7 @@ function handleClearAll() {
 
     <!-- Fixed Mobile Bottom Checkout Dock (Positioned cleanly above the h-17 mobile nav dock) -->
     <div
-      class="fixed left-2 right-2 bottom-19 z-30 rounded-full border border-default bg-default/95 px-4 py-3 shadow-lg backdrop-blur-md md:bottom-0 lg:hidden"
+      class="fixed left-2 right-2 bottom-[calc(4.95rem+env(safe-area-inset-bottom))] z-30 rounded-full border border-default bg-default/95 px-4 py-3 shadow-lg backdrop-blur-sm md:bottom-0 lg:hidden"
     >
       <div class="mx-auto flex max-w-2xl items-center justify-between gap-3">
         <div>

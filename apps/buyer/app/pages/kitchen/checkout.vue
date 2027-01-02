@@ -9,6 +9,13 @@ const { userEmail } = storeToRefs(useUserStore())
 const { pay, closeModal } = useFlutterwave()
 const formatPrice = (price: number) => usePriceFormatter(price)
 
+const config = useRuntimeConfig()
+const apiBase = computed(() => {
+  const pub = config.public as Record<string, unknown>
+  const raw = String(pub.apiBaseUrl || pub.buyerUrl || '').replace(/\/$/, '')
+  return raw && !raw.includes('localhost') ? raw : ''
+})
+
 const { kitchenBag, clearBag, removeBagItem } = useKitchenBag()
 
 const sellerId = computed(() => kitchenBag.value[0]?.sellerId ?? '')
@@ -182,6 +189,7 @@ const {
     }
 
     try {
+      const quoteEndpoint = useApiUrl('/api/logistics/quote')
       const res = await $fetch<{
         distanceKm?: number | null
         durationMinutes?: number | null
@@ -189,7 +197,7 @@ const {
         maxRadiusKm?: number
         standardFee?: number
         expressFee?: number
-      }>('/api/logistics/quote', {
+      }>(quoteEndpoint, {
         method: 'POST',
         body: {
           vertical: 'kitchen',
@@ -358,7 +366,7 @@ async function handleKitchenCheckout() {
             status: string
             orderNumber: string
             deliveryPin: string
-          }>('/api/kitchen/verify-payment', {
+          }>(useApiUrl('/api/kitchen/verify-payment'), {
             method: 'POST',
             body: {
               transaction_id: response.transaction_id,
@@ -882,7 +890,7 @@ useHead({ title: 'Kitchen Checkout — Trove Kitchen' })
       </aside>
       <!-- Fixed Mobile Bottom Pay Dock (Sits cleanly above the h-17 mobile nav dock) -->
       <div
-        class="fixed left-2 right-2 rounded-full border border-default bg-default/95 px-4 py-3 bottom-[calc(0.85rem+env(safe-area-inset-bottom))] shadow-lg backdrop-blur-md lg:hidden"
+        class="fixed left-2 right-2 rounded-full border border-default bg-default/95 px-4 py-3 bottom-[calc(2rem+env(safe-area-inset-bottom))] shadow-lg backdrop-blur-md lg:hidden"
       >
         <div class="mx-auto flex max-w-2xl items-center justify-between gap-3">
           <div>

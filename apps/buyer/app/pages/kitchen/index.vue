@@ -462,7 +462,7 @@ useHead({
   <div>
     <!-- STICKY MOBILE KITCHEN SEARCH, LOCATION & CRAVINGS BAR (< md) -->
     <div
-      class="sticky top-14 z-30 space-y-2 border-b border-default bg-default/95 px-3.5 py-2.5 backdrop-blur-xl md:hidden"
+      class="sticky top-[calc(56px+env(safe-area-inset-top))] z-30 space-y-2 border-b border-default bg-default/95 px-3.5 py-2.5 backdrop-blur-xl md:hidden"
     >
       <div class="flex items-center gap-2">
         <UInput

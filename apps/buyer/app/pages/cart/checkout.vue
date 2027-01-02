@@ -13,7 +13,7 @@ definePageMeta({
 
 const client = useSupabaseClient<Database>()
 const nuxtApp = useNuxtApp()
-const toast = useToast()
+const config = useRuntimeConfig()
 
 const { cartLength, isLoading, cartTotal, cartItems, savedItemsIds } = storeToRefs(useUserCart())
 const { profile, userEmail, userId } = storeToRefs(useUserStore())
@@ -398,16 +398,17 @@ const { data: expressDistanceQuotes } = await useAsyncData<ExpressQuoteMap>(
     )
 
     const surcharge = Number(logisticsSettings.value?.expressSurchargeNgn ?? 2000)
-
+    isProcessingPayment.value = true
     await Promise.all(
       sameStateSellers.map(async pkg => {
         try {
           const loadInfo = sellerHeavyLoadMap.value[pkg.sellerId]
+          const quoteEndpoint = useApiUrl('/api/logistics/quote')
           const quote = await $fetch<{
             standardFee?: number
             expressFee?: number
             distanceKm?: number | null
-          }>('/api/logistics/quote', {
+          }>(quoteEndpoint, {
             method: 'POST',
             body: {
               vertical: 'retail_express',
@@ -435,7 +436,9 @@ const { data: expressDistanceQuotes } = await useAsyncData<ExpressQuoteMap>(
               distanceKm: quote?.distanceKm ?? null
             }
           }
+          isProcessingPayment.value = false
         } catch {
+          isProcessingPayment.value = false
           // Fall back to zone express calculation
         }
       })
@@ -687,7 +690,7 @@ async function handleCheckoutSubmit() {
       },
       onSuccess: async response => {
         try {
-          await $fetch('/api/orders/verify-payment', {
+          await $fetch(useApiUrl('/api/orders/verify-payment'), {
             method: 'POST',
             body: {
               orderId,
@@ -730,24 +733,27 @@ async function handleCheckoutSubmit() {
       onClose: async cancelled => {
         isProcessingPayment.value = false
         if (cancelled && orderId) {
-          await client
-            .from('orders')
-            .update({ status: 'cancelled' })
-            .eq('order_id', orderId)
-            .eq('status', 'pending')
+          try {
+            await $fetch(useApiUrl('/api/orders/cancel-pending'), {
+              method: 'POST',
+              body: { orderId }
+            })
+          } catch {
+            // Ignore if already settled or cancelled
+          }
 
-          notify({
-            message: 'Payment was cancelled',
-            type: 'info',
-            icon: 'i-mdi-information-outline'
-          })
+          // notify({
+          //   message: 'Payment was cancelled',
+          //   type: 'info',
+          //   icon: 'i-mdi-information-outline'
+          // })
         }
       }
     })
   } catch (error) {
     isProcessingPayment.value = false
     const message = error instanceof Error ? error.message : 'Unable to start payment'
-    notify({ message, type: 'negative', icon: 'i-mdi-alert-circle-outline' })
+    notify({ message, type: 'negative', icon: 'i-mdi-alert-circle-outline', replace: true })
   }
 }
 </script>
