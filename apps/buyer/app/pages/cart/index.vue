@@ -8,7 +8,9 @@ const breadcrumbs = [
 ]
 
 const { status } = await useCartItems()
-
+definePageMeta({
+  middleware: ['reset-page-title']
+})
 useSeoMeta({
   title: () => `Shopping Bag (${cartLength.value}) | Trove`,
   ogTitle: () => 'My Shopping Bag | Trove'

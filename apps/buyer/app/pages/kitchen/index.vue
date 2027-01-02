@@ -33,6 +33,10 @@ interface KitchenDishWithSeller {
   sellers: KitchenSellerInfo | null
 }
 
+definePageMeta({
+  middleware: ['reset-page-title']
+})
+
 const route = useRoute()
 const client = useSupabaseClient<Database>()
 const toast = useToast()
@@ -467,6 +471,9 @@ useHead({
           icon="i-mdi-magnify"
           placeholder="Search jollof, amala, suya, kitchens..."
           class="min-w-0 flex-1"
+          :ui="{
+            base: 'rounded-full focus:outline-none focus:ring-1 focus:ring-muted focus-visible:ring-muted border-neutral'
+          }"
         >
           <template v-if="searchQuery" #trailing>
             <UButton
@@ -1048,7 +1055,7 @@ useHead({
     <!-- Floating Bag Summary Pill -->
     <div
       v-if="bagItemCount > 0"
-      class="fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-4 z-30 mx-auto flex max-w-xl items-center justify-between gap-3 rounded-2xl border border-warning/40 bg-slate-950 px-4 py-3 text-white shadow-2xl md:bottom-5"
+      class="fixed right-2 bottom-[calc(4.95rem+env(safe-area-inset-bottom))] left-2 z-30 mx-auto flex max-w-xl items-center justify-between gap-3 rounded-2xl border border-warning/40 bg-slate-950 px-4 py-3 text-white shadow-2xl md:bottom-5"
     >
       <button type="button" class="text-left" @click="bagDrawerOpen = true">
         <div class="text-[11px] text-slate-300">

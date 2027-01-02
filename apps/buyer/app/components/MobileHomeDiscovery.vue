@@ -474,7 +474,7 @@ function handleClearSearch() {
     >
       <button
         type="button"
-        class="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl border border-default bg-elevated/55 px-3 text-left transition active:scale-[0.99]"
+        class="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2.5 rounded-full border border-default bg-elevated/55 px-3 text-left transition active:scale-[0.99]"
         @click="openSearchModal()"
       >
         <div class="flex min-w-0 flex-1 items-center gap-2">
@@ -640,9 +640,12 @@ function handleClearSearch() {
                   <UInput
                     v-model="searchQuery"
                     autofocus
-                    size="lg"
+                    size="xl"
                     :placeholder="searchPlaceholder"
                     class="w-full"
+                    :ui="{
+                      base: 'rounded-full focus:outline-none focus:ring-1 focus:ring-muted focus-visible:ring-muted border-neutral'
+                    }"
                   >
                     <template #leading>
                       <UButton

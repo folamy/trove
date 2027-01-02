@@ -8,7 +8,7 @@ type DeliveryType = 'standard' | 'express'
 type SellerLocationMap = Record<string, { state: string | null; city: string | null }>
 
 definePageMeta({
-  middleware: 'auth'
+  middleware: ['auth', 'reset-page-title']
 })
 
 const client = useSupabaseClient<Database>()
@@ -1149,7 +1149,7 @@ async function handleCheckoutSubmit() {
 
       <!-- Fixed Mobile Bottom Pay Dock (Positioned cleanly above the h-17 mobile nav dock) -->
       <div
-        class="fixed inset-x-0 bottom-0 z-30 border-t border-default bg-default/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-lg backdrop-blur-md lg:hidden"
+        class="fixed left-2 right-2 z-30 rounded-full border border-default bg-default/95 px-4 py-3 bottom-[calc(0.85rem+env(safe-area-inset-bottom))] shadow-lg backdrop-blur-md lg:hidden"
       >
         <div class="mx-auto flex max-w-2xl items-center justify-between gap-3">
           <div>

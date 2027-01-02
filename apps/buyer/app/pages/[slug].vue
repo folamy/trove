@@ -1,5 +1,6 @@
 <script setup lang="ts">
 definePageMeta({
+  middleware: ['reset-page-title'],
   meta: {
     transition: 'zoomIn'
   }

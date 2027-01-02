@@ -14,6 +14,10 @@ const pageSize = 12
 const config = useRuntimeConfig()
 const sellerUrl = computed(() => String(config.public.sellerUrl || '').replace(/\/$/, ''))
 
+definePageMeta({
+  middleware: ['reset-page-title']
+})
+
 let searchTimer: ReturnType<typeof setTimeout> | null = null
 
 watch(search, val => {

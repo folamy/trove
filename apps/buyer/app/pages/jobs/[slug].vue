@@ -10,6 +10,10 @@ const { fetchProfile } = userStore
 const { isJobSaved, toggleSavedJob } = useUserSavedJobs()
 const uid = computed(() => user.value?.sub ?? user.value?.id ?? null)
 
+definePageMeta({
+  middleware: ['reset-page-title']
+})
+
 const { data: job, status } = await useAsyncData(
   () => `job-detail-${slug.value}`,
   async () => {

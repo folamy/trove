@@ -387,7 +387,7 @@ onBeforeUnmount(() => {
       <nav
         v-if="!isCheckoutRoute"
         aria-label="Mobile vertical navigation"
-        class="fixed inset-x-0 bottom-0 z-40 grid min-h-17 grid-cols-5 border-t border-default bg-default/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+        class="fixed left-2 right-2 rounded-full z-40 grid min-h-17 grid-cols-5 border border-muted dark:border-muted/30 bg-default/95 bottom-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
       >
         <NuxtLink
           v-for="v in verticals"

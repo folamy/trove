@@ -21,6 +21,10 @@ const savedJobsStore = useUserSavedJobs()
 const { savedJobsCount } = storeToRefs(savedJobsStore)
 const { isJobSaved, toggleSavedJob } = savedJobsStore
 
+definePageMeta({
+  middleware: ['reset-page-title']
+})
+
 watch(search, val => {
   if (searchTimer) {
     clearTimeout(searchTimer)
@@ -249,6 +253,9 @@ useSeoMeta({
           icon="i-mdi-magnify"
           placeholder="Search roles, companies, cities..."
           class="min-w-0 flex-1"
+          :ui="{
+            base: 'rounded-full focus:outline-none focus:ring-1 focus:ring-muted focus-visible:ring-muted border-neutral'
+          }"
         >
           <template v-if="search" #trailing>
             <UButton

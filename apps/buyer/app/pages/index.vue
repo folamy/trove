@@ -1,6 +1,10 @@
 <script setup lang="ts">
 type PillarTab = 'retail' | 'kitchen' | 'rentals' | 'jobs'
 
+definePageMeta({
+  middleware: ['reset-page-title']
+})
+
 useSeoMeta({
   title: 'Trove — Shop, Dine, Rent & Hire in One Ecosystem',
   description:

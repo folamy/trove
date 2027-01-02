@@ -18,6 +18,10 @@ const sortOptions = [
   { label: 'Price: High to Low', value: 'price_desc' }
 ]
 
+definePageMeta({
+  middleware: ['reset-page-title']
+})
+
 let searchTimer: ReturnType<typeof setTimeout> | null = null
 watch(search, val => {
   if (searchTimer) {

@@ -29,13 +29,16 @@ const search = ref('')
 const appliedSearch = ref('')
 
 const activeCategory = ref<string | number>('All')
-const mobileMenuOpen = ref(false)
 const activeCondition = ref<string>('all')
 
 const conditionFilterTabs = [
   { label: 'All Conditions', value: 'all', icon: 'i-mdi-layers-outline' },
   ...ITEM_CONDITIONS
 ]
+
+definePageMeta({
+  middleware: ['reset-page-title']
+})
 
 const [{ data: retailData, status }, { data: sponsoredData }] = await Promise.all([
   useAsyncData(

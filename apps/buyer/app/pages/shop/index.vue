@@ -18,6 +18,10 @@ const ITEM_DETAIL_SELECT = `
   )
 ` as const
 
+definePageMeta({
+  middleware: ['reset-page-title']
+})
+
 const search = ref(typeof route.query.q === 'string' ? route.query.q : '')
 const debouncedSearch = ref(search.value.trim())
 const selectedCategory = ref<string | number>(
